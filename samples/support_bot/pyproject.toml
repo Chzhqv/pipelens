@@ -1,0 +1,8 @@
+[project]
+name = "support-bot"
+version = "0.1.0"
+description = "A tiny customer-support bot. Sample project for the pipelens importer."
+dependencies = ["openai", "anthropic", "requests"]
+
+[project.scripts]
+support-bot = "support_bot.main:main"

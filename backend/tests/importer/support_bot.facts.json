@@ -1,0 +1,767 @@
+{
+  "project": "support_bot",
+  "modules": [
+    {
+      "id": "mod:support_bot",
+      "name": "support_bot",
+      "file": "support_bot/__init__.py",
+      "docstring": "A tiny customer-support bot (sample project for the pipelens importer).",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:support_bot.answer",
+      "name": "support_bot.answer",
+      "file": "support_bot/answer.py",
+      "docstring": "Write the reply to the customer.",
+      "imports": {
+        "anthropic": "anthropic",
+        "retrieve": "support_bot.retrieve"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:support_bot.classify",
+      "name": "support_bot.classify",
+      "file": "support_bot/classify.py",
+      "docstring": "Decide what a ticket is about.",
+      "imports": {
+        "OpenAI": "openai.OpenAI"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:support_bot.main",
+      "name": "support_bot.main",
+      "file": "support_bot/main.py",
+      "docstring": "Command line entry point of the support bot.",
+      "imports": {
+        "classify_ticket": "support_bot.classify.classify_ticket",
+        "route": "support_bot.router.route",
+        "sys": "sys"
+      },
+      "entry_calls": [
+        {
+          "text": "main",
+          "line": 22,
+          "targets": [
+            "support_bot.main.main"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "mod:support_bot.retrieve",
+      "name": "support_bot.retrieve",
+      "file": "support_bot/retrieve.py",
+      "docstring": "Plain keyword search over the FAQ list.",
+      "imports": {
+        "Path": "pathlib.Path",
+        "json": "json"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:support_bot.router",
+      "name": "support_bot.router",
+      "file": "support_bot/router.py",
+      "docstring": "Pick a handler for each category.\n\nThe handler is looked up by name at run time (a dict plus getattr), so a parser\ncannot know for sure which function runs. The importer should mark these calls\nas uncertain.",
+      "imports": {
+        "build_reply": "support_bot.answer.build_reply",
+        "fetch_order_status": "support_bot.tools.fetch_order_status",
+        "find_order_id": "support_bot.tools.find_order_id",
+        "sys": "sys"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:support_bot.tools",
+      "name": "support_bot.tools",
+      "file": "support_bot/tools.py",
+      "docstring": "Calls to other services.",
+      "imports": {
+        "re": "re",
+        "requests": "requests"
+      },
+      "entry_calls": []
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "id": "fn:support_bot.answer.build_reply",
+      "module": "support_bot.answer",
+      "qualname": "build_reply",
+      "name": "build_reply",
+      "kind": "function",
+      "args": [
+        "question",
+        "context"
+      ],
+      "docstring": "Answer a question using the FAQ and any extra context.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/answer.py",
+      "line": 8,
+      "end_line": 19,
+      "calls": [
+        {
+          "text": "retrieve.search",
+          "line": 10,
+          "targets": [
+            "support_bot.retrieve.search"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "'\\n'.join",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "anthropic.Anthropic",
+          "line": 12,
+          "targets": [
+            "anthropic.Anthropic"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "client.messages.create",
+          "line": 13,
+          "targets": [
+            "anthropic.Anthropic.messages.create"
+          ],
+          "via": "typed"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.classify.classify_ticket",
+      "module": "support_bot.classify",
+      "qualname": "classify_ticket",
+      "name": "classify_ticket",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Ask a model which category a ticket belongs to.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/classify.py",
+      "line": 10,
+      "end_line": 20,
+      "calls": [
+        {
+          "text": "client.chat.completions.create",
+          "line": 12,
+          "targets": [
+            "openai.OpenAI.chat.completions.create"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "', '.join",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "_normalise",
+          "line": 20,
+          "targets": [
+            "support_bot.classify._normalise"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.classify._normalise",
+      "module": "support_bot.classify",
+      "qualname": "_normalise",
+      "name": "_normalise",
+      "kind": "function",
+      "args": [
+        "answer"
+      ],
+      "docstring": "Turn the model's reply into a known category.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/classify.py",
+      "line": 23,
+      "end_line": 26,
+      "calls": [
+        {
+          "text": "answer.strip().lower().rstrip",
+          "line": 25,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "answer.strip().lower",
+          "line": 25,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "answer.strip",
+          "line": 25,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.main.handle_ticket",
+      "module": "support_bot.main",
+      "qualname": "handle_ticket",
+      "name": "handle_ticket",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Classify one ticket and send it to the right handler.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/main.py",
+      "line": 9,
+      "end_line": 12,
+      "calls": [
+        {
+          "text": "classify_ticket",
+          "line": 11,
+          "targets": [
+            "support_bot.classify.classify_ticket"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "route",
+          "line": 12,
+          "targets": [
+            "support_bot.router.route"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.main.main",
+      "module": "support_bot.main",
+      "qualname": "main",
+      "name": "main",
+      "kind": "function",
+      "args": [],
+      "docstring": "Read a ticket from the command line and print the reply.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/main.py",
+      "line": 15,
+      "end_line": 18,
+      "calls": [
+        {
+          "text": "' '.join",
+          "line": 17,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "print",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "handle_ticket",
+          "line": 18,
+          "targets": [
+            "support_bot.main.handle_ticket"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.retrieve.load_faq",
+      "module": "support_bot.retrieve",
+      "qualname": "load_faq",
+      "name": "load_faq",
+      "kind": "function",
+      "args": [],
+      "docstring": "Read the FAQ entries from disk.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/retrieve.py",
+      "line": 9,
+      "end_line": 11,
+      "calls": [
+        {
+          "text": "json.loads",
+          "line": 11,
+          "targets": [
+            "json.loads"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "FAQ_PATH.read_text",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.retrieve.search",
+      "module": "support_bot.retrieve",
+      "qualname": "search",
+      "name": "search",
+      "kind": "function",
+      "args": [
+        "question",
+        "top_k"
+      ],
+      "docstring": "Return the FAQ entries that share the most words with the question.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/retrieve.py",
+      "line": 14,
+      "end_line": 23,
+      "calls": [
+        {
+          "text": "set",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.lower().split",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.lower",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "load_faq",
+          "line": 18,
+          "targets": [
+            "support_bot.retrieve.load_faq"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "len",
+          "line": 19,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "set",
+          "line": 19,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "entry['question'].lower().split",
+          "line": 19,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "entry['question'].lower",
+          "line": 19,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.append",
+          "line": 21,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.sort",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.router.route",
+      "module": "support_bot.router",
+      "qualname": "route",
+      "name": "route",
+      "kind": "function",
+      "args": [
+        "category",
+        "text"
+      ],
+      "docstring": "Run the handler that belongs to the category.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/router.py",
+      "line": 19,
+      "end_line": 23,
+      "calls": [
+        {
+          "text": "HANDLERS.get",
+          "line": 21,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "getattr",
+          "line": 22,
+          "targets": [
+            "support_bot.router.handle_billing",
+            "support_bot.router.handle_other",
+            "support_bot.router.handle_shipping"
+          ],
+          "via": "dynamic"
+        },
+        {
+          "text": "handler",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.router.handle_billing",
+      "module": "support_bot.router",
+      "qualname": "handle_billing",
+      "name": "handle_billing",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Answer a billing question.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/router.py",
+      "line": 26,
+      "end_line": 28,
+      "calls": [
+        {
+          "text": "build_reply",
+          "line": 28,
+          "targets": [
+            "support_bot.answer.build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.router.handle_shipping",
+      "module": "support_bot.router",
+      "qualname": "handle_shipping",
+      "name": "handle_shipping",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Answer a shipping question, with the live order status.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/router.py",
+      "line": 31,
+      "end_line": 35,
+      "calls": [
+        {
+          "text": "find_order_id",
+          "line": 33,
+          "targets": [
+            "support_bot.tools.find_order_id"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "fetch_order_status",
+          "line": 34,
+          "targets": [
+            "support_bot.tools.fetch_order_status"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "build_reply",
+          "line": 35,
+          "targets": [
+            "support_bot.answer.build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.router.handle_other",
+      "module": "support_bot.router",
+      "qualname": "handle_other",
+      "name": "handle_other",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Answer anything else.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/router.py",
+      "line": 38,
+      "end_line": 40,
+      "calls": [
+        {
+          "text": "build_reply",
+          "line": 40,
+          "targets": [
+            "support_bot.answer.build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.tools.find_order_id",
+      "module": "support_bot.tools",
+      "qualname": "find_order_id",
+      "name": "find_order_id",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "docstring": "Pick the first number out of a ticket.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/tools.py",
+      "line": 10,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "re.search",
+          "line": 12,
+          "targets": [
+            "re.search"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "match.group",
+          "line": 13,
+          "targets": [
+            "re.search.group"
+          ],
+          "via": "typed"
+        }
+      ]
+    },
+    {
+      "id": "fn:support_bot.tools.fetch_order_status",
+      "module": "support_bot.tools",
+      "qualname": "fetch_order_status",
+      "name": "fetch_order_status",
+      "kind": "function",
+      "args": [
+        "order_id"
+      ],
+      "docstring": "Ask the order service where an order is.",
+      "decorators": [],
+      "is_async": false,
+      "file": "support_bot/tools.py",
+      "line": 16,
+      "end_line": 20,
+      "calls": [
+        {
+          "text": "requests.get",
+          "line": 18,
+          "targets": [
+            "requests.get"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "response.raise_for_status",
+          "line": 19,
+          "targets": [
+            "requests.get.raise_for_status"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "response.json",
+          "line": 20,
+          "targets": [
+            "requests.get.json"
+          ],
+          "via": "typed"
+        }
+      ]
+    }
+  ],
+  "external_calls": [
+    {
+      "id": "call:support_bot.answer.build_reply#1",
+      "kind": "llm_call",
+      "library": "anthropic",
+      "api": "messages.create",
+      "function": "fn:support_bot.answer.build_reply",
+      "file": "support_bot/answer.py",
+      "line": 13,
+      "end_line": 18,
+      "kwargs": {
+        "max_tokens": "300",
+        "model": "claude-haiku-5-5",
+        "system": "You are a friendly support agent. Use only the facts given."
+      }
+    },
+    {
+      "id": "call:support_bot.classify.classify_ticket#1",
+      "kind": "llm_call",
+      "library": "openai",
+      "api": "chat.completions.create",
+      "function": "fn:support_bot.classify.classify_ticket",
+      "file": "support_bot/classify.py",
+      "line": 12,
+      "end_line": 19,
+      "kwargs": {
+        "model": "gpt-4o-mini",
+        "temperature": "0"
+      }
+    },
+    {
+      "id": "call:support_bot.tools.fetch_order_status#1",
+      "kind": "http_call",
+      "library": "requests",
+      "api": "get",
+      "function": "fn:support_bot.tools.fetch_order_status",
+      "file": "support_bot/tools.py",
+      "line": 18,
+      "end_line": 18,
+      "kwargs": {
+        "method": "GET",
+        "timeout": "10"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "caller": "fn:support_bot.answer.build_reply",
+      "callee": "fn:support_bot.retrieve.search",
+      "line": 10,
+      "text": "retrieve.search",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.classify.classify_ticket",
+      "callee": "fn:support_bot.classify._normalise",
+      "line": 20,
+      "text": "_normalise",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.main.handle_ticket",
+      "callee": "fn:support_bot.classify.classify_ticket",
+      "line": 11,
+      "text": "classify_ticket",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.main.handle_ticket",
+      "callee": "fn:support_bot.router.route",
+      "line": 12,
+      "text": "route",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.main.main",
+      "callee": "fn:support_bot.main.handle_ticket",
+      "line": 18,
+      "text": "handle_ticket",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.retrieve.search",
+      "callee": "fn:support_bot.retrieve.load_faq",
+      "line": 18,
+      "text": "load_faq",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.router.route",
+      "callee": "fn:support_bot.router.handle_billing",
+      "line": 22,
+      "text": "getattr",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:support_bot.router.route",
+      "callee": "fn:support_bot.router.handle_other",
+      "line": 22,
+      "text": "getattr",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:support_bot.router.route",
+      "callee": "fn:support_bot.router.handle_shipping",
+      "line": 22,
+      "text": "getattr",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_billing",
+      "callee": "fn:support_bot.answer.build_reply",
+      "line": 28,
+      "text": "build_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_shipping",
+      "callee": "fn:support_bot.tools.find_order_id",
+      "line": 33,
+      "text": "find_order_id",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_shipping",
+      "callee": "fn:support_bot.tools.fetch_order_status",
+      "line": 34,
+      "text": "fetch_order_status",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_shipping",
+      "callee": "fn:support_bot.answer.build_reply",
+      "line": 35,
+      "text": "build_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_other",
+      "callee": "fn:support_bot.answer.build_reply",
+      "line": 40,
+      "text": "build_reply",
+      "confidence": "exact"
+    }
+  ],
+  "roots": [
+    {
+      "function": "fn:support_bot.main.main",
+      "reasons": [
+        "project script 'support-bot'",
+        "run by support_bot/main.py as a script",
+        "main() function"
+      ]
+    }
+  ],
+  "no_entry_points": false,
+  "warnings": []
+}
