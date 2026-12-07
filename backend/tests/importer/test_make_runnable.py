@@ -50,12 +50,13 @@ def test_llm_steps_become_prompt_and_llm_pairs():
     assert [(e.kind, e.sourceHandle, e.targetHandle) for e in flow.edges] == [("data", "prompt", "prompt")] * 2
 
     classify_prompt, classify_llm, reply_prompt, reply_llm = flow.nodes[1:5]
-    assert classify_llm.settings.model == "openai/gpt-4o-mini"
+    assert classify_llm.settings.model == DEFAULT_MODEL  # never the provider's own name
+    assert "The code used gpt-4o-mini; change the model here" in classify_llm.notes
     assert classify_llm.settings.temperature == 0
-    assert "needs that provider's API key" in classify_llm.notes
     assert classify_prompt.settings.template == "{{ text }}"  # no literal prompt: the parameter
     assert [p.name for p in classify_prompt.inputs] == ["text"]
-    assert reply_llm.settings.model == "anthropic/claude-haiku-5-5"
+    assert reply_llm.settings.model == DEFAULT_MODEL
+    assert "The code used claude-haiku-5-5;" in reply_llm.notes
     assert reply_llm.settings.max_tokens == 300
     assert reply_prompt.settings.system == "You are a friendly support agent. Use only the facts given."
     assert [p.name for p in reply_prompt.inputs] == ["question", "context"]
@@ -133,13 +134,15 @@ def main():
     assert prompt.inputs == []
     assert prompt.settings.template == "{% raw %}Say hi {% if %}{% endraw %}"
     assert prompt.settings.system == "{% raw %}Answer with {{ braces }}{% endraw %}"
-    assert nodes["llm:ask"].settings.model == "openrouter/x/y"  # already a LiteLLM name
+    assert nodes["llm:ask"].settings.model == DEFAULT_MODEL
+    assert "The code used openrouter/x/y;" in nodes["llm:ask"].notes
     assert nodes["llm:ask"].settings.temperature == 0.2  # 9 is out of range
     assert nodes["http:send"].settings.url == "https://example.com/x"
     assert nodes["http:send"].settings.method == "GET"
     assert "OPTIONS" in nodes["http:send"].notes
     assert nodes["llm:embed"].settings.model == DEFAULT_MODEL
     assert "embeddings" in nodes["llm:embed"].notes
+    assert "The code used" not in nodes["llm:embed"].notes  # an llm node cannot run that model
 
 
 def test_methods_and_star_arguments(tmp_path):
@@ -260,7 +263,7 @@ def test_made_llm_pairs_run_after_wiring(client, monkeypatch):
     finished = run_to_end(client, flow, {"input": "Where is my order?"})[-1]
 
     assert (finished["status"], finished["outputs"]) == ("succeeded", {"result": "reply 2"}), finished
-    assert [model for model, _ in sent] == ["openai/gpt-4o-mini", "anthropic/claude-haiku-5-5"]
+    assert [model for model, _ in sent] == [DEFAULT_MODEL, DEFAULT_MODEL]
     assert sent[0][1] == [{"role": "user", "content": "Where is my order?"}]
     assert sent[1][1][0]["role"] == "system"
     assert sent[1][1][1]["content"] == "Where is my order?\n\nreply 1"
