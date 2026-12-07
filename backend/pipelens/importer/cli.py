@@ -4,7 +4,8 @@
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --flow [--no-llm] [--snippets]
 
 Prints JSON on stdout and warnings on stderr. Git URLs are cloned into the
-data dir (see PIPELENS_DATA_DIR in config.py).
+data dir (see PIPELENS_DATA_DIR in config.py). `--flow` also writes the import's
+project.json there, like an import through the API.
 """
 
 from __future__ import annotations

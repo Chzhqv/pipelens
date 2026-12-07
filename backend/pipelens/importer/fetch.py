@@ -1,11 +1,15 @@
 """Step 1: get the project's Python files.
 
 A folder is read in place. A git URL is cloned (depth 1) into
-`<imports_dir>/<import_id>/`. Nothing from the project is ever imported or run.
+`<imports_dir>/<import_id>/src/`. Nothing from the project is ever imported or run.
+
+`<imports_dir>/<import_id>/project.json` tells the runner where the project is,
+so that "Make runnable" code nodes can import it (PLAN.md 4.2).
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from dataclasses import dataclass, field
@@ -30,7 +34,16 @@ class FetchedProject:
     name: str
     root: Path
     files: list[str]  # paths relative to root, with "/", sorted
+    import_root: Path  # the folder `import x` statements are relative to (goes on sys.path)
     warnings: list[ImportNote] = field(default_factory=list)
+
+    def module_path(self, file: str) -> str:
+        """The path of `file` as seen from the import root."""
+        if self.import_root == self.root.parent:
+            return f"{self.root.name}/{file}"
+        if self.import_root == self.root / "src":
+            return file.removeprefix("src/")
+        return file
 
 
 def is_git_url(source: str) -> bool:
@@ -43,8 +56,9 @@ def is_git_url(source: str) -> bool:
 
 def fetch_project(source: str, imports_dir: Path, import_id: str, include_tests: bool = False) -> FetchedProject:
     """Fetch a folder path or git URL and list its Python files."""
-    if is_git_url(source):
-        root = clone_repo(source, imports_dir / import_id)
+    from_git = is_git_url(source)
+    if from_git:
+        root = clone_repo(source, imports_dir / import_id / "src")
         name = source.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1].removesuffix(".git")
     else:
         root = Path(source).expanduser().resolve()
@@ -54,7 +68,30 @@ def fetch_project(source: str, imports_dir: Path, import_id: str, include_tests:
     files, warnings = list_python_files(root, include_tests)
     if not files:
         raise FetchError("No Python files found.")
-    return FetchedProject(name=name or "project", root=root, files=files, warnings=warnings)
+    import_root = find_import_root(root, files, may_be_package=not from_git)
+    return FetchedProject(name or "project", root, files, import_root, warnings)
+
+
+def find_import_root(root: Path, files: list[str], may_be_package: bool) -> Path:
+    """Usually the project folder itself. Two exceptions:
+
+    - the chosen folder is a package (has `__init__.py`): its parent. Not for git
+      clones, whose folder name says nothing about the package name.
+    - a `src/` layout: the `src` folder.
+    """
+    if may_be_package and "__init__.py" in files and root.name.isidentifier():
+        return root.parent
+    if any(f.startswith("src/") for f in files) and "src/__init__.py" not in files:
+        return root / "src"
+    return root
+
+
+def write_project_file(import_dir: Path, root: Path, python_path: str | None) -> None:
+    """Write project.json in one step, so a reader never sees half a file."""
+    import_dir.mkdir(parents=True, exist_ok=True)
+    temporary = import_dir / "project.json.tmp"
+    temporary.write_text(json.dumps({"root": str(root), "python_path": python_path}), encoding="utf-8")
+    os.replace(temporary, import_dir / "project.json")
 
 
 def clone_repo(url: str, dest: Path) -> Path:

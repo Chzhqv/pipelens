@@ -64,7 +64,7 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
     settings: Settings = request.app.state.settings
     import_id = new_import_id()
     if body.git_url:
-        source, root = body.git_url, settings.imports_dir / import_id
+        source, root = body.git_url, settings.imports_dir / import_id / "src"
     else:
         root = Path(body.path).expanduser().resolve()
         if not root.is_dir():
@@ -76,7 +76,7 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
         source=source,
         project_root=str(root.resolve()),
         include_snippets=body.include_snippets,
-        python_path=body.python_path,
+        python_path=_check_python(body.python_path),
     )
     repo = ImportRepo(settings.db_path)
     repo.create(record)
@@ -84,6 +84,16 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
     llm = getattr(request.app.state, "import_llm", None)
     background.add_task(run_import_job, repo, record, settings.imports_dir, llm)
     return ImportCreated(import_id=import_id)
+
+
+def _check_python(python_path: str | None) -> str | None:
+    """An absolute path to a file, or None. Symlinks stay: a venv's python is one."""
+    if not python_path:
+        return None
+    path = Path(python_path).expanduser()
+    if not path.is_absolute() or not path.is_file():
+        raise HTTPException(422, f"'python_path' must be the full path of a Python executable: {python_path}")
+    return str(path)
 
 
 async def run_import_job(repo: ImportRepo, record: ImportRecord, imports_dir: Path, llm: LlmComplete | None) -> None:
@@ -94,6 +104,7 @@ async def run_import_job(repo: ImportRepo, record: ImportRecord, imports_dir: Pa
             imports_dir,
             record.id,
             include_snippets=record.include_snippets,
+            python_path=record.python_path,
             llm=llm,
             on_status=lambda status: repo.set_status(record.id, status),
         )

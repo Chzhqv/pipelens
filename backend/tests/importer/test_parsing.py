@@ -201,3 +201,13 @@ def test_analysed_code_is_never_run(tmp_path):
 def test_output_is_deterministic(tmp_path):
     project = write_project(tmp_path, {"b.py": "def main(): pass\n", "a.py": "import os\ndef main(): pass\n"})
     assert facts_of(project).to_json() == facts_of(project).to_json()
+
+
+def test_importing_a_package_folder_resolves_its_absolute_imports(tmp_path):
+    files = {
+        "__init__.py": "",
+        "a.py": "def one(): pass\n",
+        "b.py": "from bot.a import one\nfrom .a import one as again\ndef main():\n    one()\n    again()\n",
+    }
+    graph = facts_of(write_project(tmp_path / "bot", files))
+    assert edge_set(graph) == {("bot.b.main", "bot.a.one", "exact")}
