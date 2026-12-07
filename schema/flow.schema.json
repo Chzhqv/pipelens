@@ -93,6 +93,17 @@
           "default": null,
           "description": "function mode: what to call."
         },
+        "env": {
+          "description": "Names of server environment variables this node may read. Nothing else is passed (besides a minimal PATH/HOME/LANG), so API keys stay hidden unless listed here.",
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Env",
+          "type": "array"
+        },
         "timeout_s": {
           "default": 10,
           "exclusiveMinimum": 0,
