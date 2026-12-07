@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from pipelens import __version__
 from pipelens.api.collections import router as collections_router
+from pipelens.api.examples import router as examples_router
 from pipelens.api.flows import router as flows_router
 from pipelens.api.health import router as health_router
 from pipelens.api.imports import router as imports_router
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ws_router, prefix="/api")
     app.include_router(collections_router, prefix="/api")
     app.include_router(imports_router, prefix="/api")
+    app.include_router(examples_router, prefix="/api")
     return app
 
 
