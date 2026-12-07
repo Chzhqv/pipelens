@@ -234,6 +234,7 @@ class _Builder:
             settings=CodeSettings(
                 mode="function",
                 function=FunctionRef(import_id=self.import_id, module=function.module, qualname=function.qualname),
+                env=[],  # no server variables (so no API keys) until the user lists them
             ),
             **self._common(step, f"{step.id}_code", step.label, notes),
         )

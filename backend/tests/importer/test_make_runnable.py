@@ -76,6 +76,7 @@ def test_http_and_function_steps():
     codes = {n.label: n for n in flow.nodes if n.type == "code"}
     search = codes["search"]
     assert search.settings.mode == "function"
+    assert search.settings.env == []  # imported code gets no server variables by default
     function = search.settings.function
     assert (function.import_id, function.module, function.qualname) == ("imp_1", "support_bot.retrieve", "search")
     assert [(p.name, p.required) for p in search.inputs] == [("question", True), ("top_k", False)]
