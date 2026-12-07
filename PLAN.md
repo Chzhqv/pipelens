@@ -444,6 +444,7 @@ A map shows **who calls whom**. A pipeline needs **which data goes where**. Pars
 5. An `input` node and an `output` node are added. **No data edges are created** (except prompt → llm inside a pair). The user wires the rest; the validator shows what is missing.
 6. Every new node keeps its `source_refs`, so "show source" still works.
 7. `code` nodes in `function` mode import `module.qualname` from the project folder (project root on `sys.path`) in the child process and call it with the node inputs as keyword args. They use pipelens' `.venv`, or the import's optional "python path" setting (Q1). Missing packages show as a clear `code` error ("ModuleNotFoundError: openai — install it in pipelens' .venv or set this import's python path").
+8. Where the project lives: each import has `data/imports/<import_id>/project.json` = `{"root": "<dir put on sys.path>", "python_path": null | "<python executable>"}`, written by the importer after fetching. Git clones live in `data/imports/<import_id>/src/`. If `project.json` is missing, the node fails with "Import not found. Re-import the project." When a custom python is used, the child runs pipelens' `code_host.py` by file path.
 
 ### 4.3 Sample project: `samples/support_bot/`
 
