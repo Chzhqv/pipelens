@@ -7,14 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from pipelens.importer import name
 from pipelens.importer.repo import ImportRecord, ImportRepo
 from tests.importer.helpers import SUPPORT_BOT, write_project
-
-
-@pytest.fixture(autouse=True)
-def no_api_key(monkeypatch):
-    monkeypatch.setattr(name, "api_key", lambda: None)
 
 
 def start(client, **body) -> str:

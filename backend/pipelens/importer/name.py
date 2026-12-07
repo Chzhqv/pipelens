@@ -14,10 +14,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import dotenv_values
 from pydantic import BaseModel, ValidationError
 
-from pipelens.config import REPO_ROOT
+from pipelens import llm as shared_llm  # also loads .env
 from pipelens.flow.schema import DEFAULT_MODEL
 from pipelens.importer.facts import ExternalCall, FactGraph, FunctionFact, ImportNote
 from pipelens.importer.source import read_lines
@@ -63,22 +62,14 @@ class NoApiKey(Exception):
     """There is no OpenRouter key, so there is nothing to call."""
 
 
-def api_key() -> str | None:
-    """OPENROUTER_API_KEY from the environment, else from <repo>/.env."""
-    return os.environ.get("OPENROUTER_API_KEY") or dotenv_values(REPO_ROOT / ".env").get("OPENROUTER_API_KEY")
-
-
-async def litellm_complete(messages: list[dict[str, str]], model: str) -> str:
-    """The real LLM call, through LiteLLM."""
-    key = api_key()
-    if not key:
-        raise NoApiKey("OPENROUTER_API_KEY is not set")
-    import litellm  # imported here because it is slow to load
-
-    response = await litellm.acompletion(
-        model=model, messages=messages, api_key=key, temperature=0.2, timeout=LLM_TIMEOUT_S
+async def default_complete(messages: list[dict[str, str]], model: str) -> str:
+    """The real LLM call, through `pipelens.llm`."""
+    if model.startswith("openrouter/") and not os.environ.get("OPENROUTER_API_KEY"):
+        raise NoApiKey("OPENROUTER_API_KEY is not set")  # do not even try to connect
+    result = await shared_llm.complete(
+        model=model, messages=messages, on_token=lambda text: None, json_mode=True, timeout_s=LLM_TIMEOUT_S
     )
-    return response.choices[0].message.content or ""
+    return result.text
 
 
 async def name_steps(
@@ -98,7 +89,7 @@ async def name_steps(
         return _fallback(graph, "Project is too large for LLM naming.")
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
     try:
-        reply = await (llm or litellm_complete)(messages, model)
+        reply = await (llm or default_complete)(messages, model)
         proposed = parse_reply(reply)
     except Exception as exc:  # any failure at all means: use the plain names
         return _fallback(graph, f"LLM naming skipped ({type(exc).__name__}: {str(exc)[:200]}).")
