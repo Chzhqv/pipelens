@@ -1,0 +1,124 @@
+"""M7: the /api/imports routes. The LLM is faked or has no key, so nothing goes online."""
+
+import json
+
+import pytest
+
+from pipelens.importer import name
+from tests.importer.helpers import SUPPORT_BOT, write_project
+
+
+@pytest.fixture(autouse=True)
+def no_api_key(monkeypatch):
+    monkeypatch.setattr(name, "api_key", lambda: None)
+
+
+def start(client, **body) -> str:
+    response = client.post("/api/imports", json=body)
+    assert response.status_code == 202, response.text
+    return response.json()["import_id"]
+
+
+def result_of(client, import_id: str) -> dict:
+    # TestClient runs the background task before post() returns.
+    response = client.get(f"/api/imports/{import_id}")
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_import_with_fake_llm_drops_made_up_id(client):
+    async def llm(messages, model):
+        ids = ["fn:support_bot.classify.classify_ticket", "fn:invented"]
+        return json.dumps({"steps": [{"title": "Classify ticket", "description": "d", "fact_ids": ids}]})
+
+    client.app.state.import_llm = llm
+    done = result_of(client, start(client, path=str(SUPPORT_BOT)))
+
+    assert set(done) == {"id", "status", "source", "warnings", "no_entry_points", "flow", "error"}
+    assert (done["status"], done["error"], done["no_entry_points"], done["warnings"]) == ("done", None, False, [])
+    assert done["source"] == str(SUPPORT_BOT)
+    node = next(n for n in done["flow"]["nodes"] if n["label"] == "Classify ticket")
+    assert "fn:invented" not in node["settings"]["fact_ids"]
+    assert done["flow"]["meta"]["import_id"] == done["id"]
+
+
+def test_import_without_key_gives_fallback_flow_that_validates(client):
+    done = result_of(client, start(client, path=str(SUPPORT_BOT)))
+    assert done["status"] == "done"
+    assert "classify_ticket" in {n["label"] for n in done["flow"]["nodes"]}
+    assert "OPENROUTER_API_KEY" in done["warnings"][0]
+    assert client.post("/api/flows/validate", json=done["flow"]).json() == {"ok": True, "errors": []}
+
+
+def test_failed_import_says_why(client, tmp_path):
+    (tmp_path / "empty").mkdir()
+    done = result_of(client, start(client, path=str(tmp_path / "empty")))
+    assert (done["status"], done["flow"]) == ("failed", None)
+    assert "No Python files" in done["error"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"path": "/tmp", "git_url": "https://example.com/r"},
+        {"path": "/does/not/exist"},
+        {"git_url": "/tmp"},
+        {"path": "/tmp", "surprise": 1},
+    ],
+)
+def test_bad_requests(client, body):
+    assert client.post("/api/imports", json=body).status_code == 422
+
+
+def test_unknown_import_is_404(client):
+    assert client.get("/api/imports/imp_nope").status_code == 404
+    assert client.get("/api/imports/imp_nope/source", params={"file": "a.py"}).status_code == 404
+
+
+def test_source_lines(client):
+    import_id = start(client, path=str(SUPPORT_BOT))
+    url = f"/api/imports/{import_id}/source"
+    got = client.get(url, params={"file": "support_bot/classify.py", "start": 10, "end": 11}).json()
+    assert got == {
+        "file": "support_bot/classify.py",
+        "start": 10,
+        "end": 11,
+        "lines": [
+            "def classify_ticket(text: str) -> str:",
+            '    """Ask a model which category a ticket belongs to."""',
+        ],
+    }
+    whole = client.get(url, params={"file": "support_bot/classify.py"}).json()
+    assert whole["start"] == 1 and whole["end"] == len(whole["lines"]) == 26
+    assert client.get(url, params={"file": "support_bot/classify.py", "end": 999}).json()["end"] == 26
+    assert client.get(url, params={"file": "support_bot/classify.py", "start": 5, "end": 4}).status_code == 422
+    assert client.get(url, params={"file": "support_bot/classify.py", "start": 0}).status_code == 422
+
+
+def test_source_cannot_leave_the_project(client, tmp_path):
+    secret = tmp_path / "secret.py"
+    secret.write_text("PASSWORD = 'hunter2'\n")
+    project = write_project(tmp_path / "project", {"app.py": "def main(): pass\n", ".env": "KEY=1\n"})
+    (project / "link.py").symlink_to(secret)
+    (project / "linkdir").symlink_to(tmp_path)
+    sibling = write_project(tmp_path / "project-other", {"x.py": "y = 1\n"})
+    import_id = start(client, path=str(project))
+    url = f"/api/imports/{import_id}/source"
+
+    attempts = [
+        "../secret.py",
+        "sub/../../secret.py",
+        str(secret),  # absolute path
+        "link.py",  # symlink to a file outside
+        "linkdir/secret.py",  # through a symlinked folder
+        f"../{sibling.name}/x.py",  # folder whose name starts like the project's
+        ".env",  # inside, but not Python
+        "app.py\x00.py",
+    ]
+    for file in attempts:
+        response = client.get(url, params={"file": file})
+        assert response.status_code == 400, (file, response.status_code, response.text)
+        assert "hunter2" not in response.text
+    assert client.get(url, params={"file": "missing.py"}).status_code == 404
+    assert client.get(url, params={"file": "app.py"}).status_code == 200

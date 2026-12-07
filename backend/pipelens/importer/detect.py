@@ -45,7 +45,8 @@ def _one_of(*names: str) -> Callable[[str], bool]:
 
 
 def _is_langchain_chat(cls: str) -> bool:
-    return cls.startswith("langchain") and cls.rsplit(".", 1)[-1].startswith("Chat")
+    name = cls.rsplit(".", 1)[-1]  # ChatPromptTemplate and friends are not models
+    return cls.startswith("langchain") and name.startswith("Chat") and not name.endswith(("Template", "History"))
 
 
 def _is_langchain_chain(cls: str) -> bool:

@@ -90,6 +90,49 @@ def typed(client: OpenAI):
     assert http.kwargs == {"method": "POST", "url": "https://example.com"}
 
 
+def test_only_called_getattr_is_treated_as_dispatch(tmp_path):
+    source = """
+import os
+
+NAMES = ["start", "stop"]
+
+def start(): pass
+def stop(): pass
+
+def read(args):
+    return getattr(args, NAMES[0], None)
+
+def literal(obj):
+    getattr(obj, "start")()
+
+def imported(x):
+    getattr(os, x)()
+
+class Bot:
+    def on_hello(self): pass
+
+    def run(self, event):
+        method = getattr(self, event)
+        method()
+
+    KEYS = ["on_hello"]
+
+def main():
+    read(None)
+    literal(None)
+    imported("a")
+    Bot().run("x")
+"""
+    graph = facts_of(write_project(tmp_path, {"app.py": source}))
+    unknown = {(caller, callee) for caller, callee, confidence in edge_set(graph) if confidence == "unknown"}
+    assert unknown == {("app.Bot.run", "app.Bot.on_hello")}
+
+
+def test_langchain_prompt_template_is_not_a_model(tmp_path):
+    source = "from langchain_core.prompts import ChatPromptTemplate\ndef main():\n    ChatPromptTemplate().invoke({})\n"
+    assert facts_of(write_project(tmp_path, {"app.py": source})).external_calls == []
+
+
 def test_unrelated_create_calls_are_not_llm_calls(tmp_path):
     source = "def main(db):\n    db.messages.create()\n    db.chat.completions.create()\n    get('x')\n"
     assert facts_of(write_project(tmp_path, {"app.py": source})).external_calls == []
