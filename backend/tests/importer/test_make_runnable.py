@@ -52,6 +52,7 @@ def test_llm_steps_become_prompt_and_llm_pairs():
     classify_prompt, classify_llm, reply_prompt, reply_llm = flow.nodes[1:5]
     assert classify_llm.settings.model == "openai/gpt-4o-mini"
     assert classify_llm.settings.temperature == 0
+    assert "needs that provider's API key" in classify_llm.notes
     assert classify_prompt.settings.template == "{{ text }}"  # no literal prompt: the parameter
     assert [p.name for p in classify_prompt.inputs] == ["text"]
     assert reply_llm.settings.model == "anthropic/claude-haiku-5-5"
@@ -155,6 +156,16 @@ def main():
     assert [(p.name, p.required) for p in code.inputs] == [("question", True), ("tone", False)]
     assert code.settings.function.qualname == "Bot.reply"
     assert "*rest, **extra" in code.notes
+
+
+def test_grouped_llm_step_says_which_code_is_left_out():
+    graph = facts_of(SUPPORT_BOT)
+    group = ["fn:support_bot.answer.build_reply", "fn:support_bot.retrieve.search"]
+    rest = [Step(title=f.id, fact_ids=[f.id]) for f in graph.functions if f.id not in group]
+    the_map = build(graph, [Step(title="Answer", fact_ids=group), *rest])
+    llm_node = one(make_runnable(the_map, graph, ids(the_map, "Answer")), "llm")
+    assert "build_reply, search" in llm_node.notes
+    assert "not run here" in llm_node.notes
 
 
 @pytest.mark.parametrize("step_ids", [[], ["s_999"], ["s_1", "nope"]])

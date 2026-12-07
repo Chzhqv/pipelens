@@ -149,18 +149,21 @@ class _Builder:
             # The same call the map's llm_hint came from: the step's first of this kind.
             calls = [self.calls[i] for i in step.settings.fact_ids if i in self.calls]
             calls = [c for c in calls if c.kind == kind]
-            notes = self._call_notes(calls)
+            notes = self._call_notes(calls, members)
             if kind == "llm_call":
                 return self._llm_pair(step, calls[0], notes)
             return [self._http_node(step, calls[0], notes)]
         return [self._code_node(step, members)]
 
-    def _call_notes(self, calls: list[ExternalCall]) -> list[str]:
+    def _call_notes(self, calls: list[ExternalCall], members: list[FunctionFact]) -> list[str]:
         call = calls[0]
         name = self.functions[call.function].qualname
         notes = [f"Prefilled from the {call.library} call in {name} ({call.file}:{call.line})."]
         if len(calls) > 1:
             notes.append(f"This step makes {len(calls)} such calls; only the first one is used.")
+        if len(members) > 1:
+            names = ", ".join(f.qualname for f in members)
+            notes.append(f"This step groups {len(members)} functions ({names}). Their other code is not run here.")
         return notes
 
     def _common(self, step: StepNode, node_id: str, label: str, notes: list[str]) -> dict:
@@ -178,6 +181,12 @@ class _Builder:
     def _llm_pair(self, step: StepNode, call: ExternalCall, notes: list[str]) -> list[Node]:
         if "embedding" in call.api:
             notes = notes + ["This was an embeddings call. pipelens has no embeddings node yet."]
+        settings = _llm_settings(call)
+        if settings.model != DEFAULT_MODEL and not settings.model.startswith("openrouter/"):
+            notes = notes + [
+                f"The model is the one in the code ({settings.model}). Running it needs that provider's "
+                f"API key; with only an OpenRouter key, choose an openrouter/ model such as {DEFAULT_MODEL}."
+            ]
         function = self.functions[call.function]
         template, system = _prompt_texts(call.kwargs, _parameters(function))
         prompt = PromptNode(
@@ -191,7 +200,7 @@ class _Builder:
             type="llm",
             inputs=[Port(name="prompt", type="messages")],
             outputs=[Port(name="text", type="text"), Port(name="raw", type="json", required=False)],
-            settings=_llm_settings(call),
+            settings=settings,
             **self._common(step, f"{step.id}_llm", step.label, notes),
         )
         return [prompt, llm]
