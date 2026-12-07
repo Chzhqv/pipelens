@@ -264,3 +264,16 @@ def test_made_llm_pairs_run_after_wiring(client, monkeypatch):
     assert sent[0][1] == [{"role": "user", "content": "Where is my order?"}]
     assert sent[1][1][0]["role"] == "system"
     assert sent[1][1][1]["content"] == "Where is my order?\n\nreply 1"
+
+
+def test_unconnected_optional_port_uses_the_function_default(client):
+    done = import_folder(client, SUPPORT_BOT)
+    step = next(n["id"] for n in done["flow"]["nodes"] if n["label"] == "search")
+    flow = client.post(f"/api/imports/{done['id']}/make-runnable", json={"step_ids": [step]}).json()
+    flow["edges"] += [  # `top_k` stays unconnected
+        wire("input", "input", f"{step}_code", "question"),
+        wire(f"{step}_code", "result", "output", "result"),
+    ]
+    finished = run_to_end(client, flow, {"input": "Where is my order?"})[-1]
+    assert finished["status"] == "succeeded", finished
+    assert len(finished["outputs"]["result"]) == 2  # search()'s default top_k
