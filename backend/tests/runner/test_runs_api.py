@@ -1,5 +1,7 @@
 """POST/GET /api/runs and the event WebSocket with replay."""
 
+import time
+
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
@@ -34,6 +36,19 @@ def test_reconnect_during_a_run_gets_every_event_once(client, stubs):
     events = first + rest
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
     assert events[-1]["type"] == "run_finished"
+
+
+def test_a_closed_socket_stops_listening_during_a_quiet_node(client, stubs):
+    run_id = start_run(client, chain("sleep 30"))
+    with client.websocket_connect(f"{WS_BASE}/api/runs/{run_id}/events") as ws:
+        while ws.receive_json()["type"] != "node_log":
+            pass
+    recorder = client.app.state.runs.active[run_id].flow_run.recorder
+    end = time.monotonic() + 2
+    while recorder._listeners and time.monotonic() < end:
+        time.sleep(0.01)
+    assert not recorder._listeners
+    client.post(f"/api/runs/{run_id}/cancel")
 
 
 def test_run_by_flow_id_uses_a_snapshot(client, stubs):

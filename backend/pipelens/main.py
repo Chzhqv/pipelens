@@ -21,15 +21,19 @@ from pipelens.importer.repo import ImportRepo
 from pipelens.runner.manager import RunManager
 from pipelens.security import SecurityMiddleware, load_or_create_token
 from pipelens.store.db import Store
+from pipelens.store.lock import ServerLock
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.store.fail_stale_runs()
-    ImportRepo(app.state.settings.db_path).fail_stale()
+    lock = ServerLock(app.state.settings.data_dir / "server.lock")
+    if lock.acquire():  # else another server is using this data dir: leave its work alone
+        app.state.store.fail_stale_runs()
+        ImportRepo(app.state.settings.db_path).fail_stale()
     yield
     await app.state.runs.shutdown()
     app.state.store.close()
+    lock.release()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

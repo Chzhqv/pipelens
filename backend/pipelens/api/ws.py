@@ -22,14 +22,27 @@ async def run_events(websocket: WebSocket, run_id: str, after_seq: int = 0) -> N
         return
     # Subscribe before reading the saved events, so none can fall in between.
     queue = runs.subscribe(run_id)
+    sender = asyncio.create_task(_send_events(websocket, store.get_events(run_id, after_seq), after_seq, queue))
+    # Also watch for the browser leaving: a quiet node may send nothing for minutes.
+    watcher = asyncio.create_task(_wait_for_disconnect(websocket))
     try:
-        await _send_events(websocket, store.get_events(run_id, after_seq), after_seq, queue)
-        await websocket.close()
+        await asyncio.wait({sender, watcher}, return_when=asyncio.FIRST_COMPLETED)
+        if sender.done():
+            sender.result()  # raise what went wrong while sending, if anything
+            await websocket.close()
     except WebSocketDisconnect:
         pass  # the browser went away; it can reconnect with after_seq
     finally:
+        sender.cancel()
+        watcher.cancel()
         if queue is not None:
             runs.unsubscribe(run_id, queue)
+
+
+async def _wait_for_disconnect(websocket: WebSocket) -> None:
+    """Return when the client closes. Anything it sends is ignored."""
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
 
 
 async def _send_events(websocket: WebSocket, saved: list[dict], last_seq: int, queue: asyncio.Queue | None) -> None:

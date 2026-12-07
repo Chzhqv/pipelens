@@ -1,0 +1,29 @@
+{
+  "documents": [
+    {
+      "id": "refunds",
+      "text": "How do I get a refund? Ask for a refund within 30 days of purchase from the Orders page. The money returns to your card in 5 to 7 business days.",
+      "meta": { "topic": "billing" }
+    },
+    {
+      "id": "shipping",
+      "text": "How long does shipping take? Standard shipping takes 3 to 5 business days. Express shipping takes 1 day.",
+      "meta": { "topic": "orders" }
+    },
+    {
+      "id": "password",
+      "text": "I forgot my password. Click 'Forgot password' on the sign-in page and we email you a reset link.",
+      "meta": { "topic": "account" }
+    },
+    {
+      "id": "cancel-order",
+      "text": "Can I cancel my order? You can cancel an order until it has been shipped. Open the Orders page and press Cancel.",
+      "meta": { "topic": "orders" }
+    },
+    {
+      "id": "invoice",
+      "text": "Where is my invoice? Every invoice is emailed after payment and can be downloaded from the Billing page.",
+      "meta": { "topic": "billing" }
+    }
+  ]
+}
