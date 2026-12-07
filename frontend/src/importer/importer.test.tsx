@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { styleEdges } from '../canvas/edgeStyle'
 import type { Flow } from '../flow/types.gen'
-import { ENVIRONMENT_WARNING } from '../panels/warnings'
 import { useFlowStore } from '../store/flowStore'
 import { projectName, useImportStore } from './importStore'
 import { BEST_GUESS_TEXT, NO_ENTRY_TEXT } from './MapBanner'
@@ -174,7 +173,7 @@ describe('make runnable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make runnable' }))
     const dialog = screen.getByRole('dialog', { name: 'Make runnable' })
     expect(dialog).toHaveTextContent('Running these steps will run code from support_bot on your machine without a sandbox.')
-    expect(dialog).toHaveTextContent(ENVIRONMENT_WARNING)
+    expect(dialog).not.toHaveTextContent(/environment variables|API keys/)
     expect(posted('/api/imports/imp_example/make-runnable')).toBeUndefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create flow' }))

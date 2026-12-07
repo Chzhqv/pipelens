@@ -4,7 +4,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { makeRunnable } from '../api/imports'
 import { openLoadedFlow, validateCurrent } from '../store/flowActions'
 import { useFlowStore } from '../store/flowStore'
-import { ENVIRONMENT_WARNING } from '../panels/warnings'
 
 async function convert(importId: string, stepIds: string[]) {
   const flow = await makeRunnable(importId, stepIds)
@@ -20,7 +19,6 @@ function ConfirmDialog(props: { project: string; onConfirm: () => void; onClose:
         <p className="warning">
           Running these steps will run code from {props.project} on your machine without a sandbox.
         </p>
-        <p className="warning">{ENVIRONMENT_WARNING}</p>
         <p>A new flow is created. The map stays as it is.</p>
         <button type="button" onClick={props.onConfirm}>
           Create flow

@@ -41,11 +41,12 @@ export function HttpView(props: Props) {
 
 export function CodeView(props: Props) {
   const node = nodeOf<'code'>(props)
-  const { mode, function: target, code = '' } = node.settings
+  const { mode, function: target, code = '', env = [] } = node.settings
   return (
     <NodeShell node={node}>
       <div>{mode === 'function' && target ? `${target.module}.${target.qualname}` : short(code.split('\n')[0])}</div>
       <div className="warning">{CODE_WARNING}</div>
+      <div>Env: {env.length > 0 ? env.join(', ') : 'none'}</div>
     </NodeShell>
   )
 }
