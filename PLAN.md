@@ -375,6 +375,27 @@ pipelens can run code on your machine, so the backend must only accept requests 
 5. **Dev proxy.** `frontend/vite.config.ts` reads `../data/token` and adds the header to every proxied `/api` request, including WebSocket upgrades. The token never reaches browser JavaScript.
 6. No CORS headers are sent. `/api/health` also needs the token. A curl check looks like: `curl -H "X-Pipelens-Token: $(cat data/token)" http://127.0.0.1:8000/api/health`.
 
+### 3.7 API contract (shared by all tracks)
+
+All under `/api`, JSON. From M2 on, every request needs the token (section 3.6). Paths come from `pipelens/config.py` (`Settings`).
+
+| Method + path | Body | Answer | Owner |
+|---|---|---|---|
+| `GET /health` | — | `{status, version, schema_version}` | done |
+| `POST /flows/validate` | `Flow` | `{ok, errors: FlowError[]}` (always 200) | done |
+| `GET /flows` | — | `[{id, name, mode, updated_at}]` | runner |
+| `POST /flows` | `Flow` | `201 Flow`. Shape must parse (else 422); graph errors are allowed (work in progress). | runner |
+| `GET /flows/{id}` · `PUT /flows/{id}` · `DELETE /flows/{id}` | `Flow` for PUT | `Flow` · `Flow` · `204` | runner |
+| `POST /runs` | `{flow_id?, flow?, inputs: {name: value}}` (one of flow_id/flow) | `201 {run_id}`; `422 {errors: FlowError[]}` if invalid or a map | runner |
+| `GET /runs/{id}` | — | `{id, flow_id, status: running\|succeeded\|failed\|cancelled, started_at, finished_at, events: RunEvent[]}` | runner |
+| `POST /runs/{id}/cancel` | — | `202` | runner |
+| `WS /runs/{id}/events?after_seq=N` | — | one `RunEvent` JSON per message; server closes after `run_finished` | runner |
+| `GET /collections` · `PUT /collections/{name}` | `{documents: [{id, text, meta?}]}` for PUT | `[{name, count}]` · `{name, count}` | runner |
+| `POST /imports` | `{path?, git_url?, include_snippets: false, python_path?}` | `202 {import_id}` | importer |
+| `GET /imports/{id}` | — | `{id, status: pending\|parsing\|naming\|done\|failed, source, warnings: [], no_entry_points, flow: Flow\|null, error}` | importer |
+| `GET /imports/{id}/source?file=&start=&end=` | — | `{file, start, end, lines: [str]}` (path must stay inside the project) | importer |
+| `POST /imports/{id}/make-runnable` | `{step_ids: [str]}` | `201 Flow` (new pipeline, saved) | importer (M8) |
+
 ---
 
 ## 4. How the importer works
