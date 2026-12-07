@@ -80,6 +80,7 @@ class FunctionFact(BaseModel):
     name: str
     kind: Literal["function", "method", "module"] = "function"
     args: list[str] = Field(default_factory=list)
+    optional_args: list[str] = Field(default_factory=list, description="Parameters that have a default.")
     docstring: str = ""
     decorators: list[str] = Field(default_factory=list)
     is_async: bool = False

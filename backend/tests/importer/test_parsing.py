@@ -211,3 +211,22 @@ def test_importing_a_package_folder_resolves_its_absolute_imports(tmp_path):
     }
     graph = facts_of(write_project(tmp_path / "bot", files))
     assert edge_set(graph) == {("bot.b.main", "bot.a.one", "exact")}
+
+
+def test_only_literal_message_texts_are_kept(tmp_path):
+    source = """
+import litellm
+
+def main(question):
+    litellm.completion(
+        model="m",
+        messages=[
+            {"role": "system", "content": f"You are {question}"},
+            {"role": "user", "content": "an example question"},
+            {"role": "assistant", "content": "an example answer"},
+            {"role": "user", "content": question},
+        ],
+    )
+"""
+    graph = facts_of(write_project(tmp_path, {"app.py": source}))
+    assert graph.external_calls[0].kwargs == {"model": "m"}

@@ -198,6 +198,14 @@ def _argument_names(function: FunctionNode) -> list[str]:
     return names
 
 
+def _optional_names(function: FunctionNode) -> list[str]:
+    """Parameters that can be left out."""
+    a = function.args
+    positional = a.posonlyargs + a.args
+    names = [arg.arg for arg in positional[len(positional) - len(a.defaults) :]]
+    return names + [arg.arg for arg, default in zip(a.kwonlyargs, a.kw_defaults) if default is not None]
+
+
 def _unparse(node: ast.AST) -> str:
     try:
         text = ast.unparse(node)
@@ -360,6 +368,7 @@ class _ModuleParser:
             name=node.name,
             kind="method" if class_scope.class_qualname else "function",
             args=_argument_names(node),
+            optional_args=_optional_names(node),
             docstring=ast.get_docstring(node) or "",
             decorators=[_unparse(d) for d in node.decorator_list],
             is_async=isinstance(node, ast.AsyncFunctionDef),

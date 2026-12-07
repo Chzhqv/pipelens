@@ -99,6 +99,9 @@
         "question",
         "context"
       ],
+      "optional_args": [
+        "context"
+      ],
       "docstring": "Answer a question using the FAQ and any extra context.",
       "decorators": [],
       "is_async": false,
@@ -147,6 +150,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Ask a model which category a ticket belongs to.",
       "decorators": [],
       "is_async": false,
@@ -187,6 +191,7 @@
       "args": [
         "answer"
       ],
+      "optional_args": [],
       "docstring": "Turn the model's reply into a known category.",
       "decorators": [],
       "is_async": false,
@@ -223,6 +228,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Classify one ticket and send it to the right handler.",
       "decorators": [],
       "is_async": false,
@@ -255,6 +261,7 @@
       "name": "main",
       "kind": "function",
       "args": [],
+      "optional_args": [],
       "docstring": "Read a ticket from the command line and print the reply.",
       "decorators": [],
       "is_async": false,
@@ -291,6 +298,7 @@
       "name": "load_faq",
       "kind": "function",
       "args": [],
+      "optional_args": [],
       "docstring": "Read the FAQ entries from disk.",
       "decorators": [],
       "is_async": false,
@@ -322,6 +330,9 @@
       "kind": "function",
       "args": [
         "question",
+        "top_k"
+      ],
+      "optional_args": [
         "top_k"
       ],
       "docstring": "Return the FAQ entries that share the most words with the question.",
@@ -405,6 +416,7 @@
         "category",
         "text"
       ],
+      "optional_args": [],
       "docstring": "Run the handler that belongs to the category.",
       "decorators": [],
       "is_async": false,
@@ -445,6 +457,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Answer a billing question.",
       "decorators": [],
       "is_async": false,
@@ -471,6 +484,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Answer a shipping question, with the live order status.",
       "decorators": [],
       "is_async": false,
@@ -513,6 +527,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Answer anything else.",
       "decorators": [],
       "is_async": false,
@@ -539,6 +554,7 @@
       "args": [
         "text"
       ],
+      "optional_args": [],
       "docstring": "Pick the first number out of a ticket.",
       "decorators": [],
       "is_async": false,
@@ -573,6 +589,7 @@
       "args": [
         "order_id"
       ],
+      "optional_args": [],
       "docstring": "Ask the order service where an order is.",
       "decorators": [],
       "is_async": false,

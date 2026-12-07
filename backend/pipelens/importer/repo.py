@@ -99,6 +99,12 @@ class ImportRepo:
         row["flow"] = json.loads(row["flow"]) if row["flow"] else None
         return ImportRecord.model_validate({k: v for k, v in row.items() if k in ImportRecord.model_fields})
 
+    def get_facts(self, import_id: str) -> FactGraph | None:
+        rows = self._run("SELECT facts FROM imports WHERE id = ?", import_id)
+        if not rows or rows[0]["facts"] is None:
+            return None
+        return FactGraph.model_validate_json(rows[0]["facts"])
+
     def _run(self, sql: str, *values: object) -> list[sqlite3.Row]:
         """One statement on its own short-lived connection (safe across threads)."""
         with closing(sqlite3.connect(self.db_path)) as connection:

@@ -6,15 +6,17 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from pipelens.config import Settings
 from pipelens.flow.schema import Flow
 from pipelens.importer.fetch import FetchError, is_git_url
+from pipelens.importer.make_runnable import UnknownSteps, make_runnable
 from pipelens.importer.name import LlmComplete
 from pipelens.importer.pipeline import import_project, new_import_id
 from pipelens.importer.repo import ImportRecord, ImportRepo, ImportStatus
 from pipelens.importer.source import OutsideProject, read_lines, resolve_inside
+from pipelens.store.db import Store
 
 MAX_SOURCE_LINES = 2_000
 log = logging.getLogger(__name__)
@@ -36,6 +38,12 @@ class ImportRequest(BaseModel):
         if self.git_url and not is_git_url(self.git_url):
             raise ValueError("'git_url' does not look like a git URL.")
         return self
+
+
+class MakeRunnableRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    step_ids: list[str] = Field(min_length=1)
 
 
 class ImportCreated(BaseModel):
@@ -82,7 +90,7 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
     repo.create(record)
     # Tests set app.state.import_llm to a fake. None means the real model.
     llm = getattr(request.app.state, "import_llm", None)
-    background.add_task(run_import_job, repo, record, settings.imports_dir, llm)
+    background.add_task(run_import_job, repo, request.app.state.store, record, settings.imports_dir, llm)
     return ImportCreated(import_id=import_id)
 
 
@@ -96,8 +104,13 @@ def _check_python(python_path: str | None) -> str | None:
     return str(path)
 
 
-async def run_import_job(repo: ImportRepo, record: ImportRecord, imports_dir: Path, llm: LlmComplete | None) -> None:
-    """The background task. Every outcome ends up in the record."""
+async def run_import_job(
+    repo: ImportRepo, store: Store, record: ImportRecord, imports_dir: Path, llm: LlmComplete | None
+) -> None:
+    """The background task. Every outcome ends up in the record.
+
+    A finished map is also saved with the other flows, so it can be reopened.
+    """
     try:
         result = await import_project(
             record.source,
@@ -108,6 +121,7 @@ async def run_import_job(repo: ImportRepo, record: ImportRecord, imports_dir: Pa
             llm=llm,
             on_status=lambda status: repo.set_status(record.id, status),
         )
+        store.create_flow(result.flow.model_dump(mode="json"))  # before "done", so it can be opened at once
         repo.finish(record.id, result.flow, result.graph, [str(w) for w in result.warnings])
     except FetchError as exc:
         repo.fail(record.id, str(exc))
@@ -150,3 +164,18 @@ def get_source(
         raise HTTPException(404, "No such file in this project.") from None
     last = min(end or len(lines), len(lines), start + MAX_SOURCE_LINES - 1)
     return SourceView(file=file, start=start, end=last, lines=lines[start - 1 : last])
+
+
+@router.post("/imports/{import_id}/make-runnable", status_code=201, response_model=Flow)
+def make_runnable_flow(import_id: str, body: MakeRunnableRequest, request: Request) -> Flow:
+    """Create and save a new pipeline from some steps of the map. The map is not changed."""
+    record = _find(request, import_id)
+    graph = ImportRepo(request.app.state.settings.db_path).get_facts(import_id)
+    if record.status != "done" or record.flow is None or graph is None:
+        raise HTTPException(409, "This import has no finished map.")
+    try:
+        flow = make_runnable(record.flow, graph, body.step_ids)
+    except UnknownSteps as exc:
+        raise HTTPException(422, str(exc)) from None
+    request.app.state.store.create_flow(flow.model_dump(mode="json"))
+    return flow

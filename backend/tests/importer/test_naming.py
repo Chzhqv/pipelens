@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from pipelens import llm as shared_llm
 from pipelens.flow.schema import DEFAULT_MODEL
 from pipelens.flow.validate import validate_flow
 from pipelens.importer import name
@@ -73,28 +74,38 @@ async def test_llm_error_falls_back():
 
 
 async def test_no_api_key_falls_back_without_calling_anything(monkeypatch):
-    monkeypatch.setattr(name, "api_key", lambda: None)
+    async def must_not_be_called(**kwargs):
+        raise AssertionError("tried to call a model without a key")
+
+    monkeypatch.setattr(shared_llm, "complete", must_not_be_called)
     graph = facts_of(SUPPORT_BOT)
     naming = await name_steps(graph)
     assert len(naming.steps) == len(graph.functions)
     assert "OPENROUTER_API_KEY" in naming.warnings[0].message
 
 
-async def test_real_llm_call_goes_through_litellm(monkeypatch):
-    import litellm
-
+async def test_real_llm_call_goes_through_the_shared_wrapper(monkeypatch):
     sent = {}
 
-    async def acompletion(**kwargs):
+    async def complete(**kwargs):
         sent.update(kwargs)
-        message = SimpleNamespace(content='{"steps": []}')
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+        return SimpleNamespace(text='{"steps": []}')
 
-    monkeypatch.setattr(litellm, "acompletion", acompletion)
-    monkeypatch.setattr(name, "api_key", lambda: "test-key")
-    reply = await name.litellm_complete([{"role": "user", "content": "hi"}], DEFAULT_MODEL)
+    monkeypatch.setattr(shared_llm, "complete", complete)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    reply = await name.default_complete([{"role": "user", "content": "hi"}], DEFAULT_MODEL)
     assert reply == '{"steps": []}'
-    assert (sent["model"], sent["api_key"]) == (DEFAULT_MODEL, "test-key")
+    assert (sent["model"], sent["json_mode"]) == (DEFAULT_MODEL, True)
+
+
+async def test_llm_error_from_the_wrapper_falls_back(monkeypatch):
+    async def complete(**kwargs):
+        raise shared_llm.LlmError("rate limited")
+
+    monkeypatch.setattr(shared_llm, "complete", complete)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    naming = await name_steps(facts_of(SUPPORT_BOT))
+    assert "rate limited" in naming.warnings[0].message
 
 
 async def test_source_is_sent_only_when_asked():
@@ -157,8 +168,7 @@ def test_merged_edge_takes_the_weakest_confidence():
     assert [e.confidence for e in flow.edges if (e.source, e.target) == ("s_1", "s_2")] == ["unknown"]
 
 
-async def test_map_flow_without_entry_points_hides_unused_private_functions(tmp_path, monkeypatch):
-    monkeypatch.setattr(name, "api_key", lambda: None)
+async def test_map_flow_without_entry_points_hides_unused_private_functions(tmp_path):
     result = await import_project(str(NO_ENTRY_LIB), tmp_path, "imp_1")
     labels = {n.label for n in result.flow.nodes}
     assert labels == {"normalise", "slugify", "word_count", "top_words", "_strip_tags", "_tokenise"}

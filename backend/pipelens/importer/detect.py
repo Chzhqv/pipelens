@@ -21,6 +21,8 @@ from pipelens.importer.facts import CallKind
 HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete", "head", "options", "request", "stream"})
 SECRET_WORDS = ("key", "token", "secret", "password", "authorization", "credential")
 MAX_VALUE_CHARS = 200
+MAX_PROMPT_CHARS = 4_000
+PROMPT_KEYS = frozenset({"system", "prompt", "input", "instructions"})  # kept longer: they prefill prompts
 
 
 @dataclass(frozen=True)
@@ -96,18 +98,47 @@ def match_call(dotted: str) -> Match | None:
 def literal_kwargs(call: ast.Call, match: Match, constants: dict[str, str]) -> dict[str, str]:
     """Arguments written as literals (or module constants), e.g. model="gpt-4o-mini".
 
+    Literal texts inside `messages=[...]` are reported as "system" and "prompt".
     Anything that looks like a secret is left out.
     """
     found: dict[str, str] = {}
     for keyword in call.keywords:
         if keyword.arg is None or _looks_secret(keyword.arg):  # arg is None for **kwargs
             continue
-        value = _literal(keyword.value, constants)
+        if keyword.arg == "messages":
+            found = {**_message_texts(keyword.value, constants), **found}
+            continue
+        limit = MAX_PROMPT_CHARS if keyword.arg in PROMPT_KEYS else MAX_VALUE_CHARS
+        value = _literal(keyword.value, constants, limit)
         if value is not None:
             found[keyword.arg] = value
     if match.kind == "http_call":
         found.update(_http_target(call, match.api, constants))
     return dict(sorted(found.items()))
+
+
+def _message_texts(node: ast.expr, constants: dict[str, str]) -> dict[str, str]:
+    """From a literal chat message list: the system text, and the last user text.
+
+    A text is left out if it is built at run time (a variable, f-string, `+`).
+    """
+    if not isinstance(node, ast.List):
+        return {}
+    texts: dict[str, str | None] = {}
+    for message in node.elts:
+        if not isinstance(message, ast.Dict):
+            continue
+        fields = {k.value: v for k, v in zip(message.keys, message.values) if isinstance(k, ast.Constant)}
+        role = fields.get("role")
+        content = fields.get("content")
+        if not isinstance(role, ast.Constant) or content is None:
+            continue
+        text = _literal(content, constants, MAX_PROMPT_CHARS)
+        if role.value in ("system", "developer"):
+            texts.setdefault("system", text)
+        elif role.value == "user":
+            texts["prompt"] = text  # the last user message is the question
+    return {key: value for key, value in texts.items() if value is not None}
 
 
 def _looks_secret(name: str) -> bool:
@@ -133,9 +164,9 @@ def _http_target(call: ast.Call, api: str, constants: dict[str, str]) -> dict[st
     return result
 
 
-def _literal(node: ast.expr, constants: dict[str, str]) -> str | None:
+def _literal(node: ast.expr, constants: dict[str, str], limit: int = MAX_VALUE_CHARS) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, (str, int, float, bool)):
-        return str(node.value)[:MAX_VALUE_CHARS]
+        return str(node.value)[:limit]
     if isinstance(node, ast.Name):
         return constants.get(node.id)
     return None
