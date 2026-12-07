@@ -1,28 +1,44 @@
-import { useEffect, useState } from 'react'
-import { getHealth } from './api/client'
+/** Page layout: toolbar on top, palette, canvas and sidebar below. */
+import { ReactFlowProvider } from '@xyflow/react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
+import { Canvas } from './canvas/Canvas'
+import { Palette } from './canvas/Palette'
+import { ProblemsPanel } from './panels/ProblemsPanel'
+import { SettingsPanel } from './panels/SettingsPanel'
+import { Toolbar } from './panels/Toolbar'
+import { errorText, reopenLastFlow } from './store/flowActions'
+import { useFlowStore } from './store/flowStore'
+import { useShortcuts } from './useShortcuts'
 
-type BackendState = 'checking' | 'ok' | 'down'
+/** Runs async tasks and keeps the last error message for the toolbar. */
+function useTasks() {
+  const [notice, setNotice] = useState('')
+  const run = useCallback((task: () => Promise<unknown>) => {
+    setNotice('')
+    task().catch((error) => setNotice(errorText(error)))
+  }, [])
+  return { notice, run }
+}
 
 export default function App() {
-  const [backend, setBackend] = useState<BackendState>('checking')
+  const { notice, run } = useTasks()
+  const readOnly = useFlowStore((s) => s.doc.meta?.mode === 'map')
+  useShortcuts()
 
-  useEffect(() => {
-    let alive = true
-    getHealth()
-      .then((h) => alive && setBackend(h.status === 'ok' ? 'ok' : 'down'))
-      .catch(() => alive && setBackend('down'))
-    return () => {
-      alive = false
-    }
-  }, [])
+  useEffect(() => run(reopenLastFlow), [run])
 
   return (
-    <main className="app">
-      <h1>
-        pipelens · <span data-testid="backend-status" className={`status status-${backend}`}>backend {backend}</span>
-      </h1>
-      <p>Canvas comes in M4.</p>
-    </main>
+    <ReactFlowProvider>
+      <div className="app">
+        <Toolbar run={run} notice={notice} />
+        <Palette disabled={readOnly} />
+        <Canvas readOnly={readOnly} />
+        <aside className="sidebar">
+          {!readOnly && <SettingsPanel />}
+          <ProblemsPanel />
+        </aside>
+      </div>
+    </ReactFlowProvider>
   )
 }
