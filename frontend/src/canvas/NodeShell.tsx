@@ -1,10 +1,13 @@
 /** The frame every node shares: header, ports as React Flow handles, and a type-specific body. */
 import { Handle, Position } from '@xyflow/react'
+import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { FlowNode } from '../flow/model'
 import { NODE_TITLES } from '../flow/newNode'
 import type { Port } from '../flow/types.gen'
+import { useNodeRun } from '../run/useNodeRun'
 import { useFlowStore } from '../store/flowStore'
+import { RunBadge } from './RunBadge'
 
 function PortRow({ port, side }: { port: Port; side: 'in' | 'out' }) {
   const type = port.type ?? 'any'
@@ -32,12 +35,27 @@ function useProblemText(nodeId: string): string {
   )
 }
 
+/** A soft ring that grows and fades while the node runs. */
+function Pulse() {
+  return (
+    <motion.span
+      className="pulse-ring"
+      data-testid="pulse"
+      initial={{ opacity: 0.9, scale: 1 }}
+      animate={{ opacity: 0, scale: 1.12 }}
+      transition={{ duration: 1.1, repeat: Infinity }}
+    />
+  )
+}
+
 export function NodeShell({ node, children }: { node: FlowNode; children?: ReactNode }) {
   const problem = useProblemText(node.id)
+  const run = useNodeRun(node.id)
+  const classes = ['node', `node-type-${node.type}`, problem && 'node-invalid', run && `node-${run.status}`]
   return (
     <div
-      className={`node node-type-${node.type}${problem ? ' node-invalid' : ''}`}
-      title={problem || undefined}
+      className={classes.filter(Boolean).join(' ')}
+      title={problem || run?.error?.message || undefined}
       data-testid={`node-${node.id}`}
     >
       <div className="node-header">
@@ -50,6 +68,8 @@ export function NodeShell({ node, children }: { node: FlowNode; children?: React
       </div>
       {children && <div className="node-body">{children}</div>}
       {problem && <div className="node-problem">{problem}</div>}
+      {run && <RunBadge run={run} />}
+      {run?.status === 'running' && <Pulse />}
     </div>
   )
 }

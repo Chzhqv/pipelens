@@ -7,6 +7,8 @@ import { Palette } from './canvas/Palette'
 import { ProblemsPanel } from './panels/ProblemsPanel'
 import { SettingsPanel } from './panels/SettingsPanel'
 import { Toolbar } from './panels/Toolbar'
+import { RunPanel } from './run/RunPanel'
+import { useRunStore } from './run/runStore'
 import { errorText, reopenLastFlow } from './store/flowActions'
 import { useFlowStore } from './store/flowStore'
 import { useShortcuts } from './useShortcuts'
@@ -26,7 +28,11 @@ export default function App() {
   const readOnly = useFlowStore((s) => s.doc.meta?.mode === 'map')
   useShortcuts()
 
+  const flowId = useFlowStore((s) => s.doc.id)
+
   useEffect(() => run(reopenLastFlow), [run])
+  // If this flow was running when the page was closed, follow that run again.
+  useEffect(() => useRunStore.getState().resume(flowId), [flowId])
 
   return (
     <ReactFlowProvider>
@@ -37,6 +43,7 @@ export default function App() {
         <aside className="sidebar">
           {!readOnly && <SettingsPanel />}
           <ProblemsPanel />
+          <RunPanel />
         </aside>
       </div>
     </ReactFlowProvider>

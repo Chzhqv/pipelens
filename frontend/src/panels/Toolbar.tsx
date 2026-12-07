@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from '../api/client'
 import { type FlowSummary, listFlows } from '../api/flows'
+import { RunControls } from '../run/RunControls'
 import { autoLayout, exportJson, newFlow, openFlow, saveFlow, validateCurrent } from '../store/flowActions'
 import { useFlowStore } from '../store/flowStore'
 import { TextInput } from './fields'
@@ -81,6 +82,7 @@ export function Toolbar({ run, notice }: { run: (task: () => Promise<unknown>) =
       <OpenFlow run={run} />
       <button type="button" disabled={readOnly} onClick={save}>Save</button>
       <button type="button" onClick={validate}>Validate</button>
+      <RunControls run={run} />
       <button type="button" onClick={() => run(autoLayout)}>Auto layout</button>
       <button type="button" disabled={!canUndo} onClick={undo}>Undo</button>
       <button type="button" disabled={!canRedo} onClick={redo}>Redo</button>

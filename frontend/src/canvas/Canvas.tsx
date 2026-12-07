@@ -11,8 +11,10 @@ import '@xyflow/react/dist/base.css'
 import { type DragEvent, useMemo } from 'react'
 import type { CanvasEdge, CanvasNode } from '../flow/convert'
 import { PIPELINE_NODE_TYPES, type PipelineNodeType } from '../flow/model'
+import { useRunStore } from '../run/runStore'
 import { useFlowStore } from '../store/flowStore'
 import { connectionProblem } from './connect'
+import { styleEdges } from './edgeStyle'
 import { nodeTypes } from './nodeTypes'
 import { DRAG_TYPE } from './Palette'
 
@@ -32,14 +34,13 @@ async function onBeforeDelete({ nodes, edges }: { nodes: CanvasNode[]; edges: Ca
   return false
 }
 
-/** Paint edges that have a validation problem. */
+/** Edges with a validation problem are painted red; edges that carried a value animate. */
 function useStyledEdges(): CanvasEdge[] {
   const edges = useFlowStore((s) => s.edges)
   const problems = useFlowStore((s) => s.problems)
-  return useMemo(() => {
-    const bad = new Set(problems.map((p) => p.edge_id))
-    return edges.map((e) => (bad.has(e.id) ? { ...e, className: 'edge-invalid' } : e))
-  }, [edges, problems])
+  const flowId = useFlowStore((s) => s.doc.id)
+  const runNodes = useRunStore((s) => (s.flowId === flowId ? s.view.nodes : undefined))
+  return useMemo(() => styleEdges(edges, problems, runNodes), [edges, problems, runNodes])
 }
 
 function useDropNode() {
