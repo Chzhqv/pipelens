@@ -1,5 +1,6 @@
 /** The part of a node that shows its live run state: streamed text, timing, error. */
 import { useLayoutEffect, useRef } from 'react'
+import { formatCost } from '../run/format'
 import type { NodeRun } from '../run/reducer'
 
 /** Streamed text, always scrolled to the newest words. */
@@ -19,7 +20,7 @@ function summary(run: NodeRun): string {
   if (run.status === 'done') {
     const parts = [`${run.durationMs} ms`]
     if (run.tokens) parts.push(`${run.tokens} tokens`)
-    if (run.costUsd) parts.push(`$${run.costUsd.toFixed(4)}`)
+    if (run.costUsd) parts.push(formatCost(run.costUsd))
     return `done · ${parts.join(' · ')}`
   }
   if (run.status === 'skipped') return `skipped (${run.skipReason?.replaceAll('_', ' ')})`
