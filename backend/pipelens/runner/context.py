@@ -11,6 +11,12 @@ from pipelens.runner.errors import NodeError
 from pipelens.runner.recorder import RunRecorder
 
 
+def _dollars(amount: float) -> str:
+    """At least cents, and enough decimals for the tiny cost of one LLM call."""
+    whole, decimals = f"{amount:.10f}".split(".")
+    return f"${whole}.{decimals.rstrip('0').ljust(2, '0')}"
+
+
 @dataclass
 class RunCost:
     """LLM money spent by one run, shared by all its nodes."""
@@ -56,7 +62,5 @@ class RunContext:
         self.cost_usd = (self.cost_usd or 0) + cost_usd
         self.run_cost.total_usd += cost_usd
         if self.run_cost.total_usd > self.run_cost.cap_usd:
-            raise NodeError(
-                "cost_cap",
-                f"Run cost ${self.run_cost.total_usd:.4f} is over the cap of ${self.run_cost.cap_usd:.2f}.",
-            )
+            spent, cap = _dollars(self.run_cost.total_usd), _dollars(self.run_cost.cap_usd)
+            raise NodeError("cost_cap", f"Run cost is over the cap: {spent} > cap {cap}.")

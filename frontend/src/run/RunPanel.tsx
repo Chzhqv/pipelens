@@ -1,6 +1,7 @@
 /** Sidebar section: what the run produced and its log. */
 import { formatValue } from '../panels/values'
 import { useFlowStore } from '../store/flowStore'
+import { formatCost } from './format'
 import { isRunning, useRunStore } from './runStore'
 
 function Outputs({ outputs }: { outputs: Record<string, unknown> }) {
@@ -51,7 +52,7 @@ export function RunPanel() {
         <>
           <h3>Outputs</h3>
           <Outputs outputs={view.outputs} />
-          {view.costUsd > 0 && <p>Cost: ${view.costUsd.toFixed(4)}</p>}
+          {view.costUsd > 0 && <p>Cost: {formatCost(view.costUsd)}</p>}
         </>
       )}
       <h3>Log</h3>

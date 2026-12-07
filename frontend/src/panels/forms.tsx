@@ -6,7 +6,7 @@ import { PORT_TYPES } from '../flow/ports'
 import type { Port } from '../flow/types.gen'
 import { type NodePatch } from '../store/flowStore'
 import { Checkbox, Field, NumberInput, Rows, Select, TextArea, TextInput } from './fields'
-import { formatValue, parseTyped, parseValue, toPortName } from './values'
+import { formatValue, parseEnvNames, parseTyped, parseValue, toPortName } from './values'
 import { CODE_WARNING } from './warnings'
 
 type NodeOf<T extends NodeType> = Extract<FlowNode, { type: T }>
@@ -195,6 +195,9 @@ function CodeForm(props: FormProps<'code'>) {
           <TextArea value={s.code ?? ''} rows={8} onCommit={(code) => set({ code })} />
         </Field>
       )}
+      <Field label="Environment variables it may read (names, separated by commas)">
+        <TextInput value={(s.env ?? []).join(', ')} placeholder="none" onCommit={(v) => set({ env: parseEnvNames(v) })} />
+      </Field>
       <PortRows title="Inputs" prefix="input" ports={props.node.inputs ?? []} onChange={(inputs) => props.onChange({ inputs })} />
       <PortRows title="Outputs" prefix="output" ports={props.node.outputs ?? []} onChange={(outputs) => props.onChange({ outputs })} />
       <Field label="Timeout (seconds)">

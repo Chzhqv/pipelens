@@ -1,6 +1,8 @@
 /** Things the toolbar does that need the server or take time: save, open, validate, layout, export. */
 import { ApiError } from '../api/client'
 import { createFlow, getFlow, updateFlow, validateFlow } from '../api/flows'
+import { flowToCanvas } from '../flow/convert'
+import type { Flow } from '../flow/types.gen'
 import { layoutPositions } from '../layout/elk'
 import { useFlowStore } from './flowStore'
 
@@ -22,10 +24,22 @@ export async function saveFlow(): Promise<void> {
   localStorage.setItem(LAST_FLOW_KEY, flow.id)
 }
 
-export async function openFlow(id: string): Promise<void> {
-  const flow = await getFlow(id)
-  useFlowStore.getState().load(flow, true)
+/** An imported map only has rough positions, so lay it out before showing it. */
+async function laidOut(flow: Flow): Promise<Flow> {
+  if (flow.meta?.mode !== 'map') return flow
+  const canvas = flowToCanvas(flow)
+  const positions = await layoutPositions(canvas.nodes, canvas.edges)
+  return { ...flow, nodes: flow.nodes.map((n) => ({ ...n, position: positions[n.id] ?? n.position })) }
+}
+
+/** Show a flow the server already has, and remember it for the next page load. */
+export async function openLoadedFlow(flow: Flow): Promise<void> {
+  useFlowStore.getState().load(await laidOut(flow), true)
   localStorage.setItem(LAST_FLOW_KEY, flow.id)
+}
+
+export async function openFlow(id: string): Promise<void> {
+  await openLoadedFlow(await getFlow(id))
 }
 
 /** On page load: open the flow used last, if the server still has it. */

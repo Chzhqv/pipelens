@@ -62,6 +62,9 @@ export function blankFlow(): Flow {
 
 const snapshot = ({ doc, nodes, edges }: Canvas): Canvas => ({ doc, nodes, edges })
 
+/** Imported maps: you may look and move things around, never change them. */
+export const isMap = (state: { doc: FlowDoc }) => state.doc.meta?.mode === 'map'
+
 /** Drop edges whose port no longer exists, e.g. after a template variable was removed. */
 function pruneEdges(node: FlowNode, edges: CanvasEdge[]): CanvasEdge[] {
   const has = (ports: FlowNode['inputs'], name?: string | null) => ports?.some((p) => p.name === name) ?? false
@@ -76,7 +79,7 @@ export const useFlowStore = create<FlowState>()((set, get) => {
   /** Apply a change that can be undone. */
   function edit(change: Partial<Canvas>) {
     get().pushHistory()
-    set({ ...change, dirty: true, problems: [] })
+    set({ ...change, dirty: !isMap(get()), problems: [] })
   }
 
   /** Move one step through history: from `from` onto the current state, saving it to `to`. */
@@ -103,6 +106,7 @@ export const useFlowStore = create<FlowState>()((set, get) => {
     setProblems: (problems) => set({ problems }),
 
     addNode: (type, position) => {
+      if (isMap(get())) return ''
       const { nodes } = get()
       const id = nextId(type, nodes.map((n) => n.id))
       const added = { ...toCanvasNode(newNode(type, id, position)), selected: true }
@@ -113,7 +117,7 @@ export const useFlowStore = create<FlowState>()((set, get) => {
     updateNode: (id, patch) => {
       const { nodes, edges } = get()
       const current = nodes.find((n) => n.id === id)
-      if (!current) return
+      if (!current || isMap(get())) return
       const node = withDerivedPorts({ ...current.data.node, ...patch } as FlowNode)
       if (JSON.stringify(node) === JSON.stringify(current.data.node)) return
       edit({
@@ -124,14 +128,14 @@ export const useFlowStore = create<FlowState>()((set, get) => {
 
     connect: (ends) => {
       const { nodes, edges } = get()
-      if (connectionProblem(nodes, edges, ends)) return
+      if (isMap(get()) || connectionProblem(nodes, edges, ends)) return
       const id = nextId('e', edges.map((e) => e.id))
       const { source, sourceHandle, target, targetHandle } = ends
       edit({ edges: [...edges, toCanvasEdge({ id, kind: 'data', source, sourceHandle, target, targetHandle })] })
     },
 
     remove: (nodeIds, edgeIds) => {
-      if (nodeIds.length === 0 && edgeIds.length === 0) return
+      if (isMap(get()) || (nodeIds.length === 0 && edgeIds.length === 0)) return
       const { nodes, edges } = get()
       const gone = new Set(nodeIds)
       edit({
@@ -145,7 +149,7 @@ export const useFlowStore = create<FlowState>()((set, get) => {
 
     rename: (name) => {
       const doc: FlowDoc = { ...get().doc, name }
-      if (name && name !== get().doc.name) edit({ doc })
+      if (!isMap(get()) && name && name !== get().doc.name) edit({ doc })
     },
 
     select: (nodeId) => set({ nodes: get().nodes.map((n) => ({ ...n, selected: n.id === nodeId })) }),
@@ -158,7 +162,7 @@ export const useFlowStore = create<FlowState>()((set, get) => {
     // React Flow reports selection, size and drag changes here. Deletes go through `remove`.
     onNodesChange: (changes) => {
       const moved = changes.getByType('position').some((c) => c.dragging)
-      set((state) => ({ nodes: changes.applyTo(state.nodes), dirty: state.dirty || moved }))
+      set((state) => ({ nodes: changes.applyTo(state.nodes), dirty: state.dirty || (moved && !isMap(state)) }))
     },
     onEdgesChange: (changes) => set((state) => ({ edges: changes.applyTo(state.edges) })),
   }

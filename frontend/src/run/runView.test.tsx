@@ -9,6 +9,7 @@ import type { Flow } from '../flow/types.gen'
 import { useFlowStore } from '../store/flowStore'
 import { FakeSocket } from '../test/fakeSocket'
 import { qaRun } from '../test/fakeEvents'
+import { formatCost } from './format'
 import { parseInputs } from './inputs'
 import { useRunStore } from './runStore'
 
@@ -149,6 +150,12 @@ describe('edges and inputs', () => {
     const done = (outputs: Record<string, unknown>) => ({ status: 'done' as const, text: '', outputs })
     const styled = styleEdges(edges, [], { in: done({ question: 'q' }), p1: done({}) })
     expect(styled.map((e) => e.animated ?? false)).toEqual([true, false, false])
+  })
+
+  it('never shows a real cost as zero', () => {
+    expect(formatCost(0.0000361)).toBe('$0.000036')
+    expect(formatCost(0.0000004)).toBe('$0.00000040')
+    expect(formatCost(0.1234)).toBe('$0.1234')
   })
 
   it('reads typed inputs by field type', () => {

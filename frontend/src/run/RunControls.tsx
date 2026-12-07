@@ -27,9 +27,10 @@ export function RunControls({ run }: { run: (task: () => Promise<unknown>) => vo
     run(() => saveAndRun(values))
   }
 
+  if (isMap) return null
   return (
     <>
-      <button type="button" disabled={isMap || running} onClick={() => setFields(inputFields(useFlowStore.getState().nodes))}>
+      <button type="button" disabled={running} onClick={() => setFields(inputFields(useFlowStore.getState().nodes))}>
         Run
       </button>
       <button type="button" disabled={!running} onClick={() => run(useRunStore.getState().cancel)}>

@@ -1,8 +1,13 @@
-"""Code node: run Python in a separate process. There is NO sandbox."""
+"""Code node: run Python in a separate process. There is NO sandbox.
+
+The process does not inherit the server's environment, so API keys are not
+handed to it. It gets `BASE_ENV` plus the variables the node lists in `env`.
+"""
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,6 +18,14 @@ from pipelens.runner.context import RunContext
 from pipelens.runner.errors import NodeError
 from pipelens.runner.process import ProcessResult, run_process
 from pipelens.runner.projects import find_project
+
+
+BASE_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHONIOENCODING", "TMPDIR")
+
+
+def child_environment(listed: list[str]) -> dict[str, str]:
+    """The base variables and the listed ones, as far as the server has them."""
+    return {name: os.environ[name] for name in (*BASE_ENV, *listed) if name in os.environ}
 
 
 def build_job(node: CodeNode, inputs: dict[str, Any], ctx: RunContext) -> tuple[list[str], dict[str, Any]]:
@@ -74,7 +87,8 @@ async def run(node: CodeNode, inputs: dict[str, Any], ctx: RunContext) -> dict[s
     command, request = build_job(node, inputs, ctx)
     timeout_s = node.settings.timeout_s
     try:
-        result = await run_process(command, json.dumps(request).encode(), timeout_s)
+        env = child_environment(node.settings.env)
+        result = await run_process(command, json.dumps(request).encode(), timeout_s, env)
     except OSError as exc:
         raise NodeError("code", f"Could not start Python: {exc}") from exc
     if printed := result.stderr.decode(errors="replace").strip():

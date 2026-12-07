@@ -1,6 +1,7 @@
 """LLM node. LiteLLM's mock_response stands in for the model: no key, no network."""
 
 import asyncio
+import re
 
 import litellm
 import pytest
@@ -96,6 +97,7 @@ def test_timeout(client, model):
 def test_cost_cap_stops_the_run(client, model):
     result = run_node(client, llm_node(model=PRICED_MODEL), {"prompt": "hi"}, cost_cap_usd=0.000001)
     assert result.error["kind"] == "cost_cap" and result.status == "failed"
+    assert re.fullmatch(r"Run cost is over the cap: \$0\.00000\d+ > cap \$0\.000001\.", result.error["message"])
     assert result.events[-1]["error"]["kind"] == "cost_cap"
     assert result.events[-1]["cost_usd"] > 0.000001
     assert of_type(result.events, "node_skipped")["out"]["reason"] == "upstream_failed"
