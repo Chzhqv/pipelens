@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import ast
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from pipelens.importer.detect import literal_kwargs, match_call
@@ -160,9 +160,34 @@ def is_main_guard(statement: ast.stmt) -> bool:
     return "__name__" in names and "__main__" in values
 
 
-def _calls_in(nodes: Iterator[ast.AST]) -> list[ast.Call]:
+def _calls_in(nodes: Iterable[ast.AST]) -> list[ast.Call]:
     calls = [n for n in nodes if isinstance(n, ast.Call)]
     return sorted(calls, key=lambda c: (c.lineno, c.col_offset))
+
+
+def _called_getattrs(nodes: list[ast.AST]) -> dict[ast.Call, ast.expr]:
+    """`getattr(obj, name)` calls whose result is then called, mapped to `obj`.
+
+    Plain attribute reads, and getattr with a literal name, are not dispatch.
+    """
+
+    def is_dispatch(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and len(node.args) >= 2
+            and not isinstance(node.args[1], ast.Constant)
+        )
+
+    calls = [n for n in nodes if isinstance(n, ast.Call)]
+    called_names = {c.func.id for c in calls if isinstance(c.func, ast.Name)}
+    found = [c.func for c in calls if is_dispatch(c.func)]  # getattr(a, b)()
+    for node in nodes:  # handler = getattr(a, b) ... handler()
+        if isinstance(node, ast.Assign) and is_dispatch(node.value):
+            if any(isinstance(t, ast.Name) and t.id in called_names for t in node.targets):
+                found.append(node.value)
+    return {getattr_call: getattr_call.args[0] for getattr_call in found}
 
 
 def _argument_names(function: FunctionNode) -> list[str]:
@@ -212,6 +237,7 @@ class _ModuleParser:
             n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
         }
         self.module_types = self._infer_types(walk_without_defs(tree.body), _Scope())
+        self.method_names: dict[str, list[str]] = {}  # class qualname -> method names
 
     def run(self) -> None:
         self.parsed.modules.append(
@@ -295,7 +321,7 @@ class _ModuleParser:
             line=min(call.lineno for call in calls),
             end_line=max(call.end_lineno or call.lineno for call in calls),
         )
-        self._add_function(fact, calls, scope)
+        self._add_function(fact, list(walk_without_defs(self.tree.body)), scope)
 
     # ---- classes and functions
 
@@ -321,6 +347,9 @@ class _ModuleParser:
                 end_line=node.end_lineno or node.lineno,
             )
         )
+        self.method_names[qualname] = [
+            d.name for d in iter_definitions(node.body) if not isinstance(d, ast.ClassDef)
+        ]
         scope = _Scope(class_qualname=qualname, attr_types=self._infer_attr_types(node))
         self._add_definitions(node.body, qualname + ".", scope)
 
@@ -341,13 +370,17 @@ class _ModuleParser:
             line=node.lineno,
             end_line=node.end_lineno or node.lineno,
         )
-        self._add_function(fact, _calls_in(walk_body(node)), scope)
+        self._add_function(fact, list(walk_body(node)), scope)
 
-    def _add_function(self, fact: FunctionFact, calls: list[ast.Call], scope: _Scope) -> None:
+    def _add_function(self, fact: FunctionFact, nodes: list[ast.AST], scope: _Scope) -> None:
         """Record the function, its calls, and its LLM/HTTP calls."""
         count = 0
-        for call in calls:
-            fact.calls.append(self._call_site(call, scope, fact.name))
+        dispatchers = _called_getattrs(nodes)
+        for call in _calls_in(nodes):
+            if call in dispatchers:
+                fact.calls.append(self._dispatch_site(call, scope, fact.name, dispatchers[call]))
+            else:
+                fact.calls.append(self._call_site(call, scope))
             match = self._match(call, scope)
             if match is None:
                 continue
@@ -373,18 +406,27 @@ class _ModuleParser:
         dotted, _ = self._resolve(call.func, scope)
         return match_call(dotted) if dotted else None
 
-    def _call_site(self, call: ast.Call, scope: _Scope, own_name: str = "") -> CallSite:
-        text = _unparse(call.func)
-        if isinstance(call.func, ast.Name) and call.func.id == "getattr" and "getattr" not in self.aliases:
-            return CallSite(text=text, line=call.lineno, via="dynamic", targets=self._dynamic_targets(own_name))
+    def _call_site(self, call: ast.Call, scope: _Scope) -> CallSite:
         dotted, via = self._resolve(call.func, scope)
-        return CallSite(text=text, line=call.lineno, via=via, targets=[dotted] if dotted else [])
+        return CallSite(text=_unparse(call.func), line=call.lineno, via=via, targets=[dotted] if dotted else [])
 
-    def _dynamic_targets(self, own_name: str) -> list[str]:
-        """getattr() guess: functions of this module whose name appears as a string in it."""
-        functions = {d.name for d in iter_definitions(self.tree.body) if not isinstance(d, ast.ClassDef)}
-        names = sorted((functions & self.string_literals) - {own_name})
-        return [f"{self.module}.{name}" for name in names]
+    def _dispatch_site(self, call: ast.Call, scope: _Scope, own_name: str, target: ast.expr) -> CallSite:
+        """Guess what a called `getattr(target, name)` may run.
+
+        Candidates are functions whose name appears as a string in this module:
+        methods of the class for `self`, nothing for an imported object (we
+        cannot tell), otherwise functions of this module.
+        """
+        names: list[str] = []
+        prefix = self.module
+        if isinstance(target, ast.Name) and target.id in ("self", "cls") and scope.class_qualname:
+            prefix = f"{self.module}.{scope.class_qualname}"
+            names = self.method_names.get(scope.class_qualname, [])
+        elif not (isinstance(target, ast.Name) and target.id in self.aliases):
+            names = [d.name for d in iter_definitions(self.tree.body) if not isinstance(d, ast.ClassDef)]
+        found = sorted((set(names) & self.string_literals) - {own_name})
+        targets = [f"{prefix}.{name}" for name in found]
+        return CallSite(text="getattr", line=call.lineno, via="dynamic", targets=targets)
 
     def _resolve(self, callee: ast.expr, scope: _Scope) -> tuple[str | None, str]:
         """The dotted name of a callee, and how we found it."""
