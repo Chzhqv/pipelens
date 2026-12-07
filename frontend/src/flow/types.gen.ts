@@ -183,6 +183,10 @@ export interface CodeSettings {
    * function mode: what to call.
    */
   function?: FunctionRef | null;
+  /**
+   * Names of server environment variables this node may read. Nothing else is passed (besides a minimal PATH/HOME/LANG), so API keys stay hidden unless listed here.
+   */
+  env?: string[];
   timeout_s?: number;
 }
 /**

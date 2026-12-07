@@ -19,6 +19,7 @@ DEFAULT_MODEL = "openrouter/anthropic/claude-haiku-5.5"
 DEFAULT_COST_CAP_USD = 0.50
 
 Id = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.\-]+$")]
+EnvVarName = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
 PortName = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
 
 PortType = Literal["text", "json", "messages", "documents", "bool", "any"]
@@ -122,6 +123,11 @@ class CodeSettings(Model):
         description="inline mode: Python source. Inputs are variables; assign outputs in a dict named `outputs`.",
     )
     function: FunctionRef | None = Field(default=None, description="function mode: what to call.")
+    env: list[EnvVarName] = Field(
+        default_factory=list,
+        description="Names of server environment variables this node may read. Nothing else is passed "
+        "(besides a minimal PATH/HOME/LANG), so API keys stay hidden unless listed here.",
+    )
     timeout_s: float = Field(default=10, gt=0, le=600)
 
 
