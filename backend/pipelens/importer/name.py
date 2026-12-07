@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,14 +59,38 @@ class Naming:
     warnings: list[ImportNote]
 
 
-class NoApiKey(Exception):
-    """There is no OpenRouter key, so there is nothing to call."""
+class ModelUnavailable(Exception):
+    """There is no model to call. The message says why."""
+
+
+# Words in a model error -> what to tell the user. The first match wins.
+MODEL_HINTS = [
+    (("authenticationerror", "401"), "the API key was rejected; check OPENROUTER_API_KEY"),
+    (("402", "insufficient credits"), "the OpenRouter account has no credit left"),
+    (("ratelimiterror", "429"), "the model service is busy or your rate limit is reached; try again later"),
+    (("apiconnectionerror", "connection error"), "the model service could not be reached; check your network"),
+]
+
+
+def explain_model_error(exc: Exception) -> str:
+    """Why naming failed, in one readable line. Anything that looks like a key is hidden."""
+    if isinstance(exc, ModelUnavailable):
+        return str(exc)
+    if isinstance(exc, ValueError):  # includes bad JSON
+        return "the model's answer could not be understood"
+    if isinstance(exc, TimeoutError) or getattr(exc, "timed_out", False):
+        return "the model did not answer in time"
+    text = " ".join(str(exc).split())
+    for words, hint in MODEL_HINTS:
+        if any(re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text.lower()) for word in words):
+            return hint
+    return "the model call failed: " + re.sub(r"sk-[\w\-*.]+", "sk-***", text)[:200]
 
 
 async def default_complete(messages: list[dict[str, str]], model: str) -> str:
     """The real LLM call, through `pipelens.llm`."""
     if model.startswith("openrouter/") and not os.environ.get("OPENROUTER_API_KEY"):
-        raise NoApiKey("OPENROUTER_API_KEY is not set")  # do not even try to connect
+        raise ModelUnavailable("OPENROUTER_API_KEY is not set")  # do not even try to connect
     result = await shared_llm.complete(
         model=model, messages=messages, on_token=lambda text: None, json_mode=True, timeout_s=LLM_TIMEOUT_S
     )
@@ -86,13 +111,13 @@ async def name_steps(
         return Naming([], [])
     prompt = build_prompt(graph, source_root)
     if len(prompt) > MAX_PROMPT_CHARS:
-        return _fallback(graph, "Project is too large for LLM naming.")
+        return _fallback(graph, "the project is too large to send to the model")
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
     try:
         reply = await (llm or default_complete)(messages, model)
         proposed = parse_reply(reply)
     except Exception as exc:  # any failure at all means: use the plain names
-        return _fallback(graph, f"LLM naming skipped ({type(exc).__name__}: {str(exc)[:200]}).")
+        return _fallback(graph, explain_model_error(exc))
     steps = check_steps(proposed, graph)
     return Naming(steps, [])
 
@@ -182,4 +207,5 @@ def _plain_step(function: FunctionFact) -> Step:
 
 
 def _fallback(graph: FactGraph, reason: str) -> Naming:
-    return Naming([_plain_step(f) for f in graph.functions], [ImportNote(code="naming", message=reason)])
+    message = f"Steps are named after their functions, because {reason}."
+    return Naming([_plain_step(f) for f in graph.functions], [ImportNote(code="naming", message=message)])

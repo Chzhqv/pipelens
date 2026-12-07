@@ -17,6 +17,7 @@ import sys
 from pipelens.config import Settings
 from pipelens.importer.facts import ImportNote
 from pipelens.importer.fetch import FetchError
+from pipelens.importer.name import ModelUnavailable
 from pipelens.importer.pipeline import collect_facts, import_project, new_import_id
 
 
@@ -62,7 +63,7 @@ def _flow_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
 
 
 async def _no_llm(messages: list[dict[str, str]], model: str) -> str:
-    raise RuntimeError("--no-llm was given")
+    raise ModelUnavailable("--no-llm was given")
 
 
 if __name__ == "__main__":

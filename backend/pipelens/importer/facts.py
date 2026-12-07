@@ -22,7 +22,7 @@ Confidence = Literal["exact", "likely", "unknown"]
 class ImportNote(BaseModel):
     """A problem that did not stop the import (e.g. one file has a syntax error)."""
 
-    code: Literal["syntax_error", "file_skipped", "naming"]
+    code: Literal["syntax_error", "file_skipped", "naming", "empty"]
     message: str
     file: str | None = None
     line: int | None = None

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from pipelens.importer.fetch import explain_git_error
 from pipelens.importer.repo import ImportRecord, ImportRepo
 from tests.importer.helpers import SUPPORT_BOT, write_project
 
@@ -177,3 +178,71 @@ def test_unfinished_imports_are_failed_at_startup(request, settings):
     for status in ("done", "failed"):
         got = result_of(client, f"imp_{status}")
         assert (got["status"], got["error"]) == (status, None)
+
+
+# ---------------------------------------------------------------------------- readable errors (M9)
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"path": "/does/not/exist"}, "Folder not found: /does/not/exist"),
+        ({"path": str(SUPPORT_BOT / "pyproject.toml")}, "That is a file, not a folder"),
+        ({"path": "https://github.com/a/b"}, "is a git URL, not a folder"),
+        ({"git_url": "github.com/a/b"}, "is not a git URL"),
+    ],
+)
+def test_bad_location_is_refused_with_a_plain_message(client, body, message):
+    response = client.post("/api/imports", json=body)
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+
+
+def test_git_clone_failure_shows_in_the_import(client, tmp_path):
+    done = result_of(client, start(client, git_url=f"file://{tmp_path}/no-such-repo"))
+    assert done["status"] == "failed"
+    assert done["error"].startswith("git clone failed. There is no repository at that URL. (git said: fatal:")
+
+
+@pytest.mark.parametrize(
+    ("stderr", "hint"),
+    [
+        ("fatal: could not read Username for 'https://github.com': terminal prompts disabled", "private or the URL"),
+        ("fatal: unable to access 'https://nohost/x/': Could not resolve host: nohost", "Could not reach the server"),
+        ("fatal: transport 'ext' not allowed", "not allowed. Use https"),
+        ("Cloning into 'x'...\nfatal: repository 'https://me:s3cret@h/x/' not found", "There is no repository"),
+        ("something odd", "git said: something odd"),
+    ],
+)
+def test_git_errors_are_explained_without_passwords(stderr, hint):
+    message = explain_git_error(stderr)
+    assert hint in message
+    assert "s3cret" not in message
+
+
+def test_folder_without_python_files_says_so(client, tmp_path):
+    write_project(tmp_path / "docs", {"readme.md": "hi"})
+    done = result_of(client, start(client, path=str(tmp_path / "docs")))
+    assert done["status"] == "failed"
+    assert done["error"].startswith(f"No Python files found in {tmp_path / 'docs'}.")
+
+
+def test_model_error_during_naming_shows_as_a_warning(client):
+    async def llm(messages, model):
+        raise RuntimeError("AuthenticationError: nope")
+
+    client.app.state.import_llm = llm
+    done = result_of(client, start(client, path=str(SUPPORT_BOT)))
+    assert done["status"] == "done"
+    assert done["warnings"] == [
+        "Steps are named after their functions, because the API key was rejected; check OPENROUTER_API_KEY."
+    ]
+    assert done["flow"]["nodes"]
+
+
+def test_project_with_nothing_to_map_says_so(client, tmp_path):
+    write_project(tmp_path / "p", {"settings.py": "DEBUG = True\n", "broken.py": "def (:\n"})
+    done = result_of(client, start(client, path=str(tmp_path / "p")))
+    assert (done["status"], done["flow"]["nodes"]) == ("done", [])
+    assert done["warnings"][0].startswith("broken.py:1: Syntax error")
+    assert done["warnings"][-1].startswith("Nothing to show: no functions or API calls were found in 2 Python")

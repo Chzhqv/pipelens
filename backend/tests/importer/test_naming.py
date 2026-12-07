@@ -70,7 +70,25 @@ async def test_llm_error_falls_back():
         raise TimeoutError("slow")
 
     naming = await name_steps(facts_of(SUPPORT_BOT), llm=llm)
-    assert "TimeoutError" in naming.warnings[0].message
+    assert naming.warnings[0].message == (
+        "Steps are named after their functions, because the model did not answer in time."
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        ("AuthenticationError: litellm.AuthenticationError: bad key sk-or-v1-abc", "the API key was rejected"),
+        ("APIError: OpenrouterException - {'code': 402}", "no credit left"),
+        ("RateLimitError: slow down", "rate limit"),
+        ("APIConnectionError: litellm.APIConnectionError", "could not be reached"),
+        ("BadRequestError: model sk-or-v1-abc4290 is odd", "the model call failed: BadRequestError: model sk-*** is odd"),
+    ],
+)
+def test_model_errors_are_explained_without_keys(error, expected):
+    message = name.explain_model_error(shared_llm.LlmError(error))
+    assert expected in message
+    assert "abc" not in message
 
 
 async def test_no_api_key_falls_back_without_calling_anything(monkeypatch):
