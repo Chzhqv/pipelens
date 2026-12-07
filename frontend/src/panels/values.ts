@@ -20,6 +20,19 @@ export function parseTyped(text: string, type: PortType): unknown {
   return type === 'text' ? text : parseValue(text)
 }
 
+/**
+ * "OPENAI_API_KEY, my-var" → ["OPENAI_API_KEY", "my_var"]. Only names are kept: anything
+ * after "=" is dropped, so a pasted "KEY=secret" never stores the secret in the flow.
+ */
+export function parseEnvNames(text: string): string[] {
+  const names = text
+    .replace(/\s*=\s*("[^"]*"|'[^']*'|[^\s,]*)/g, '')
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((name) => toPortName(name).slice(0, 128))
+  return [...new Set(names)]
+}
+
 /** Make a string usable as a port name (letters, digits and _, not starting with a digit). */
 export function toPortName(text: string): string {
   const cleaned = text.trim().replace(/[^A-Za-z0-9_]/g, '_')

@@ -41,11 +41,12 @@ export function HttpView(props: Props) {
 
 export function CodeView(props: Props) {
   const node = nodeOf<'code'>(props)
-  const { mode, function: target, code = '' } = node.settings
+  const { mode, function: target, code = '', env = [] } = node.settings
   return (
     <NodeShell node={node}>
       <div>{mode === 'function' && target ? `${target.module}.${target.qualname}` : short(code.split('\n')[0])}</div>
       <div className="warning">{CODE_WARNING}</div>
+      <div>Env: {env.length > 0 ? env.join(', ') : 'none'}</div>
     </NodeShell>
   )
 }
@@ -61,13 +62,18 @@ export function OutputView(props: Props) {
   return <NodeShell node={node}>{node.settings.fields.length} output field(s)</NodeShell>
 }
 
+const STEP_KINDS = { entry: 'Entry point', function: 'Function', llm_call: 'LLM call', http_call: 'HTTP call' }
+
 /** Map-only node. It has no ports; the two bare handles only anchor "calls" arrows. */
 export function StepView(props: Props) {
   const node = nodeOf<'step'>(props)
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <NodeShell node={node}>{node.settings.summary}</NodeShell>
+      <NodeShell node={node}>
+        <div className="step-kind">{STEP_KINDS[node.settings.kind]}</div>
+        {node.settings.summary}
+      </NodeShell>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </>
   )

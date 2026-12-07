@@ -51,6 +51,21 @@ describe('App', () => {
     expect(screen.getAllByText(CODE_WARNING)).toHaveLength(2)
   })
 
+  it('edits the environment variables a code node may read, keeping names only', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Code' }))
+    expect(screen.getByText('Env: none')).toBeInTheDocument()
+
+    const box = screen.getByRole('textbox', { name: /Environment variables/ })
+    fireEvent.change(box, { target: { value: 'OPENAI_API_KEY=sk-secret, my-var OPENAI_API_KEY' } })
+    fireEvent.blur(box)
+
+    expect(store().nodes[0].data.node.settings).toMatchObject({ env: ['OPENAI_API_KEY', 'my_var'] })
+    expect(box).toHaveValue('OPENAI_API_KEY, my_var')
+    expect(screen.getByText('Env: OPENAI_API_KEY, my_var')).toBeInTheDocument()
+    expect(JSON.stringify(store().toFlow())).not.toContain('sk-secret')
+  })
+
   it('commits a template when the box loses focus, and the node gets the new port', async () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Prompt' }))

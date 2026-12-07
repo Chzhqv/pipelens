@@ -27,7 +27,8 @@
 .palette { display: flex; flex-direction: column; gap: 6px; border-right: 1px solid #8884; }
 .palette-item { cursor: grab; padding: 6px; text-align: left; border-left: 4px solid var(--kind, #888); }
 .sidebar { border-left: 1px solid #8884; }
-.canvas { min-width: 0; min-height: 0; }
+.center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.canvas { flex: 1; min-width: 0; min-height: 0; }
 
 .node-type-input { --kind: #0969da; }
 .node-type-prompt { --kind: #8250df; }
@@ -96,3 +97,15 @@
 .overlay { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; z-index: 10; }
 .dialog { background: Canvas; color: CanvasText; padding: 16px; border-radius: 8px; width: min(420px, 90vw); }
 .dialog button { margin-right: 8px; }
+
+/* Imported maps. */
+.banner { padding: 8px 12px; background: color-mix(in srgb, #d4a72c 30%, Canvas); color: CanvasText; border-bottom: 1px solid #d4a72c; }
+.banner p { margin: 0 0 4px; }
+.banner button { margin-right: 8px; }
+.step-kind { font-weight: 600; }
+.edge-calls .react-flow__edge-path { stroke-width: 1.5; }
+.edge-uncertain .react-flow__edge-path { stroke-dasharray: 6 4; }
+.source { font-size: 11px; overflow: auto; margin: 0 0 8px; }
+.source-line { white-space: pre; min-width: max-content; }
+.source-line.marked { background: color-mix(in srgb, #d4a72c 28%, Canvas); }
+.line-number { display: inline-block; width: 4ch; margin-right: 8px; text-align: right; opacity: 0.5; }
