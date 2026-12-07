@@ -61,13 +61,18 @@ export function OutputView(props: Props) {
   return <NodeShell node={node}>{node.settings.fields.length} output field(s)</NodeShell>
 }
 
+const STEP_KINDS = { entry: 'Entry point', function: 'Function', llm_call: 'LLM call', http_call: 'HTTP call' }
+
 /** Map-only node. It has no ports; the two bare handles only anchor "calls" arrows. */
 export function StepView(props: Props) {
   const node = nodeOf<'step'>(props)
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <NodeShell node={node}>{node.settings.summary}</NodeShell>
+      <NodeShell node={node}>
+        <div className="step-kind">{STEP_KINDS[node.settings.kind]}</div>
+        {node.settings.summary}
+      </NodeShell>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </>
   )

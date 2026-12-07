@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 import { Canvas } from './canvas/Canvas'
 import { Palette } from './canvas/Palette'
+import { MapBanner } from './importer/MapBanner'
+import { SourcePanel } from './importer/SourcePanel'
 import { ProblemsPanel } from './panels/ProblemsPanel'
 import { SettingsPanel } from './panels/SettingsPanel'
 import { Toolbar } from './panels/Toolbar'
@@ -39,11 +41,15 @@ export default function App() {
       <div className="app">
         <Toolbar run={run} notice={notice} />
         <Palette disabled={readOnly} />
-        <Canvas readOnly={readOnly} />
+        <div className="center">
+          <MapBanner run={run} />
+          <Canvas readOnly={readOnly} />
+        </div>
         <aside className="sidebar">
           {!readOnly && <SettingsPanel />}
           <ProblemsPanel />
           <RunPanel />
+          <SourcePanel />
         </aside>
       </div>
     </ReactFlowProvider>

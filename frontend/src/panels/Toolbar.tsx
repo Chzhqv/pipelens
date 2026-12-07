@@ -1,5 +1,6 @@
 /** The top bar: flow name, open/save, checks, layout, undo/redo, export. */
 import { useEffect, useState } from 'react'
+import { ImportDialog } from '../importer/ImportDialog'
 import { getHealth } from '../api/client'
 import { type FlowSummary, listFlows } from '../api/flows'
 import { RunControls } from '../run/RunControls'
@@ -58,9 +59,13 @@ export function Toolbar({ run, notice }: { run: (task: () => Promise<unknown>) =
   const canRedo = useFlowStore((s) => s.future.length > 0)
   const readOnly = useFlowStore((s) => s.doc.meta?.mode === 'map')
   const { rename, undo, redo } = useFlowStore.getState()
+  const [importing, setImporting] = useState(false)
 
   const startNew = () => {
     if (!dirty || window.confirm('Discard unsaved changes?')) newFlow()
+  }
+  const startImport = () => {
+    if (!dirty || window.confirm('Discard unsaved changes?')) setImporting(true)
   }
   const validate = () =>
     run(async () => {
@@ -80,15 +85,17 @@ export function Toolbar({ run, notice }: { run: (task: () => Promise<unknown>) =
       <span className="dirty">{dirty ? 'unsaved changes' : ''}</span>
       <button type="button" onClick={startNew}>New</button>
       <OpenFlow run={run} />
+      <button type="button" onClick={startImport}>Import</button>
       <button type="button" disabled={readOnly} onClick={save}>Save</button>
-      <button type="button" onClick={validate}>Validate</button>
+      <button type="button" disabled={readOnly} onClick={validate}>Validate</button>
       <RunControls run={run} />
       <button type="button" onClick={() => run(autoLayout)}>Auto layout</button>
-      <button type="button" disabled={!canUndo} onClick={undo}>Undo</button>
-      <button type="button" disabled={!canRedo} onClick={redo}>Redo</button>
+      <button type="button" disabled={readOnly || !canUndo} onClick={undo}>Undo</button>
+      <button type="button" disabled={readOnly || !canRedo} onClick={redo}>Redo</button>
       <button type="button" onClick={exportJson}>Export JSON</button>
       <span role="alert" className="notice">{notice}</span>
       <BackendStatus />
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </header>
   )
 }

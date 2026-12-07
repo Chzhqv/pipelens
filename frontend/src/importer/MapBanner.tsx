@@ -1,0 +1,40 @@
+/** Shown above an imported map: what it is, what is uncertain, and "Make runnable". */
+import { useEffect } from 'react'
+import { useFlowStore } from '../store/flowStore'
+import { projectName, useImportStore } from './importStore'
+import { MakeRunnable } from './MakeRunnable'
+
+export const BEST_GUESS_TEXT =
+  "This map is a best guess. Python is dynamic, so some calls may be missing or wrong. Dashed edges are uncertain. Arrows mean 'calls', not data."
+
+export const NO_ENTRY_TEXT = 'No entry points found — showing all public functions'
+
+export function MapBanner({ run }: { run: (task: () => Promise<unknown>) => void }) {
+  const doc = useFlowStore((s) => s.doc)
+  const importId = doc.meta?.import_id
+  const view = useImportStore((s) => (importId ? s.views[importId] : undefined))
+  const isMap = doc.meta?.mode === 'map'
+
+  useEffect(() => {
+    if (importId) void useImportStore.getState().fetchMissing(importId)
+  }, [importId])
+
+  if (!isMap) return null
+  return (
+    <div className="banner" role="note">
+      <p>{BEST_GUESS_TEXT}</p>
+      {view?.no_entry_points && <p>{NO_ENTRY_TEXT}</p>}
+      {view && view.warnings.length > 0 && (
+        <details>
+          <summary>{view.warnings.length} warning(s)</summary>
+          <ul>
+            {view.warnings.map((warning, index) => (
+              <li key={index}>{warning}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} run={run} />}
+    </div>
+  )
+}

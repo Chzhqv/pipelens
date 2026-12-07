@@ -7,14 +7,19 @@ const elk = new ELK()
 const WIDTH = 220
 const HEADER_HEIGHT = 70
 const PORT_HEIGHT = 22
+const LINE_HEIGHT = 18
+const LINE_CHARS = 30
 
 /** The size React Flow measured, or a guess from the number of ports. */
 function sizeOf(node: CanvasNode) {
-  const { inputs = [], outputs = [] } = node.data.node
-  return {
-    width: node.measured?.width ?? WIDTH,
-    height: node.measured?.height ?? HEADER_HEIGHT + PORT_HEIGHT * Math.max(inputs.length, outputs.length),
-  }
+  const flowNode = node.data.node
+  const { inputs = [], outputs = [] } = flowNode
+  const summary = flowNode.type === 'step' ? (flowNode.settings.summary ?? '') : ''
+  const guess =
+    HEADER_HEIGHT +
+    PORT_HEIGHT * Math.max(inputs.length, outputs.length) +
+    LINE_HEIGHT * Math.ceil(summary.length / LINE_CHARS)
+  return { width: node.measured?.width ?? WIDTH, height: node.measured?.height ?? guess }
 }
 
 export async function layoutPositions(
