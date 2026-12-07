@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from pipelens import __version__
 from pipelens.api.health import router as health_router
+from pipelens.api.imports import router as imports_router
 from pipelens.api.schema import router as schema_router
 from pipelens.config import Settings
 
@@ -20,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(schema_router, prefix="/api")
     # Track routers are added below, one line each (runner: flows/runs/ws/collections; importer: imports).
+    app.include_router(imports_router, prefix="/api")
     return app
 
 
