@@ -74,4 +74,8 @@ async def import_project(
     errors = validate_flow(flow)
     if errors:  # would be a bug in to_flow
         raise RuntimeError(f"The importer made an invalid map: {errors[0].message}")
-    return ImportResult(graph=graph, flow=flow, warnings=graph.warnings + naming.warnings)
+    warnings = graph.warnings + naming.warnings
+    if not graph.functions:
+        message = f"Nothing to show: no functions or API calls were found in {len(project.files)} Python file(s)."
+        warnings.append(ImportNote(code="empty", message=message))
+    return ImportResult(graph=graph, flow=flow, warnings=warnings)

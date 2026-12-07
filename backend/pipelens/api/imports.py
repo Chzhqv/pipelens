@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from pipelens.config import Settings
 from pipelens.flow.schema import Flow
-from pipelens.importer.fetch import FetchError, is_git_url
+from pipelens.importer.fetch import FetchError, check_folder, is_git_url
 from pipelens.importer.make_runnable import UnknownSteps, make_runnable
 from pipelens.importer.name import LlmComplete
 from pipelens.importer.pipeline import import_project, new_import_id
@@ -35,8 +35,6 @@ class ImportRequest(BaseModel):
     def one_source(self) -> "ImportRequest":
         if bool(self.path) == bool(self.git_url):
             raise ValueError("Give exactly one of 'path' or 'git_url'.")
-        if self.git_url and not is_git_url(self.git_url):
-            raise ValueError("'git_url' does not look like a git URL.")
         return self
 
 
@@ -72,11 +70,12 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
     settings: Settings = request.app.state.settings
     import_id = new_import_id()
     if body.git_url:
-        source, root = body.git_url, settings.imports_dir / import_id / "src"
+        source, root = _check_git_url(body.git_url), settings.imports_dir / import_id / "src"
     else:
-        root = Path(body.path).expanduser().resolve()
-        if not root.is_dir():
-            raise HTTPException(422, f"Not a folder: {body.path}")
+        try:
+            root = check_folder(body.path)
+        except FetchError as exc:
+            raise HTTPException(422, str(exc)) from None
         source = str(root)
     record = ImportRecord(
         id=import_id,
@@ -92,6 +91,14 @@ def create_import(body: ImportRequest, request: Request, background: BackgroundT
     llm = getattr(request.app.state, "import_llm", None)
     background.add_task(run_import_job, repo, request.app.state.store, record, settings.imports_dir, llm)
     return ImportCreated(import_id=import_id)
+
+
+def _check_git_url(git_url: str) -> str:
+    if not is_git_url(git_url):
+        raise HTTPException(
+            422, f"'{git_url}' is not a git URL. Use one like https://github.com/owner/repo or git@host:owner/repo."
+        )
+    return git_url
 
 
 def _check_python(python_path: str | None) -> str | None:
@@ -127,7 +134,8 @@ async def run_import_job(
         repo.fail(record.id, str(exc))
     except Exception as exc:
         log.exception("Import %s failed", record.id)
-        repo.fail(record.id, f"Import failed: {type(exc).__name__}: {exc}")
+        message = f"Import failed unexpectedly ({type(exc).__name__}: {exc}). The server log has the details."
+        repo.fail(record.id, message)
 
 
 def _find(request: Request, import_id: str) -> ImportRecord:

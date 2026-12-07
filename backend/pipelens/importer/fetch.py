@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +28,45 @@ SKIP_DIRS = frozenset(
 
 class FetchError(Exception):
     """The project cannot be read at all. The message is shown to the user."""
+
+
+# Words in git's output -> what to tell the user. The first match wins.
+GIT_HINTS = [
+    (
+        ("could not read username", "authentication failed", "permission denied (publickey)", "terminal prompts"),
+        "The repository is private or the URL is wrong. pipelens cannot ask for a password: "
+        "clone it yourself and import the folder.",
+    ),
+    (
+        ("could not resolve host", "failed to connect", "connection refused", "connection timed out"),
+        "Could not reach the server. Check the URL and your network connection.",
+    ),
+    (("not allowed",), "That kind of git URL is not allowed. Use https, ssh, git or file."),
+    (("not found", "does not appear to be a git repository", "does not exist"), "There is no repository at that URL."),
+]
+
+
+def check_folder(path: str) -> Path:
+    """The folder as an absolute path, or a FetchError saying what is wrong with it."""
+    if is_git_url(path):
+        raise FetchError(f"'{path}' is a git URL, not a folder. Choose 'Git URL' instead.")
+    root = Path(path).expanduser().resolve()
+    if not root.exists():
+        raise FetchError(f"Folder not found: {root}. Give the full path, for example /home/me/project.")
+    if not root.is_dir():
+        raise FetchError(f"That is a file, not a folder: {root}. Give the folder that holds the project.")
+    if not os.access(root, os.R_OK | os.X_OK):
+        raise FetchError(f"No permission to read the folder: {root}")
+    return root
+
+
+def explain_git_error(stderr: str) -> str:
+    """git's output as a readable message. Passwords in URLs are hidden."""
+    text = re.sub(r"://[^/\s'@]+@", "://***@", stderr.strip())
+    hint = next((hint for words, hint in GIT_HINTS if any(w in text.lower() for w in words)), "")
+    lines = text.splitlines()
+    said = [line for line in lines if line.startswith(("fatal:", "error:"))] or lines[-1:]
+    return " ".join(filter(None, ["git clone failed.", hint, f"(git said: {' '.join(said)[:300]})"]))
 
 
 @dataclass
@@ -61,13 +101,15 @@ def fetch_project(source: str, imports_dir: Path, import_id: str, include_tests:
         root = clone_repo(source, imports_dir / import_id / "src")
         name = source.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1].removesuffix(".git")
     else:
-        root = Path(source).expanduser().resolve()
-        if not root.is_dir():
-            raise FetchError(f"Not a folder: {source}")
+        root = check_folder(source)
         name = root.name
     files, warnings = list_python_files(root, include_tests)
     if not files:
-        raise FetchError("No Python files found.")
+        where = "that repository" if from_git else str(root)
+        raise FetchError(
+            f"No Python files found in {where}. pipelens reads .py files; it skips tests/, .venv, "
+            "node_modules, build and dist."
+        )
     import_root = find_import_root(root, files, may_be_package=not from_git)
     return FetchedProject(name or "project", root, files, import_root, warnings)
 
@@ -100,15 +142,18 @@ def clone_repo(url: str, dest: Path) -> Path:
         raise FetchError("A git URL cannot start with '-'.")
     dest.parent.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file:git:http:https:ssh"}
+    env["LC_ALL"] = "C"  # English messages, so GIT_HINTS can recognise them
     command = ["git", "clone", "--depth", "1", "--single-branch", "--no-tags", "--", url, str(dest)]
     try:
         result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=CLONE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
-        raise FetchError(f"git clone took longer than {CLONE_TIMEOUT_S} s.") from None
+        raise FetchError(
+            f"git clone took longer than {CLONE_TIMEOUT_S} s. Clone the repository yourself and import the folder."
+        ) from None
     except FileNotFoundError:
-        raise FetchError("git is not installed.") from None
+        raise FetchError("git is not installed. Install git, or import a folder instead.") from None
     if result.returncode != 0:
-        raise FetchError(f"git clone failed: {result.stderr.strip()[-500:]}")
+        raise FetchError(explain_git_error(result.stderr))
     return dest.resolve()
 
 
