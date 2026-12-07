@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from pipelens.config import Settings
 from pipelens.main import create_app
+from pipelens.security import TOKEN_HEADER
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE_FLOWS = REPO_ROOT / "samples" / "flows"
@@ -22,7 +23,11 @@ def settings(tmp_path) -> Settings:
 
 
 @pytest.fixture
-def client(settings) -> TestClient:
+def client(settings):
     """Use this fixture for every API test. It is the single place that knows how
-    to talk to the app (base URL, and from M2 on: the token header)."""
-    return TestClient(create_app(settings), base_url="http://127.0.0.1:8000")
+    to talk to the app: base URL and token header. The `with` block runs the app's
+    startup/shutdown and keeps one event loop, so runs go on between requests."""
+    app = create_app(settings)
+    token = settings.token_path.read_text()
+    with TestClient(app, base_url="http://127.0.0.1:8000", headers={TOKEN_HEADER: token}) as test_client:
+        yield test_client
