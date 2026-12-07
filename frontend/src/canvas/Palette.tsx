@@ -21,6 +21,7 @@ export function Palette({ disabled }: { disabled?: boolean }) {
   return (
     <aside className="palette" aria-label="Node palette">
       <h2>Nodes</h2>
+      <p className="hint">Drag or click to add.</p>
       {PIPELINE_NODE_TYPES.map((type) => (
         <button
           key={type}

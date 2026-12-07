@@ -1,14 +1,15 @@
 .app {
   display: grid;
   grid-template-columns: 140px 1fr 320px;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'toolbar toolbar toolbar' 'down down down' 'palette center sidebar';
   height: 100vh;
   font-family: system-ui, sans-serif;
   font-size: 13px;
 }
 
 .toolbar {
-  grid-column: 1 / -1;
+  grid-area: toolbar;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -17,8 +18,13 @@
   border-bottom: 1px solid #8884;
 }
 
-.dirty { color: #9a6700; }
-.notice { color: #cf222e; flex: 1; overflow: hidden; }
+.dirty { color: #9a6700; min-width: 15ch; }
+.spacer { flex: 1; }
+.run-button { min-width: 11ch; }
+.backend-down { grid-area: down; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 12px; background: color-mix(in srgb, #cf222e 18%, Canvas); }
+.palette { grid-area: palette; }
+.center { grid-area: center; }
+.sidebar { grid-area: sidebar; }
 .status-ok { color: #1a7f37; }
 .status-down { color: #cf222e; }
 .status-checking { color: #6e7781; }
@@ -28,7 +34,7 @@
 .palette-item { cursor: grab; padding: 6px; text-align: left; border-left: 4px solid var(--kind, #888); }
 .sidebar { border-left: 1px solid #8884; }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.canvas { flex: 1; min-width: 0; min-height: 0; }
+.canvas { position: relative; flex: 1; min-width: 0; min-height: 0; }
 
 .node-type-input { --kind: #0969da; }
 .node-type-prompt { --kind: #8250df; }
@@ -86,7 +92,7 @@
 .node-preview { max-height: 90px; overflow: auto; margin: 0 0 4px; white-space: pre-wrap; font-size: 11px; }
 .edge-active .react-flow__edge-path { stroke: #1a7f37; stroke-width: 2; }
 
-.run-status { font-weight: 600; }
+.run-status { font-weight: 600; min-width: 22ch; }
 .run-running { color: #0969da; }
 .run-succeeded { color: #1a7f37; }
 .run-failed, .error { color: #cf222e; }
@@ -109,3 +115,15 @@
 .source-line { white-space: pre; min-width: max-content; }
 .source-line.marked { background: color-mix(in srgb, #d4a72c 28%, Canvas); }
 .line-number { display: inline-block; width: 4ch; margin-right: 8px; text-align: right; opacity: 0.5; }
+
+/* Empty canvas, loading and toasts. */
+.empty-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; text-align: center; }
+.empty-hint > div { display: flex; gap: 8px; pointer-events: auto; }
+.loading { opacity: 0.75; animation: loading 1.2s ease-in-out infinite alternate; }
+@keyframes loading { to { opacity: 0.35; } }
+.dialog fieldset { border: none; margin: 0; padding: 0; }
+.dialog-status { min-height: 3.5em; }
+.toasts { position: fixed; right: 12px; bottom: 12px; z-index: 20; display: flex; flex-direction: column; gap: 8px; width: min(360px, 90vw); font: 13px system-ui, sans-serif; }
+.toast { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 6px; background: Canvas; color: CanvasText; border: 1px solid #8888; box-shadow: 0 4px 12px #0004; }
+.toast-error { border-left: 4px solid #cf222e; }
+.toast-info { border-left: 4px solid #1a7f37; }

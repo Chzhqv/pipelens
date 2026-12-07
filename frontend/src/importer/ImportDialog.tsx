@@ -1,7 +1,7 @@
 /** Asks for a folder or git URL, then shows the import's progress. */
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { ImportRequest, ImportStatus } from '../api/imports'
-import { errorText } from '../store/flowActions'
+import { describeError } from '../notify/describeError'
 import { runImport } from './runImport'
 
 const STATUS_TEXT: Record<ImportStatus, string> = {
@@ -38,7 +38,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       await runImport(request, { onStatus: setStatus, signal })
       if (!signal.aborted) onClose()
     } catch (problem) {
-      if (!signal.aborted) setError(errorText(problem))
+      if (!signal.aborted) setError(describeError(problem))
     }
   }
 
@@ -47,6 +47,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       <form role="dialog" aria-label="Import a Python project" className="dialog" onSubmit={submit}>
         <h2>Import a Python project</h2>
         <p className="hint">The code is only read, never run.</p>
+        <fieldset disabled={busy}>
         <label className="checkbox">
           <input type="radio" name="kind" checked={kind === 'path'} onChange={() => setKind('path')} />
           Folder on this machine
@@ -67,8 +68,20 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <span>Python path (optional, used when running the code)</span>
           <input type="text" value={python} onChange={(e) => setPython(e.target.value)} />
         </label>
-        {status && !error && <p role="status">{STATUS_TEXT[status]}</p>}
-        {error && <p className="error">{error}</p>}
+        </fieldset>
+        {/* Always there, so the dialog does not jump when text appears. */}
+        <div className="dialog-status">
+          {busy && (
+            <p role="status" className="loading">
+              {STATUS_TEXT[status]}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+        </div>
         <button type="submit" disabled={busy || location.trim() === ''}>
           Import
         </button>

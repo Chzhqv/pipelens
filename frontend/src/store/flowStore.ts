@@ -47,11 +47,12 @@ interface FlowState extends Canvas {
   onEdgesChange: (changes: EdgeChangeset<CanvasEdge>) => void
 }
 
+export const newFlowId = () => `flow_${Math.random().toString(36).slice(2, 10)}`
+
 export function blankFlow(): Flow {
-  const random = Math.random().toString(36).slice(2, 10)
   return {
     schema_version: 1,
-    id: `flow_${random}`,
+    id: newFlowId(),
     name: 'Untitled flow',
     description: '',
     meta: { mode: 'pipeline', origin: 'builder', best_guess: false },

@@ -3,7 +3,9 @@
  * came from, its warnings, and whether it had entry points.
  */
 import { create } from 'zustand'
+import { ApiError } from '../api/client'
 import { getImport, type ImportView } from '../api/imports'
+import { reportError } from '../notify/report'
 
 interface ImportState {
   views: Record<string, ImportView>
@@ -18,7 +20,9 @@ export const useImportStore = create<ImportState>()((set, get) => ({
   fetchMissing: async (importId) => {
     if (get().views[importId]) return
     // The flow can still be read if the server no longer knows the import.
-    await getImport(importId).then(get().remember, () => undefined)
+    await getImport(importId).then(get().remember, (error) => {
+      if (!(error instanceof ApiError && error.status === 404)) reportError('Loading the import details', error)
+    })
   },
 }))
 

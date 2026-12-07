@@ -7,6 +7,7 @@ import App from '../App'
 import { styleEdges } from '../canvas/edgeStyle'
 import type { Flow } from '../flow/types.gen'
 import { useFlowStore } from '../store/flowStore'
+import { useUiStore } from '../store/uiStore'
 import { projectName, useImportStore } from './importStore'
 import { BEST_GUESS_TEXT, NO_ENTRY_TEXT } from './MapBanner'
 import { runImport } from './runImport'
@@ -64,6 +65,7 @@ beforeEach(() => {
   importAnswers = [view]
   localStorage.clear()
   useImportStore.setState({ views: {} })
+  useUiStore.setState({ importOpen: false })
   store().newFlow()
   fakeBackend()
 })

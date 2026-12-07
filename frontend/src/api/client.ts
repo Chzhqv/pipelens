@@ -6,7 +6,10 @@ export interface Health {
   schema_version: number
 }
 
-/** A non-2xx answer. `body` is the parsed JSON error body, if there was one. */
+/**
+ * A request that did not work. `status` is 0 when there was no answer at all.
+ * `body` is the error body: parsed JSON if it was JSON, otherwise the raw text.
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly body: unknown
@@ -18,14 +21,22 @@ export class ApiError extends Error {
   }
 }
 
-export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, init)
-  if (!res.ok) {
-    const body: unknown = await res.json().catch(() => null)
-    throw new ApiError(`${init?.method ?? 'GET'} /api${path} → ${res.status}`, res.status, body)
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
   }
+}
+
+export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const what = `${init?.method ?? 'GET'} /api${path}`
+  const res = await fetch(`/api${path}`, init).catch(() => {
+    throw new ApiError(`${what} → no answer`, 0, null)
+  })
   // 202 and 204 answers may have no body.
   const text = await res.text()
+  if (!res.ok) throw new ApiError(`${what} → ${res.status}`, res.status, parseBody(text))
   return (text ? JSON.parse(text) : undefined) as T
 }
 

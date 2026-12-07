@@ -1,5 +1,6 @@
 /** Start an import, wait for it, and open the resulting map. */
 import { createImport, getImport, type ImportRequest, type ImportStatus, type ImportView } from '../api/imports'
+import { isUnreachable } from '../notify/describeError'
 import { openLoadedFlow } from '../store/flowActions'
 import { useImportStore } from './importStore'
 
@@ -12,13 +13,23 @@ export interface ImportOptions {
   pollMs?: number
 }
 
+/** Polls that may fail in a row (backend restarting) before we give up. */
+const MAX_FAILURES = 3
+
 async function poll(importId: string, options: ImportOptions): Promise<ImportView | null> {
   const { onStatus, signal, pollMs = 700 } = options
+  let failures = 0
   while (!signal.aborted) {
-    const view = await getImport(importId)
-    if (signal.aborted) break
-    onStatus(view.status)
-    if (view.status === 'done' || view.status === 'failed') return view
+    try {
+      const view = await getImport(importId)
+      if (signal.aborted) break
+      failures = 0
+      onStatus(view.status)
+      if (view.status === 'done' || view.status === 'failed') return view
+    } catch (error) {
+      failures += 1
+      if (!isUnreachable(error) || failures > MAX_FAILURES) throw error
+    }
     await wait(pollMs)
   }
   return null
