@@ -29,3 +29,13 @@ def test_data_survives_reopening(settings):
     store.create_flow({"id": "a", "name": "A", "meta": {"mode": "pipeline"}})
     store.close()
     assert Store(settings.db_path).get_flow("a")["name"] == "A"
+
+
+def test_a_second_server_leaves_the_first_ones_runs_alone(settings):
+    first = create_app(settings)
+    with TestClient(first):
+        first.state.store.create_run("run_live", {"id": "flow_x"}, {})
+        with TestClient(create_app(settings)):
+            assert first.state.store.get_run("run_live")["status"] == "running"
+    with TestClient(create_app(settings)) as after_restart:
+        assert after_restart.app.state.store.get_run("run_live")["status"] == "failed"
