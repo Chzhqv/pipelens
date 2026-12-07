@@ -13,6 +13,8 @@ interface RunState {
   flowId: string | null
   connection: Connection
   view: RunView
+  /** True from "Start" until the server has accepted the run. */
+  starting: boolean
   /** Options for the socket; tests put a fake WebSocket here. */
   socketOptions: SocketOptions
 
@@ -20,6 +22,8 @@ interface RunState {
   attach: (runId: string, flowId: string) => void
   /** After a page load: follow the last run again, if it was for this flow. */
   resume: (flowId: string) => void
+  /** After the connection was lost: follow the same run again, from the start. */
+  reconnect: () => void
   cancel: () => Promise<void>
   receive: (event: RunEvent) => void
   clear: () => void
@@ -32,6 +36,7 @@ export const useRunStore = create<RunState>()((set, get) => ({
   flowId: null,
   connection: 'done',
   view: emptyRun,
+  starting: false,
   socketOptions: {},
 
   start: async (flow, inputs) => {
@@ -62,6 +67,11 @@ export const useRunStore = create<RunState>()((set, get) => ({
     if (!saved) return
     const last = JSON.parse(saved) as { runId: string; flowId: string }
     if (last.flowId === flowId && get().runId !== last.runId) get().attach(last.runId, flowId)
+  },
+
+  reconnect: () => {
+    const { runId, flowId } = get()
+    if (runId && flowId) get().attach(runId, flowId)
   },
 
   cancel: async () => {

@@ -41,7 +41,18 @@ export function RunPanel() {
   const view = useRunStore((s) => s.view)
   const clear = useRunStore((s) => s.clear)
   const running = useRunStore(isRunning)
-  if (!shown) return null
+  const lost = useRunStore((s) => s.connection === 'lost')
+  const reconnect = useRunStore((s) => s.reconnect)
+  const isMap = useFlowStore((s) => s.doc.meta?.mode === 'map')
+  if (isMap) return null
+  if (!shown) {
+    return (
+      <section aria-label="Run" className="run-panel">
+        <h2>Run</h2>
+        <p className="hint">No run yet. Click Run to see the outputs and a log here.</p>
+      </section>
+    )
+  }
 
   const finished = view.status !== 'running'
   return (
@@ -55,6 +66,15 @@ export function RunPanel() {
           {view.costUsd > 0 && <p>Cost: {formatCost(view.costUsd)}</p>}
         </>
       )}
+      {lost && (
+        <p className="error">
+          Lost connection to the run.{' '}
+          <button type="button" onClick={reconnect}>
+            Reconnect
+          </button>
+        </p>
+      )}
+      {running && <p className="loading">{view.log.length === 0 ? 'Waiting for the first event…' : 'Running…'}</p>}
       <h3>Log</h3>
       <Log />
       <button type="button" disabled={running} onClick={clear}>

@@ -132,7 +132,7 @@ describe('run view', () => {
     expect(screen.getByTestId('run-status')).toHaveTextContent('Lost connection')
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Clear run' }))
-    expect(screen.queryByRole('region', { name: 'Run' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Run' })).toHaveTextContent('No run yet')
   })
 
   it('paints the nodes when the server refuses the run', async () => {

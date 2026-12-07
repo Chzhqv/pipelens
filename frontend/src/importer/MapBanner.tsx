@@ -9,7 +9,7 @@ export const BEST_GUESS_TEXT =
 
 export const NO_ENTRY_TEXT = 'No entry points found — showing all public functions'
 
-export function MapBanner({ run }: { run: (task: () => Promise<unknown>) => void }) {
+export function MapBanner() {
   const doc = useFlowStore((s) => s.doc)
   const importId = doc.meta?.import_id
   const view = useImportStore((s) => (importId ? s.views[importId] : undefined))
@@ -34,7 +34,7 @@ export function MapBanner({ run }: { run: (task: () => Promise<unknown>) => void
           </ul>
         </details>
       )}
-      {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} run={run} />}
+      {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
     </div>
   )
 }

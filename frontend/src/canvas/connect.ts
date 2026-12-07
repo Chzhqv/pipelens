@@ -40,3 +40,27 @@ export function connectionProblem(nodes: CanvasNode[], edges: CanvasEdge[], ends
   if (reaches(edges, ends.target, ends.source)) return 'That would make a loop.'
   return null
 }
+
+/** One end of an edge being dragged, as React Flow describes it. */
+export interface DraggedHandle {
+  nodeId: string
+  id?: string | null
+  type: 'source' | 'target'
+}
+
+/** Why dropping an edge from `from` onto `to` is refused. The drag may start at either end. */
+export function refusalReason(
+  nodes: CanvasNode[],
+  edges: CanvasEdge[],
+  from: DraggedHandle,
+  to: DraggedHandle,
+): string | null {
+  if (from.type === to.type) return 'Connect an output port to an input port.'
+  const [out, into] = from.type === 'source' ? [from, to] : [to, from]
+  return connectionProblem(nodes, edges, {
+    source: out.nodeId,
+    sourceHandle: out.id,
+    target: into.nodeId,
+    targetHandle: into.id,
+  })
+}

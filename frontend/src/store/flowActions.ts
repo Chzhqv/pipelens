@@ -9,10 +9,9 @@ import { useFlowStore } from './flowStore'
 /** Remembered in the browser so a page reload opens the same flow again. */
 export const LAST_FLOW_KEY = 'pipelens.lastFlow'
 
-/** A short text for an error banner. */
-export function errorText(error: unknown): string {
-  if (error instanceof ApiError && error.body) return `${error.message}: ${JSON.stringify(error.body).slice(0, 300)}`
-  return error instanceof Error ? error.message : String(error)
+/** Ask before throwing away unsaved work. True means "go ahead". */
+export function confirmDiscard(): boolean {
+  return !useFlowStore.getState().dirty || window.confirm('Discard unsaved changes?')
 }
 
 export async function saveFlow(): Promise<void> {
@@ -25,7 +24,7 @@ export async function saveFlow(): Promise<void> {
 }
 
 /** An imported map only has rough positions, so lay it out before showing it. */
-async function laidOut(flow: Flow): Promise<Flow> {
+export async function laidOut(flow: Flow): Promise<Flow> {
   if (flow.meta?.mode !== 'map') return flow
   const canvas = flowToCanvas(flow)
   const positions = await layoutPositions(canvas.nodes, canvas.edges)

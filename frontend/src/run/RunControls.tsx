@@ -1,6 +1,7 @@
 /** Run and Stop buttons plus the run status, shown in the toolbar. */
 import { useState } from 'react'
 import type { InputField } from '../flow/types.gen'
+import { attempt } from '../notify/report'
 import { useFlowStore } from '../store/flowStore'
 import { inputFields } from './inputs'
 import { RunDialog } from './RunDialog'
@@ -14,26 +15,33 @@ function statusText(status: string, connection: string): string {
   return `Run ${status}`
 }
 
-export function RunControls({ run }: { run: (task: () => Promise<unknown>) => void }) {
+export function RunControls() {
   const [fields, setFields] = useState<InputField[] | null>(null)
   const flowId = useFlowStore((s) => s.doc.id)
   const isMap = useFlowStore((s) => s.doc.meta?.mode === 'map')
   const running = useRunStore(isRunning)
+  const starting = useRunStore((s) => s.starting)
+  const empty = useFlowStore((s) => s.nodes.length === 0)
   const connection = useRunStore((s) => s.connection)
   const status = useRunStore((s) => (s.flowId === flowId ? s.view.status : 'idle'))
 
   const start = (values: Record<string, unknown>) => {
     setFields(null)
-    run(() => saveAndRun(values))
+    void attempt('Starting the run', () => saveAndRun(values))
   }
 
   if (isMap) return null
   return (
     <>
-      <button type="button" disabled={running} onClick={() => setFields(inputFields(useFlowStore.getState().nodes))}>
-        Run
+      <button
+        type="button"
+        className="run-button"
+        disabled={running || starting || empty}
+        onClick={() => setFields(inputFields(useFlowStore.getState().nodes))}
+      >
+        {starting ? 'Starting…' : 'Run'}
       </button>
-      <button type="button" disabled={!running} onClick={() => run(useRunStore.getState().cancel)}>
+      <button type="button" disabled={!running} onClick={() => void attempt('Stopping the run', useRunStore.getState().cancel)}>
         Stop
       </button>
       <span data-testid="run-status" className={`run-status run-${status}`}>

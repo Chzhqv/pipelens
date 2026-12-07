@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { makeRunnable } from '../api/imports'
+import { attempt } from '../notify/report'
 import { openLoadedFlow, validateCurrent } from '../store/flowActions'
 import { useFlowStore } from '../store/flowStore'
 
@@ -31,25 +32,21 @@ function ConfirmDialog(props: { project: string; onConfirm: () => void; onClose:
   )
 }
 
-interface Props {
-  importId: string
-  project: string
-  run: (task: () => Promise<unknown>) => void
-}
-
-export function MakeRunnable({ importId, project, run }: Props) {
+export function MakeRunnable({ importId, project }: { importId: string; project: string }) {
   const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
   const selected = useFlowStore(useShallow((s) => s.nodes.filter((n) => n.selected).map((n) => n.id)))
 
   const confirm = () => {
     setAsking(false)
-    run(() => convert(importId, selected))
+    setBusy(true)
+    void attempt('Make runnable', () => convert(importId, selected)).finally(() => setBusy(false))
   }
 
   return (
     <>
-      <button type="button" disabled={selected.length === 0} onClick={() => setAsking(true)}>
-        Make runnable
+      <button type="button" disabled={busy || selected.length === 0} onClick={() => setAsking(true)}>
+        {busy ? 'Creating…' : 'Make runnable'}
       </button>
       <span className="hint">
         {selected.length === 0 ? 'Select steps first (Ctrl/⌘-click or Shift-drag for several).' : `${selected.length} selected`}
