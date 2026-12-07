@@ -124,6 +124,16 @@ describe('run view', () => {
     expect(node('llm1')).toHaveClass('node-running')
   })
 
+  it('lets you start over when the connection is lost', async () => {
+    await openAndRun()
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+    act(() => useRunStore.setState({ connection: 'lost' }))
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Lost connection')
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear run' }))
+    expect(screen.queryByRole('region', { name: 'Run' })).not.toBeInTheDocument()
+  })
+
   it('paints the nodes when the server refuses the run', async () => {
     refuseRun = true
     await openAndRun()

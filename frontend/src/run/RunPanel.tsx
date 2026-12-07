@@ -1,7 +1,7 @@
 /** Sidebar section: what the run produced and its log. */
 import { formatValue } from '../panels/values'
 import { useFlowStore } from '../store/flowStore'
-import { useRunStore } from './runStore'
+import { isRunning, useRunStore } from './runStore'
 
 function Outputs({ outputs }: { outputs: Record<string, unknown> }) {
   const entries = Object.entries(outputs)
@@ -39,6 +39,7 @@ export function RunPanel() {
   const shown = useRunStore((s) => s.flowId === flowId)
   const view = useRunStore((s) => s.view)
   const clear = useRunStore((s) => s.clear)
+  const running = useRunStore(isRunning)
   if (!shown) return null
 
   const finished = view.status !== 'running'
@@ -55,7 +56,7 @@ export function RunPanel() {
       )}
       <h3>Log</h3>
       <Log />
-      <button type="button" disabled={!finished} onClick={clear}>
+      <button type="button" disabled={running} onClick={clear}>
         Clear run
       </button>
     </section>

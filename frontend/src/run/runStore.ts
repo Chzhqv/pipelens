@@ -79,4 +79,6 @@ export const useRunStore = create<RunState>()((set, get) => ({
   },
 }))
 
-export const isRunning = (state: { view: RunView }) => state.view.status === 'running'
+/** A run we are still following. After "lost" the user may start over. */
+export const isRunning = (state: { view: RunView; connection: Connection }) =>
+  state.view.status === 'running' && state.connection !== 'lost'
