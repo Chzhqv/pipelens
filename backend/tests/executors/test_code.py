@@ -7,6 +7,9 @@ import time
 
 import pytest
 
+from pipelens.importer.fetch import fetch_project
+from pipelens.importer.fetch import write_project_file as write_importer_project_file
+from tests.conftest import REPO_ROOT
 from tests.executors.helpers import node, run_node, wrap
 from tests.runs_util import read_events, start_run
 
@@ -118,10 +121,18 @@ outputs = {"result": "done"}
     assert time.monotonic() - started < 3
 
 
+def write_project_file(settings, import_id: str, root, python_path: str | None = None) -> None:
+    """What the importer writes after fetching a project."""
+    folder = settings.imports_dir / import_id
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "project.json").write_text(json.dumps({"root": str(root), "python_path": python_path}))
+
+
 @pytest.fixture
 def project(settings):
-    """A tiny imported project in imports_dir/imp1."""
-    package = settings.imports_dir / "imp1" / "tools"
+    """A tiny imported project, registered as import "imp1". Returns its root."""
+    root = settings.data_dir.parent / "project"
+    package = root / "tools"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("")
     (package / "maths.py").write_text(
@@ -154,7 +165,8 @@ class Greeter:
         return f"{a}{b}!"
 """
     )
-    return settings.imports_dir / "imp1"
+    write_project_file(settings, "imp1", root)
+    return root
 
 
 @pytest.mark.parametrize(
@@ -171,15 +183,41 @@ def test_function_with_several_output_ports(client, project):
     assert run_node(client, tested, {"a": 9, "b": 1}).outputs == {"low": 1, "high": 9}
 
 
-def test_project_json_sets_root_and_python(client, settings, tmp_path):
-    source = tmp_path / "elsewhere"
-    source.mkdir()
-    (source / "mod.py").write_text("def hi():\n    return 'hi'\n")
-    folder = settings.imports_dir / "imp1"
-    folder.mkdir(parents=True)
-    (folder / "project.json").write_text(json.dumps({"root": str(source), "python_path": sys.executable}))
+@pytest.mark.parametrize("python_path", [None, sys.executable])
+def test_a_function_from_the_sample_library(client, settings, python_path):
+    """With a custom python, code_host runs by file path instead of `-m`."""
+    write_project_file(settings, "imp1", REPO_ROOT / "samples" / "no_entry_lib", python_path)
+    tested = function_node("slugify", ["text"], module="textlib.clean")
+    assert run_node(client, tested, {"text": "Hello World"}).outputs == {"result": "hello-world"}
 
-    assert run_node(client, function_node("hi", module="mod")).outputs == {"result": "hi"}
+
+def test_project_json_from_the_real_importer(client, settings):
+    """The two tracks agree: a module name from the importer is importable from its root."""
+    project = fetch_project(str(REPO_ROOT / "samples" / "no_entry_lib"), settings.imports_dir, "imp1")
+    write_importer_project_file(settings.imports_dir / "imp1", project.import_root, None)
+    tested = function_node("word_count", ["text"], module="textlib.stats")
+    assert run_node(client, tested, {"text": "one two three"}).outputs == {"result": 3}
+
+
+def test_a_python_path_that_cannot_start(client, settings, project):
+    write_project_file(settings, "imp1", project, "/no/such/python")
+    result = run_node(client, function_node("add", ["a", "b"]), {"a": 1, "b": 2})
+    assert result.error["kind"] == "code" and "Could not start Python" in result.error["message"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, "not json", "{}", '{"root": "/no/such/folder", "python_path": null}', '{"root": ".", "python_path": null}'],
+)
+def test_missing_or_invalid_project_json_is_not_guessed_around(client, settings, content):
+    folder = settings.imports_dir / "imp1"
+    (folder / "tools").mkdir(parents=True)  # code that must NOT be picked up
+    (folder / "tools" / "maths.py").write_text("def add():\n    return 1\n")
+    if content is not None:
+        (folder / "project.json").write_text(content)
+    result = run_node(client, function_node("add"))
+    assert result.error["kind"] == "code"
+    assert result.error["message"] == "Import imp1 not found or incomplete. Re-import the project."
 
 
 def test_missing_package_gets_a_hint(client, project):
@@ -187,11 +225,6 @@ def test_missing_package_gets_a_hint(client, project):
     result = run_node(client, function_node("f", module="needs"))
     assert "ModuleNotFoundError" in result.error["message"]
     assert "pipelens' .venv" in result.error["message"]
-
-
-def test_unknown_project(client):
-    result = run_node(client, function_node("add"))
-    assert result.error["kind"] == "code" and "not found" in result.error["message"]
 
 
 def test_the_server_environment_is_not_changed(client):

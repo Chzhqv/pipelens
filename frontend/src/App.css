@@ -1,16 +1,98 @@
 .app {
+  display: grid;
+  grid-template-columns: 140px 1fr 320px;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
   font-family: system-ui, sans-serif;
-  padding: 2rem;
+  font-size: 13px;
 }
 
-.status-ok {
-  color: #1a7f37;
+.toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #8884;
 }
 
-.status-down {
-  color: #cf222e;
-}
+.dirty { color: #9a6700; }
+.notice { color: #cf222e; flex: 1; overflow: hidden; }
+.status-ok { color: #1a7f37; }
+.status-down { color: #cf222e; }
+.status-checking { color: #6e7781; }
 
-.status-checking {
-  color: #6e7781;
+.palette, .sidebar { overflow: auto; padding: 8px; }
+.palette { display: flex; flex-direction: column; gap: 6px; border-right: 1px solid #8884; }
+.palette-item { cursor: grab; padding: 6px; text-align: left; border-left: 4px solid var(--kind, #888); }
+.sidebar { border-left: 1px solid #8884; }
+.canvas { min-width: 0; min-height: 0; }
+
+.node-type-input { --kind: #0969da; }
+.node-type-prompt { --kind: #8250df; }
+.node-type-llm { --kind: #bf3989; }
+.node-type-retriever { --kind: #1b7c83; }
+.node-type-http { --kind: #9a6700; }
+.node-type-code { --kind: #bc4c00; }
+.node-type-condition { --kind: #4d2d00; }
+.node-type-output { --kind: #1a7f37; }
+.node-type-step { --kind: #6e7781; }
+
+.node {
+  width: 220px;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid #8888;
+  border-top: 4px solid var(--kind, #888);
+  border-radius: 6px;
+  text-align: left;
 }
+.react-flow__node.selected .node { box-shadow: 0 0 0 2px #0969da; }
+.node-invalid { border-color: #cf222e; box-shadow: 0 0 0 2px #cf222e; }
+.node-header { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.node-kind { color: var(--kind); font-weight: 600; }
+.node-ports { display: flex; justify-content: space-between; }
+.node-body { padding: 4px 10px 8px; opacity: 0.8; overflow-wrap: anywhere; }
+.node-problem { padding: 4px 10px; color: #cf222e; white-space: pre-line; }
+.port { position: relative; display: flex; gap: 4px; padding: 2px 10px; height: 18px; }
+.port-out { justify-content: flex-end; }
+.port-type { opacity: 0.5; }
+.node .handle { width: 10px; height: 10px; }
+.edge-invalid .react-flow__edge-path { stroke: #cf222e; stroke-width: 2; }
+.warning { color: #bc4c00; font-weight: 600; }
+
+.field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.field textarea { font-family: ui-monospace, monospace; }
+.checkbox { display: block; margin-bottom: 8px; }
+.rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.row { display: flex; gap: 4px; }
+.row input { min-width: 0; flex: 1; }
+.danger { color: #cf222e; }
+.hint { opacity: 0.7; }
+.problems ul { padding-left: 16px; }
+.problems button { background: none; border: none; color: #cf222e; text-align: left; cursor: pointer; }
+
+/* Run view: node states, preview, panel and the inputs dialog. */
+.node { position: relative; }
+.node-running { border-color: #0969da; }
+.pulse-ring { position: absolute; inset: -4px; border: 3px solid #0969da; border-radius: 8px; pointer-events: none; }
+.node-done { border-color: #1a7f37; background: color-mix(in srgb, #1a7f37 14%, Canvas); }
+.node-failed { border-color: #cf222e; background: color-mix(in srgb, #cf222e 14%, Canvas); }
+.node-skipped { opacity: 0.45; filter: grayscale(1); }
+.node-run { border-top: 1px solid #8884; padding: 4px 10px; }
+.node-run-summary { opacity: 0.8; overflow-wrap: anywhere; }
+.node-preview { max-height: 90px; overflow: auto; margin: 0 0 4px; white-space: pre-wrap; font-size: 11px; }
+.edge-active .react-flow__edge-path { stroke: #1a7f37; stroke-width: 2; }
+
+.run-status { font-weight: 600; }
+.run-running { color: #0969da; }
+.run-succeeded { color: #1a7f37; }
+.run-failed, .error { color: #cf222e; }
+.run-cancelled { color: #6e7781; }
+.output-value { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; }
+.run-log { padding-left: 20px; max-height: 240px; overflow: auto; }
+
+.overlay { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; z-index: 10; }
+.dialog { background: Canvas; color: CanvasText; padding: 16px; border-radius: 8px; width: min(420px, 90vw); }
+.dialog button { margin-right: 8px; }

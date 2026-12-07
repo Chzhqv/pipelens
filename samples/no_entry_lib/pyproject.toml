@@ -1,0 +1,4 @@
+[project]
+name = "textlib"
+version = "0.1.0"
+description = "A tiny library with no entry point. Sample project for the pipelens importer."

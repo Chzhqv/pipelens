@@ -1,0 +1,152 @@
+"""Routes for importing a Python project (PLAN.md section 3.7)."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from pipelens.config import Settings
+from pipelens.flow.schema import Flow
+from pipelens.importer.fetch import FetchError, is_git_url
+from pipelens.importer.name import LlmComplete
+from pipelens.importer.pipeline import import_project, new_import_id
+from pipelens.importer.repo import ImportRecord, ImportRepo, ImportStatus
+from pipelens.importer.source import OutsideProject, read_lines, resolve_inside
+
+MAX_SOURCE_LINES = 2_000
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+
+class ImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str | None = None
+    git_url: str | None = None
+    include_snippets: bool = False
+    python_path: str | None = None
+
+    @model_validator(mode="after")
+    def one_source(self) -> "ImportRequest":
+        if bool(self.path) == bool(self.git_url):
+            raise ValueError("Give exactly one of 'path' or 'git_url'.")
+        if self.git_url and not is_git_url(self.git_url):
+            raise ValueError("'git_url' does not look like a git URL.")
+        return self
+
+
+class ImportCreated(BaseModel):
+    import_id: str
+
+
+class ImportView(BaseModel):
+    id: str
+    status: ImportStatus
+    source: str
+    warnings: list[str]
+    no_entry_points: bool
+    flow: Flow | None
+    error: str | None
+
+
+class SourceView(BaseModel):
+    file: str
+    start: int
+    end: int
+    lines: list[str]
+
+
+@router.post("/imports", status_code=202, response_model=ImportCreated)
+def create_import(body: ImportRequest, request: Request, background: BackgroundTasks) -> ImportCreated:
+    settings: Settings = request.app.state.settings
+    import_id = new_import_id()
+    if body.git_url:
+        source, root = body.git_url, settings.imports_dir / import_id / "src"
+    else:
+        root = Path(body.path).expanduser().resolve()
+        if not root.is_dir():
+            raise HTTPException(422, f"Not a folder: {body.path}")
+        source = str(root)
+    record = ImportRecord(
+        id=import_id,
+        status="pending",
+        source=source,
+        project_root=str(root.resolve()),
+        include_snippets=body.include_snippets,
+        python_path=_check_python(body.python_path),
+    )
+    repo = ImportRepo(settings.db_path)
+    repo.create(record)
+    # Tests set app.state.import_llm to a fake. None means the real model.
+    llm = getattr(request.app.state, "import_llm", None)
+    background.add_task(run_import_job, repo, record, settings.imports_dir, llm)
+    return ImportCreated(import_id=import_id)
+
+
+def _check_python(python_path: str | None) -> str | None:
+    """An absolute path to a file, or None. Symlinks stay: a venv's python is one."""
+    if not python_path:
+        return None
+    path = Path(python_path).expanduser()
+    if not path.is_absolute() or not path.is_file():
+        raise HTTPException(422, f"'python_path' must be the full path of a Python executable: {python_path}")
+    return str(path)
+
+
+async def run_import_job(repo: ImportRepo, record: ImportRecord, imports_dir: Path, llm: LlmComplete | None) -> None:
+    """The background task. Every outcome ends up in the record."""
+    try:
+        result = await import_project(
+            record.source,
+            imports_dir,
+            record.id,
+            include_snippets=record.include_snippets,
+            python_path=record.python_path,
+            llm=llm,
+            on_status=lambda status: repo.set_status(record.id, status),
+        )
+        repo.finish(record.id, result.flow, result.graph, [str(w) for w in result.warnings])
+    except FetchError as exc:
+        repo.fail(record.id, str(exc))
+    except Exception as exc:
+        log.exception("Import %s failed", record.id)
+        repo.fail(record.id, f"Import failed: {type(exc).__name__}: {exc}")
+
+
+def _find(request: Request, import_id: str) -> ImportRecord:
+    record = ImportRepo(request.app.state.settings.db_path).get(import_id)
+    if record is None:
+        raise HTTPException(404, "No such import.")
+    return record
+
+
+@router.get("/imports/{import_id}", response_model=ImportView)
+def get_import(import_id: str, request: Request) -> ImportView:
+    record = _find(request, import_id)
+    return ImportView(**record.model_dump(include=set(ImportView.model_fields)))
+
+
+@router.get("/imports/{import_id}/source", response_model=SourceView)
+def get_source(
+    import_id: str,
+    request: Request,
+    file: str,
+    start: int = Query(1, ge=1),
+    end: int | None = Query(None, ge=1),
+) -> SourceView:
+    """Lines `start`..`end` (inclusive) of a Python file inside the imported project."""
+    record = _find(request, import_id)
+    if end is not None and end < start:
+        raise HTTPException(422, "'end' is before 'start'.")
+    try:
+        path = resolve_inside(Path(record.project_root), file)
+        lines = read_lines(path)
+    except OutsideProject as exc:
+        raise HTTPException(400, str(exc)) from None
+    except OSError:
+        raise HTTPException(404, "No such file in this project.") from None
+    last = min(end or len(lines), len(lines), start + MAX_SOURCE_LINES - 1)
+    return SourceView(file=file, start=start, end=last, lines=lines[start - 1 : last])

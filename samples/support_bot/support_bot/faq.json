@@ -1,0 +1,6 @@
+[
+  {"question": "Where is my order?", "answer": "Orders ship within 2 days. You get a tracking link by email."},
+  {"question": "How do I get a refund?", "answer": "Refunds are possible within 30 days of delivery."},
+  {"question": "Why was I charged twice?", "answer": "A pending hold can look like a second charge. It drops after 5 days."},
+  {"question": "Can I change my address?", "answer": "You can change the address until the order ships."}
+]

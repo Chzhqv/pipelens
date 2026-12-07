@@ -1,35 +1,32 @@
-"""Where the code of an imported project lives.
+"""Where the code of an imported project lives (PLAN.md section 4.2, point 8).
 
-The importer may write `imports_dir/<import_id>/project.json`:
-    {"root": "<dir to put on sys.path>", "python_path": "<python executable or null>"}
-Without that file, the folder `imports_dir/<import_id>` itself is the root.
+The importer writes `imports_dir/<import_id>/project.json`:
+    {"root": "<dir to put on sys.path>", "python_path": "<python executable>" or null}
+If it is missing or wrong we do not guess: the node fails.
 """
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass
 from pathlib import Path
+
+from pydantic import BaseModel, ValidationError
 
 from pipelens.config import Settings
 from pipelens.runner.errors import NodeError
 
 
-@dataclass
-class Project:
+class Project(BaseModel):
     root: Path
-    python_path: str | None = None
+    python_path: str | None
 
 
 def find_project(settings: Settings, import_id: str) -> Project:
-    folder = settings.imports_dir / import_id
-    if import_id in (".", "..") or not folder.is_dir():
-        raise NodeError("code", f"Imported project '{import_id}' was not found.")
-    info_file = folder / "project.json"
-    if not info_file.is_file():
-        return Project(root=folder)
-    info = json.loads(info_file.read_text())
-    project = Project(root=Path(info["root"]), python_path=info.get("python_path"))
-    if not project.root.is_dir():
-        raise NodeError("code", f"The project folder {project.root} no longer exists.")
+    info_file = settings.imports_dir / import_id / "project.json"
+    problem = NodeError("code", f"Import {import_id} not found or incomplete. Re-import the project.")
+    try:
+        project = Project.model_validate_json(info_file.read_bytes())
+    except (OSError, ValidationError) as exc:
+        raise problem from exc
+    if not project.root.is_absolute() or not project.root.is_dir():
+        raise problem
     return project

@@ -12,10 +12,12 @@ from pipelens import __version__
 from pipelens.api.collections import router as collections_router
 from pipelens.api.flows import router as flows_router
 from pipelens.api.health import router as health_router
+from pipelens.api.imports import router as imports_router
 from pipelens.api.runs import router as runs_router
 from pipelens.api.schema import router as schema_router
 from pipelens.api.ws import router as ws_router
 from pipelens.config import Settings
+from pipelens.importer.repo import ImportRepo
 from pipelens.runner.manager import RunManager
 from pipelens.security import SecurityMiddleware, load_or_create_token
 from pipelens.store.db import Store
@@ -25,8 +27,9 @@ from pipelens.store.lock import ServerLock
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     lock = ServerLock(app.state.settings.data_dir / "server.lock")
-    if lock.acquire():  # else another server is using this data dir: leave its runs alone
+    if lock.acquire():  # else another server is using this data dir: leave its work alone
         app.state.store.fail_stale_runs()
+        ImportRepo(app.state.settings.db_path).fail_stale()
     yield
     await app.state.runs.shutdown()
     app.state.store.close()
@@ -49,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(runs_router, prefix="/api")
     app.include_router(ws_router, prefix="/api")
     app.include_router(collections_router, prefix="/api")
+    app.include_router(imports_router, prefix="/api")
     return app
 
 
