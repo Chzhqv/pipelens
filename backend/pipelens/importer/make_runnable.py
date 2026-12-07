@@ -1,6 +1,8 @@
 """'Make runnable': turn chosen steps of a map into a new pipeline (PLAN.md 4.2).
 
-    llm_call          -> a prompt node and an llm node, joined by one edge
+    llm_call          -> a prompt node and an llm node, joined by one edge.
+                         The model is always DEFAULT_MODEL (pipelens calls models
+                         through OpenRouter); the code's model goes in the notes.
     http_call         -> an http node
     function / entry  -> a code node that calls the function
 
@@ -181,11 +183,10 @@ class _Builder:
     def _llm_pair(self, step: StepNode, call: ExternalCall, notes: list[str]) -> list[Node]:
         if "embedding" in call.api:
             notes = notes + ["This was an embeddings call. pipelens has no embeddings node yet."]
-        settings = _llm_settings(call)
-        if settings.model != DEFAULT_MODEL and not settings.model.startswith("openrouter/"):
+        elif model := call.kwargs.get("model"):
             notes = notes + [
-                f"The model is the one in the code ({settings.model}). Running it needs that provider's "
-                f"API key; with only an OpenRouter key, choose an openrouter/ model such as {DEFAULT_MODEL}."
+                f"The code used {model}; change the model here if you want it "
+                "(OpenRouter name, e.g. openrouter/openai/gpt-4o-mini)."
             ]
         function = self.functions[call.function]
         template, system = _prompt_texts(call.kwargs, _parameters(function))
@@ -200,7 +201,7 @@ class _Builder:
             type="llm",
             inputs=[Port(name="prompt", type="messages")],
             outputs=[Port(name="text", type="text"), Port(name="raw", type="json", required=False)],
-            settings=settings,
+            settings=_llm_settings(call.kwargs),
             **self._common(step, f"{step.id}_llm", step.label, notes),
         )
         return [prompt, llm]
@@ -257,25 +258,16 @@ def _parameters(function: FunctionFact) -> list[str]:
     return [a for a in args if PORT_NAME.match(a)]
 
 
-def _llm_settings(call: ExternalCall) -> LlmSettings:
-    values: dict = {"model": _model_name(call)}
-    temperature = _number(call.kwargs.get("temperature"), float)
+def _llm_settings(kwargs: dict[str, str]) -> LlmSettings:
+    """DEFAULT_MODEL, plus the temperature and token limit written in the code."""
+    values: dict = {"model": DEFAULT_MODEL}
+    temperature = _number(kwargs.get("temperature"), float)
     if temperature is not None and 0 <= temperature <= 2:
         values["temperature"] = temperature
-    max_tokens = _number(call.kwargs.get("max_tokens"), int)
+    max_tokens = _number(kwargs.get("max_tokens"), int)
     if max_tokens is not None and max_tokens >= 1:
         values["max_tokens"] = max_tokens
     return LlmSettings(**values)
-
-
-def _model_name(call: ExternalCall) -> str:
-    """The literal model as a LiteLLM name ('provider/model'), else the default."""
-    model = call.kwargs.get("model")
-    if not model or "embedding" in call.api:
-        return DEFAULT_MODEL
-    if call.library in ("openai", "anthropic") and "/" not in model:
-        return f"{call.library}/{model}"
-    return model
 
 
 def _number(text: str | None, kind: type) -> float | int | None:
