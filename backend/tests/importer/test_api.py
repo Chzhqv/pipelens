@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from pipelens.importer import name
+from pipelens.importer.repo import ImportRecord, ImportRepo
 from tests.importer.helpers import SUPPORT_BOT, write_project
 
 
@@ -165,3 +166,20 @@ def test_git_import_clones_into_src(client, settings, tmp_path):
     assert source.json()["lines"] == ["def main(): pass"]
     outside = client.get(f"/api/imports/{import_id}/source", params={"file": "../project.json"})
     assert outside.status_code == 400
+
+
+def test_unfinished_imports_are_failed_at_startup(request, settings):
+    settings.ensure_dirs()
+    repo = ImportRepo(settings.db_path)
+    for status in ("pending", "parsing", "naming", "done", "failed"):
+        record = ImportRecord(id=f"imp_{status}", status=status, source="s", project_root="/tmp")
+        repo.create(record)
+
+    client = request.getfixturevalue("client")  # starting the app runs the startup hook
+
+    for status in ("pending", "parsing", "naming"):
+        got = result_of(client, f"imp_{status}")
+        assert (got["status"], got["error"]) == ("failed", "server restarted")
+    for status in ("done", "failed"):
+        got = result_of(client, f"imp_{status}")
+        assert (got["status"], got["error"]) == (status, None)

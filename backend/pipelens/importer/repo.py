@@ -83,6 +83,13 @@ class ImportRepo:
     def fail(self, import_id: str, error: str) -> None:
         self._run("UPDATE imports SET status = 'failed', error = ? WHERE id = ?", error, import_id)
 
+    def fail_stale(self) -> None:
+        """Imports still unfinished at startup died with the old server. Close them as failed."""
+        self._run(
+            "UPDATE imports SET status = 'failed', error = 'server restarted'"
+            " WHERE status IN ('pending', 'parsing', 'naming')"
+        )
+
     def get(self, import_id: str) -> ImportRecord | None:
         rows = self._run("SELECT * FROM imports WHERE id = ?", import_id)
         if not rows:

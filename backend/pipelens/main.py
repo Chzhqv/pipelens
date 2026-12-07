@@ -17,6 +17,7 @@ from pipelens.api.runs import router as runs_router
 from pipelens.api.schema import router as schema_router
 from pipelens.api.ws import router as ws_router
 from pipelens.config import Settings
+from pipelens.importer.repo import ImportRepo
 from pipelens.runner.manager import RunManager
 from pipelens.security import SecurityMiddleware, load_or_create_token
 from pipelens.store.db import Store
@@ -25,6 +26,7 @@ from pipelens.store.db import Store
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.store.fail_stale_runs()
+    ImportRepo(app.state.settings.db_path).fail_stale()
     yield
     await app.state.runs.shutdown()
     app.state.store.close()
