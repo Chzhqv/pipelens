@@ -1,0 +1,71 @@
+{
+  "properties": {
+    "code": {
+      "enum": [
+        "duplicate_id",
+        "unknown_node",
+        "unknown_port",
+        "bad_edge_kind",
+        "bad_node_type",
+        "port_type",
+        "input_taken",
+        "input_missing",
+        "cycle",
+        "missing_input_node",
+        "missing_output_node",
+        "ports_mismatch",
+        "bad_template",
+        "bad_settings"
+      ],
+      "title": "Code",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "node_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Node Id"
+    },
+    "edge_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Edge Id"
+    },
+    "port": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Port"
+    }
+  },
+  "required": [
+    "code",
+    "message"
+  ],
+  "title": "FlowError",
+  "type": "object",
+  "$id": "https://pipelens.local/schema/flow-error.json"
+}

@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "flow_rag_condition",
+  "name": "FAQ answer with confidence check",
+  "description": "Search the FAQ, answer as JSON, and route on whether the model is confident.",
+  "meta": { "mode": "pipeline", "origin": "builder", "best_guess": false },
+  "settings": { "cost_cap_usd": 0.5, "max_parallel": 4 },
+  "nodes": [
+    {
+      "id": "in", "type": "input", "label": "Question",
+      "position": { "x": 0, "y": 100 },
+      "outputs": [{ "name": "question", "type": "text" }],
+      "settings": { "fields": [{ "name": "question", "type": "text", "default": "How do I get a refund?" }] }
+    },
+    {
+      "id": "ret", "type": "retriever", "label": "Search FAQ",
+      "position": { "x": 260, "y": 0 },
+      "inputs": [{ "name": "query", "type": "text" }],
+      "outputs": [{ "name": "documents", "type": "documents" }],
+      "settings": { "collection": "faq", "top_k": 3 }
+    },
+    {
+      "id": "p", "type": "prompt", "label": "Answer prompt",
+      "position": { "x": 520, "y": 100 },
+      "inputs": [{ "name": "docs", "type": "documents" }, { "name": "question", "type": "text" }],
+      "outputs": [{ "name": "prompt", "type": "messages" }],
+      "settings": {
+        "system": "Answer only from the documents. Reply as JSON: {\"answer\": string, \"confident\": bool}.",
+        "template": "Documents:\n{% for d in docs %}- {{ d.text }}\n{% endfor %}\nQuestion: {{ question }}",
+        "as_messages": true
+      }
+    },
+    {
+      "id": "llm", "type": "llm", "label": "Answer",
+      "position": { "x": 780, "y": 100 },
+      "inputs": [{ "name": "prompt", "type": "messages" }],
+      "outputs": [{ "name": "text", "type": "text" }, { "name": "raw", "type": "json", "required": false }],
+      "settings": { "json_mode": true }
+    },
+    {
+      "id": "parse", "type": "code", "label": "Parse JSON",
+      "position": { "x": 1040, "y": 100 },
+      "inputs": [{ "name": "text", "type": "text" }],
+      "outputs": [{ "name": "result", "type": "json" }],
+      "settings": { "mode": "inline", "code": "import json\noutputs = {\"result\": json.loads(text)}", "timeout_s": 5 }
+    },
+    {
+      "id": "cond", "type": "condition", "label": "Confident?",
+      "position": { "x": 1300, "y": 100 },
+      "inputs": [{ "name": "value", "type": "any" }],
+      "outputs": [{ "name": "true", "type": "any" }, { "name": "false", "type": "any" }],
+      "settings": { "rules": [{ "path": "confident", "op": "==", "value": true }], "combine": "all" }
+    },
+    {
+      "id": "out_ok", "type": "output", "label": "Answer",
+      "position": { "x": 1560, "y": 0 },
+      "inputs": [{ "name": "answer", "type": "any" }],
+      "settings": { "fields": ["answer"] }
+    },
+    {
+      "id": "out_unsure", "type": "output", "label": "Needs a human",
+      "position": { "x": 1560, "y": 200 },
+      "inputs": [{ "name": "unsure", "type": "any" }],
+      "settings": { "fields": ["unsure"] }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "kind": "data", "source": "in",    "sourceHandle": "question",  "target": "ret",        "targetHandle": "query" },
+    { "id": "e2", "kind": "data", "source": "in",    "sourceHandle": "question",  "target": "p",          "targetHandle": "question" },
+    { "id": "e3", "kind": "data", "source": "ret",   "sourceHandle": "documents", "target": "p",          "targetHandle": "docs" },
+    { "id": "e4", "kind": "data", "source": "p",     "sourceHandle": "prompt",    "target": "llm",        "targetHandle": "prompt" },
+    { "id": "e5", "kind": "data", "source": "llm",   "sourceHandle": "text",      "target": "parse",      "targetHandle": "text" },
+    { "id": "e6", "kind": "data", "source": "parse", "sourceHandle": "result",    "target": "cond",       "targetHandle": "value" },
+    { "id": "e7", "kind": "data", "source": "cond",  "sourceHandle": "true",      "target": "out_ok",     "targetHandle": "answer" },
+    { "id": "e8", "kind": "data", "source": "cond",  "sourceHandle": "false",     "target": "out_unsure", "targetHandle": "unsure" }
+  ]
+}

@@ -1,0 +1,78 @@
+"""Write the JSON Schemas the frontend generates its types from.
+
+    .venv/bin/python -m pipelens.flow.export            # write schema/*.json
+    .venv/bin/python -m pipelens.flow.export --check    # exit 1 if out of date
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from pipelens.flow.schema import SCHEMA_VERSION, Flow
+from pipelens.flow.validate import FlowError
+from pipelens.runner.events import RunEventMessage
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCHEMA_DIR = REPO_ROOT / "schema"
+
+
+def _dump(schema: dict) -> str:
+    return json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+
+
+def build_schemas() -> dict[str, str]:
+    """File name -> file content."""
+    flow = Flow.model_json_schema()
+    flow["$id"] = f"https://pipelens.local/schema/flow.v{SCHEMA_VERSION}.json"
+    flow["title"] = "Flow"
+
+    events = RunEventMessage.model_json_schema()
+    events["$id"] = "https://pipelens.local/schema/run-events.json"
+    events["title"] = "RunEvent"
+
+    errors = FlowError.model_json_schema()
+    errors["$id"] = "https://pipelens.local/schema/flow-error.json"
+
+    return {
+        "flow.schema.json": _dump(flow),
+        "run-events.schema.json": _dump(events),
+        "flow-error.schema.json": _dump(errors),
+    }
+
+
+def stale_files(directory: Path = SCHEMA_DIR) -> list[str]:
+    """Names of schema files that are missing or differ from the models."""
+    return [
+        name
+        for name, content in build_schemas().items()
+        if not (directory / name).exists() or (directory / name).read_text() != content
+    ]
+
+
+def write(directory: Path = SCHEMA_DIR) -> list[Path]:
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name, content in build_schemas().items():
+        path = directory / name
+        path.write_text(content)
+        paths.append(path)
+    return paths
+
+
+def main(argv: list[str]) -> int:
+    if "--check" in argv:
+        stale = stale_files()
+        if stale:
+            print(f"schema out of date: {', '.join(stale)}. Run: .venv/bin/python -m pipelens.flow.export")
+            return 1
+        print("schema up to date")
+        return 0
+    for path in write():
+        print(f"wrote {path.relative_to(REPO_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

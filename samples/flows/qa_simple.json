@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "flow_qa_simple",
+  "name": "Simple Q&A",
+  "description": "Ask a model one question.",
+  "meta": { "mode": "pipeline", "origin": "builder", "best_guess": false },
+  "nodes": [
+    {
+      "id": "in", "type": "input", "label": "Question",
+      "position": { "x": 0, "y": 0 },
+      "outputs": [{ "name": "question", "type": "text" }],
+      "settings": { "fields": [{ "name": "question", "type": "text", "default": "Why is the sky blue?" }] }
+    },
+    {
+      "id": "p1", "type": "prompt", "label": "Build prompt",
+      "position": { "x": 260, "y": 0 },
+      "inputs":  [{ "name": "question", "type": "text" }],
+      "outputs": [{ "name": "prompt", "type": "messages" }],
+      "settings": {
+        "system": "You answer in one short sentence.",
+        "template": "Question: {{ question }}",
+        "as_messages": true
+      }
+    },
+    {
+      "id": "llm1", "type": "llm", "label": "Ask model",
+      "position": { "x": 520, "y": 0 },
+      "inputs":  [{ "name": "prompt", "type": "messages" }],
+      "outputs": [{ "name": "text", "type": "text" }, { "name": "raw", "type": "json", "required": false }],
+      "settings": { "model": "openrouter/anthropic/claude-haiku-5.5", "temperature": 0.2, "retries": 1, "timeout_s": 60 }
+    },
+    {
+      "id": "out", "type": "output", "label": "Answer",
+      "position": { "x": 780, "y": 0 },
+      "inputs": [{ "name": "answer", "type": "text" }],
+      "settings": { "fields": ["answer"] }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "kind": "data", "source": "in",   "sourceHandle": "question", "target": "p1",   "targetHandle": "question" },
+    { "id": "e2", "kind": "data", "source": "p1",   "sourceHandle": "prompt",   "target": "llm1", "targetHandle": "prompt" },
+    { "id": "e3", "kind": "data", "source": "llm1", "sourceHandle": "text",     "target": "out",  "targetHandle": "answer" }
+  ]
+}

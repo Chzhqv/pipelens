@@ -1,0 +1,479 @@
+{
+  "$defs": {
+    "ErrorInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "validation",
+            "timeout",
+            "llm",
+            "http",
+            "code",
+            "cost_cap",
+            "cancelled",
+            "internal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Traceback or response body, if any.",
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "title": "ErrorInfo",
+      "type": "object"
+    },
+    "NodeFailed": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorInfo"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id",
+        "error"
+      ],
+      "title": "NodeFailed",
+      "type": "object"
+    },
+    "NodeFinished": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_finished",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs_preview": {
+          "additionalProperties": true,
+          "description": "Output values, long strings cut to ~2,000 chars.",
+          "title": "Outputs Preview",
+          "type": "object"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id",
+        "outputs_preview",
+        "duration_ms"
+      ],
+      "title": "NodeFinished",
+      "type": "object"
+    },
+    "NodeLog": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_log",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id",
+        "message"
+      ],
+      "title": "NodeLog",
+      "type": "object"
+    },
+    "NodeSkipped": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_skipped",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "branch_not_taken",
+            "upstream_failed",
+            "cancelled"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id",
+        "reason"
+      ],
+      "title": "NodeSkipped",
+      "type": "object"
+    },
+    "NodeStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_started",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id"
+      ],
+      "title": "NodeStarted",
+      "type": "object"
+    },
+    "NodeToken": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "node_token",
+          "title": "Type",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "node_id",
+        "text"
+      ],
+      "title": "NodeToken",
+      "type": "object"
+    },
+    "RunFinished": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "run_finished",
+          "title": "Type",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "outputs": {
+          "additionalProperties": true,
+          "title": "Outputs",
+          "type": "object"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cost_usd": {
+          "default": 0,
+          "title": "Cost Usd",
+          "type": "number"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "status"
+      ],
+      "title": "RunFinished",
+      "type": "object"
+    },
+    "RunStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "description": "1, 2, 3... per run. Reconnect with ?after_seq=N to replay.",
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "description": "Unix time in seconds.",
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "run_started",
+          "title": "Type",
+          "type": "string"
+        },
+        "flow_id": {
+          "title": "Flow Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "type",
+        "flow_id"
+      ],
+      "title": "RunStarted",
+      "type": "object"
+    }
+  },
+  "description": "One message on the run WebSocket.",
+  "discriminator": {
+    "mapping": {
+      "node_failed": "#/$defs/NodeFailed",
+      "node_finished": "#/$defs/NodeFinished",
+      "node_log": "#/$defs/NodeLog",
+      "node_skipped": "#/$defs/NodeSkipped",
+      "node_started": "#/$defs/NodeStarted",
+      "node_token": "#/$defs/NodeToken",
+      "run_finished": "#/$defs/RunFinished",
+      "run_started": "#/$defs/RunStarted"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RunStarted"
+    },
+    {
+      "$ref": "#/$defs/NodeStarted"
+    },
+    {
+      "$ref": "#/$defs/NodeLog"
+    },
+    {
+      "$ref": "#/$defs/NodeToken"
+    },
+    {
+      "$ref": "#/$defs/NodeFinished"
+    },
+    {
+      "$ref": "#/$defs/NodeSkipped"
+    },
+    {
+      "$ref": "#/$defs/NodeFailed"
+    },
+    {
+      "$ref": "#/$defs/RunFinished"
+    }
+  ],
+  "title": "RunEvent",
+  "$id": "https://pipelens.local/schema/run-events.json"
+}

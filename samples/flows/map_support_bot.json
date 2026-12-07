@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "map_support_bot",
+  "name": "support_bot (imported map)",
+  "description": "Hand-written example of what the importer produces. Read-only; arrows mean 'calls'.",
+  "meta": { "mode": "map", "origin": "import", "import_id": "imp_example", "best_guess": true },
+  "nodes": [
+    {
+      "id": "s_main", "type": "step", "label": "Start the bot",
+      "position": { "x": 0, "y": 100 },
+      "source_refs": [{ "file": "support_bot/main.py", "line": 8, "end_line": 24, "symbol": "main.main" }],
+      "settings": { "kind": "entry", "summary": "Reads a ticket and prints a reply.", "fact_ids": ["f1"] }
+    },
+    {
+      "id": "s_classify", "type": "step", "label": "Classify the ticket",
+      "position": { "x": 260, "y": 0 },
+      "source_refs": [{ "file": "support_bot/classify.py", "line": 12, "end_line": 31, "symbol": "classify.classify_ticket" }],
+      "settings": { "kind": "llm_call", "summary": "Asks a model which category a ticket is.", "fact_ids": ["f2", "f3"], "llm_hint": { "model": "gpt-4o-mini" } }
+    },
+    {
+      "id": "s_route", "type": "step", "label": "Pick a handler",
+      "position": { "x": 260, "y": 200 },
+      "source_refs": [{ "file": "support_bot/router.py", "line": 5, "end_line": 18, "symbol": "router.route" }],
+      "settings": { "kind": "function", "summary": "Chooses a handler by category.", "fact_ids": ["f4"] }
+    },
+    {
+      "id": "s_lookup", "type": "step", "label": "Look up the order",
+      "position": { "x": 520, "y": 100 },
+      "source_refs": [{ "file": "support_bot/tools.py", "line": 6, "end_line": 15, "symbol": "tools.order_status" }],
+      "settings": { "kind": "http_call", "summary": "GETs the order status API.", "fact_ids": ["f5"] }
+    },
+    {
+      "id": "s_answer", "type": "step", "label": "Write the answer",
+      "position": { "x": 520, "y": 300 },
+      "source_refs": [
+        { "file": "support_bot/answer.py", "line": 10, "end_line": 40, "symbol": "answer.build_reply" },
+        { "file": "support_bot/retrieve.py", "line": 4, "end_line": 20, "symbol": "retrieve.search_faq" }
+      ],
+      "settings": { "kind": "llm_call", "summary": "Searches the FAQ and asks a model for a reply.", "fact_ids": ["f6", "f7", "f8"], "llm_hint": { "model": "claude-haiku-4-5" } }
+    }
+  ],
+  "edges": [
+    { "id": "c1", "kind": "calls", "source": "s_main",  "target": "s_classify", "confidence": "exact" },
+    { "id": "c2", "kind": "calls", "source": "s_main",  "target": "s_route",    "confidence": "exact" },
+    { "id": "c3", "kind": "calls", "source": "s_route", "target": "s_lookup",   "confidence": "unknown" },
+    { "id": "c4", "kind": "calls", "source": "s_route", "target": "s_answer",   "confidence": "unknown" }
+  ]
+}

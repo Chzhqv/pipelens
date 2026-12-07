@@ -1,0 +1,16 @@
+.app {
+  font-family: system-ui, sans-serif;
+  padding: 2rem;
+}
+
+.status-ok {
+  color: #1a7f37;
+}
+
+.status-down {
+  color: #cf222e;
+}
+
+.status-checking {
+  color: #6e7781;
+}
