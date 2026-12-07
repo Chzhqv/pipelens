@@ -42,21 +42,18 @@ class ParsedProject:
 def parse_project(project: FetchedProject) -> ParsedProject:
     """Parse all files. A file that cannot be parsed becomes a warning."""
     parsed = ParsedProject(name=project.name, warnings=list(project.warnings))
-    has_src_layout = "src/__init__.py" not in project.files
     for file in project.files:
         tree = _parse_file(project, file, parsed.warnings)
         if tree is not None:
-            _ModuleParser(parsed, tree, file, module_name(file, has_src_layout)).run()
+            _ModuleParser(parsed, tree, file, module_name(project.module_path(file))).run()
     parsed.scripts = read_scripts(project)
     _make_ids_unique(parsed)
     return parsed
 
 
-def module_name(file: str, strip_src: bool = True) -> str:
-    """'src/pkg/mod.py' -> 'pkg.mod'; 'pkg/__init__.py' -> 'pkg'."""
-    parts = file.removesuffix(".py").split("/")
-    if strip_src and len(parts) > 1 and parts[0] == "src":
-        parts = parts[1:]
+def module_name(path: str) -> str:
+    """'pkg/mod.py' -> 'pkg.mod'; 'pkg/__init__.py' -> 'pkg'."""
+    parts = path.removesuffix(".py").split("/")
     if len(parts) > 1 and parts[-1] == "__init__":
         parts = parts[:-1]
     return ".".join(parts)

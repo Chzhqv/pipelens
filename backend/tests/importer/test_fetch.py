@@ -6,6 +6,7 @@ import pytest
 
 from pipelens.importer import fetch
 from pipelens.importer.fetch import FetchError, fetch_project, is_git_url
+from pipelens.importer.parse import module_name
 from tests.importer.helpers import write_project
 
 
@@ -43,13 +44,30 @@ def test_url_detection():
     assert not is_git_url("samples/support_bot")
 
 
-def test_clones_git_url_into_imports_dir(tmp_path):
+def test_clones_git_url_into_the_src_folder_of_the_import(tmp_path):
     origin = write_project(tmp_path / "origin", {"app.py": "def main(): pass\n"})
     git = ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@example.com"]
     for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "x"]):
         subprocess.run(git + command, check=True)
 
     fetched = fetch_project(f"file://{origin}", tmp_path / "imports", "imp_1")
-    assert fetched.root == (tmp_path / "imports" / "imp_1").resolve()
+    assert fetched.root == (tmp_path / "imports" / "imp_1" / "src").resolve()
+    assert fetched.import_root == fetched.root
     assert fetched.name == "origin"
     assert fetched.files == ["app.py"]
+
+
+@pytest.mark.parametrize(
+    ("folder", "files", "import_root", "module"),
+    [
+        ("flat", ["pkg/mod.py"], "flat", "pkg.mod"),
+        ("srclayout", ["src/pkg/mod.py"], "srclayout/src", "pkg.mod"),
+        ("pkg", ["__init__.py", "mod.py"], ".", "pkg.mod"),  # the folder is itself a package
+        ("not-a-name", ["__init__.py", "mod.py"], "not-a-name", "mod"),
+    ],
+)
+def test_import_root_and_module_names(tmp_path, folder, files, import_root, module):
+    project = write_project(tmp_path / folder, {name: "" for name in files})
+    fetched = fetch_project(str(project), tmp_path / "imports", "imp_1")
+    assert fetched.import_root == (tmp_path / import_root).resolve()
+    assert module in [module_name(fetched.module_path(f)) for f in fetched.files]

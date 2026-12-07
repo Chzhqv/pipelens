@@ -1,6 +1,9 @@
 """M7: the /api/imports routes. The LLM is faked or has no key, so nothing goes online."""
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -122,3 +125,43 @@ def test_source_cannot_leave_the_project(client, tmp_path):
         assert "hunter2" not in response.text
     assert client.get(url, params={"file": "missing.py"}).status_code == 404
     assert client.get(url, params={"file": "app.py"}).status_code == 200
+
+
+def project_file(settings, import_id: str) -> dict:
+    return json.loads((settings.imports_dir / import_id / "project.json").read_text())
+
+
+def test_folder_import_writes_project_json(client, settings):
+    import_id = start(client, path=str(SUPPORT_BOT))
+    assert project_file(settings, import_id) == {"root": str(SUPPORT_BOT), "python_path": None}
+    assert [p.name for p in (settings.imports_dir / import_id).iterdir()] == ["project.json"]
+
+
+def test_project_json_keeps_the_python_path_as_given(client, settings, tmp_path):
+    link = tmp_path / "python"
+    link.symlink_to(sys.executable)  # like a venv's python: must not be resolved
+    import_id = start(client, path=str(SUPPORT_BOT), python_path=str(link))
+    assert project_file(settings, import_id)["python_path"] == str(link)
+
+
+@pytest.mark.parametrize("python_path", ["python3", "/does/not/exist", "/tmp"])
+def test_bad_python_path_is_refused(client, python_path):
+    body = {"path": str(SUPPORT_BOT), "python_path": python_path}
+    assert client.post("/api/imports", json=body).status_code == 422
+
+
+def test_git_import_clones_into_src(client, settings, tmp_path):
+    origin = write_project(tmp_path / "origin", {"app.py": "def main(): pass\n"})
+    git = ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "x"]):
+        subprocess.run(git + command, check=True)
+
+    import_id = start(client, git_url=f"file://{origin}")
+    assert result_of(client, import_id)["status"] == "done"
+    checkout = (settings.imports_dir / import_id / "src").resolve()
+    assert Path(project_file(settings, import_id)["root"]) == checkout
+    assert not (checkout / "project.json").exists()
+    source = client.get(f"/api/imports/{import_id}/source", params={"file": "app.py"})
+    assert source.json()["lines"] == ["def main(): pass"]
+    outside = client.get(f"/api/imports/{import_id}/source", params={"file": "../project.json"})
+    assert outside.status_code == 400
