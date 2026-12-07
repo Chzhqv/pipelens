@@ -22,8 +22,8 @@ class ProcessResult:
     truncated: bool  # stdout was larger than MAX_STDOUT
 
 
-async def run_process(command: list[str], stdin: bytes, timeout_s: float) -> ProcessResult:
-    """Run `command` in its own process group.
+async def run_process(command: list[str], stdin: bytes, timeout_s: float, env: dict[str, str]) -> ProcessResult:
+    """Run `command` in its own process group, with `env` as its whole environment.
 
     The whole group is killed when it finishes, times out, or the caller is cancelled.
     """
@@ -33,6 +33,7 @@ async def run_process(command: list[str], stdin: bytes, timeout_s: float) -> Pro
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,  # a new process group
+        env=env,
     )
     stdout, stderr = bytearray(), bytearray()
     stderr_reader = asyncio.create_task(_read(process.stderr, stderr, MAX_STDERR))
