@@ -72,3 +72,27 @@
 .hint { opacity: 0.7; }
 .problems ul { padding-left: 16px; }
 .problems button { background: none; border: none; color: #cf222e; text-align: left; cursor: pointer; }
+
+/* Run view: node states, preview, panel and the inputs dialog. */
+.node { position: relative; }
+.node-running { border-color: #0969da; }
+.pulse-ring { position: absolute; inset: -4px; border: 3px solid #0969da; border-radius: 8px; pointer-events: none; }
+.node-done { border-color: #1a7f37; background: color-mix(in srgb, #1a7f37 14%, Canvas); }
+.node-failed { border-color: #cf222e; background: color-mix(in srgb, #cf222e 14%, Canvas); }
+.node-skipped { opacity: 0.45; filter: grayscale(1); }
+.node-run { border-top: 1px solid #8884; padding: 4px 10px; }
+.node-run-summary { opacity: 0.8; overflow-wrap: anywhere; }
+.node-preview { max-height: 90px; overflow: auto; margin: 0 0 4px; white-space: pre-wrap; font-size: 11px; }
+.edge-active .react-flow__edge-path { stroke: #1a7f37; stroke-width: 2; }
+
+.run-status { font-weight: 600; }
+.run-running { color: #0969da; }
+.run-succeeded { color: #1a7f37; }
+.run-failed, .error { color: #cf222e; }
+.run-cancelled { color: #6e7781; }
+.output-value { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; }
+.run-log { padding-left: 20px; max-height: 240px; overflow: auto; }
+
+.overlay { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; z-index: 10; }
+.dialog { background: Canvas; color: CanvasText; padding: 16px; border-radius: 8px; width: min(420px, 90vw); }
+.dialog button { margin-right: 8px; }
