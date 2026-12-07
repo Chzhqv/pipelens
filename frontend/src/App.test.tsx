@@ -66,6 +66,17 @@ describe('App', () => {
     expect(JSON.stringify(store().toFlow())).not.toContain('sk-secret')
   })
 
+  it('shows and edits the notes of a node', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'LLM' }))
+    act(() => store().updateNode('llm_1', { notes: 'The code used gpt-4o-mini.' }))
+    const box = screen.getByRole('textbox', { name: 'Notes' })
+    expect(box).toHaveValue('The code used gpt-4o-mini.')
+    fireEvent.change(box, { target: { value: 'done' } })
+    fireEvent.blur(box)
+    expect(store().nodes[0].data.node.notes).toBe('done')
+  })
+
   it('commits a template when the box loses focus, and the node gets the new port', async () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Prompt' }))

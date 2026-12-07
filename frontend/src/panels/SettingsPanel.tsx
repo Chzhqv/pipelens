@@ -1,6 +1,6 @@
 /** Right sidebar: the settings of the selected node. */
 import { useFlowStore } from '../store/flowStore'
-import { Field, TextInput } from './fields'
+import { Field, TextArea, TextInput } from './fields'
 import { NodeForm } from './forms'
 
 export function SettingsPanel() {
@@ -16,6 +16,10 @@ export function SettingsPanel() {
         <TextInput value={node.label} onCommit={(label) => updateNode(node.id, { label })} />
       </Field>
       <NodeForm node={node} onChange={(patch) => updateNode(node.id, patch)} />
+      {/* "Make runnable" explains here what it filled in and what is left to do. */}
+      <Field label="Notes">
+        <TextArea value={node.notes ?? ''} onCommit={(notes) => updateNode(node.id, { notes })} />
+      </Field>
       <button type="button" className="danger" onClick={() => remove([node.id], [])}>
         Delete node
       </button>
