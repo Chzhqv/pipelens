@@ -15,7 +15,8 @@ Read [Safety](#safety) before you run code from a project you do not know.
 ## What you need
 
 - Linux or macOS
-- Python 3.13 or newer
+- Python 3.13 or newer (check with `python3 --version`; if it is older, use `python3.13` in the
+  setup below)
 - Node.js 22.22.2+, 24.15+ or 26+, with npm
 - git (for the setup below and for importing git URLs)
 - An [OpenRouter](https://openrouter.ai) API key, to run LLM nodes. Without one you can still
@@ -124,12 +125,19 @@ which model the code used.
 
 ### 5. Wire it and run it
 
-Nothing is connected between the steps: reading code cannot tell which value goes where. Connect:
+Nothing is connected between the steps: reading code cannot tell which value goes where. Click
+**Auto layout** if the nodes are crowded. There are two Prompt and LLM pairs; tell them apart by
+the Prompt's inputs, because which pair comes first can vary:
 
-- Input `input` → first Prompt (classify) `text`
-- Input `input` → second Prompt (answer) `question`
-- first LLM (classify) `text` → second Prompt (answer) `context`
-- second LLM (answer) `text` → Output `result`
+- the **classify** pair: its Prompt has one input, `text`
+- the **answer** pair: its Prompt has two inputs, `question` and `context`
+
+Connect:
+
+- Input `input` → classify Prompt `text`
+- Input `input` → answer Prompt `question`
+- classify LLM `text` → answer Prompt `context`
+- answer LLM `text` → Output `result`
 
 Click **Run**, type `Where is my order 1234?` and click **Start**.
 
@@ -140,7 +148,7 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 
 - `samples/flows/` holds more example flows. The backend lists them at `GET /api/examples`.
 - `rag_with_condition.json` searches a document collection called `faq`. Upload it once, with the
-  backend running:
+  backend running (change `8000` if your backend uses another port):
 
   ```sh
   curl -X PUT http://127.0.0.1:8000/api/collections/faq \
