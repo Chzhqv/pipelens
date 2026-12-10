@@ -1,8 +1,11 @@
 """App settings. One place for paths, so every module (store, importer, token) agrees.
 
-Env vars:
-    PIPELENS_DATA_DIR   where the SQLite DB, token and cloned repos live (default: <repo>/data)
-    PIPELENS_UI_ORIGINS comma-separated allowed Origin values (default: the Vite dev server)
+Env vars (from the environment or the `.env` file at the repo root):
+    PIPELENS_DATA_DIR      where the SQLite DB, token and cloned repos live (default: <repo>/data)
+    PIPELENS_UI_ORIGINS    comma-separated allowed Origin values (default: the Vite dev server)
+    PIPELENS_LLM_PROVIDER  who runs LLM calls: `claude_code` (default, the local `claude -p`
+                           with the user's Claude plan login) or `openrouter` (LiteLLM)
+    PIPELENS_CLAUDE_BIN    the Claude Code program (default: `claude` on PATH)
 """
 
 from __future__ import annotations
@@ -11,7 +14,28 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+load_dotenv(REPO_ROOT / ".env")  # never overrides variables that are already set
+
+LLM_PROVIDERS = ("claude_code", "openrouter")
+
+
+def llm_provider() -> str:
+    """The LLM provider for the whole server. Read on every call, so tests can switch it."""
+    value = os.environ.get("PIPELENS_LLM_PROVIDER", "").strip().lower() or "claude_code"
+    if value not in LLM_PROVIDERS:
+        raise ValueError(
+            f"PIPELENS_LLM_PROVIDER is {value!r}; it must be one of: {', '.join(LLM_PROVIDERS)}."
+        )
+    return value
+
+
+def claude_bin() -> str:
+    """The Claude Code program to start (a name on PATH or a path)."""
+    return os.environ.get("PIPELENS_CLAUDE_BIN", "").strip() or "claude"
 
 
 def _origins() -> tuple[str, ...]:

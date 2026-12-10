@@ -14,7 +14,7 @@ export const NODE_TITLES: Record<FlowNode['type'], string> = {
   step: 'Step',
 }
 
-export const DEFAULT_MODEL = 'openrouter/anthropic/claude-haiku-5.5'
+export const DEFAULT_MODEL = 'claude-haiku-5-5'
 
 type Base = Pick<FlowNode, 'id' | 'label' | 'position'>
 

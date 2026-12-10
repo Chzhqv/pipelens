@@ -3,7 +3,7 @@
 from typing import Any
 
 from pipelens import llm
-from pipelens.flow.schema import LlmNode
+from pipelens.flow.schema import LlmNode, LlmSettings
 from pipelens.runner.context import RunContext
 from pipelens.runner.errors import NodeError
 
@@ -17,9 +17,21 @@ def to_messages(prompt: Any) -> list[dict[str, Any]]:
     raise NodeError("validation", "The prompt must be text or a list of {role, content} messages.")
 
 
+def _log_claude_code_notes(s: LlmSettings, ctx: RunContext) -> None:
+    """Claude Code has no temperature or max_tokens setting: say so once, if they were changed."""
+    defaults = LlmSettings.model_fields
+    if s.temperature != defaults["temperature"].default:
+        ctx.log(f"temperature {s.temperature:g} is ignored: Claude Code has no temperature setting.")
+    if s.max_tokens != defaults["max_tokens"].default:
+        ctx.log(f"max_tokens {s.max_tokens} is ignored: Claude Code has no output token limit setting.")
+    ctx.log("The cost shown is Claude Code's estimate; the call is covered by your Claude plan.")
+
+
 async def run(node: LlmNode, inputs: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
     s = node.settings
     try:
+        if llm.provider() == "claude_code":
+            _log_claude_code_notes(s, ctx)
         result = await llm.complete(
             model=s.model,
             messages=to_messages(inputs["prompt"]),

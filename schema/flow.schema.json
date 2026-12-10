@@ -731,8 +731,8 @@
       "additionalProperties": false,
       "properties": {
         "model": {
-          "default": "openrouter/anthropic/claude-haiku-5.5",
-          "description": "LiteLLM model name.",
+          "default": "claude-haiku-5-5",
+          "description": "Model name. Claude Code: haiku, sonnet, opus, fable or a claude-... name. OpenRouter: a LiteLLM name (a bare claude-... name is translated).",
           "title": "Model",
           "type": "string"
         },

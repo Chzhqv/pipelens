@@ -18,6 +18,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from pipelens import llm as shared_llm  # also loads .env
+from pipelens import llm_claude_code
 from pipelens.flow.schema import DEFAULT_MODEL
 from pipelens.importer.facts import ExternalCall, FactGraph, FunctionFact, ImportNote
 from pipelens.importer.source import read_lines
@@ -65,6 +66,13 @@ class ModelUnavailable(Exception):
 
 # Words in a model error -> what to tell the user. The first match wins.
 MODEL_HINTS = [
+    # Claude Code (the default provider); the words come from pipelens.llm_claude_code
+    (("not logged in",), "Claude Code is not logged in; run `claude`, then `/login`"),
+    (("plan login",), "Claude Code is not using your Claude plan login; run `claude`, then `/login`"),
+    (("usage limit",), "your Claude plan's usage limit is reached; try again after it resets"),
+    (("claude code was not found",), "Claude Code (`claude`) was not found; install it or set PIPELENS_CLAUDE_BIN"),
+    (("only run claude models",), "Claude Code can only run Claude models"),
+    # OpenRouter
     (("authenticationerror", "401"), "the API key was rejected; check OPENROUTER_API_KEY"),
     (("402", "insufficient credits"), "the OpenRouter account has no credit left"),
     (("ratelimiterror", "429"), "the model service is busy or your rate limit is reached; try again later"),
@@ -88,9 +96,13 @@ def explain_model_error(exc: Exception) -> str:
 
 
 async def default_complete(messages: list[dict[str, str]], model: str) -> str:
-    """The real LLM call, through `pipelens.llm`."""
-    if model.startswith("openrouter/") and not os.environ.get("OPENROUTER_API_KEY"):
-        raise ModelUnavailable("OPENROUTER_API_KEY is not set")  # do not even try to connect
+    """The real LLM call, through `pipelens.llm`. Cheap checks first: do not even try to connect."""
+    provider = shared_llm.provider()
+    if provider == "openrouter":
+        if shared_llm.openrouter_model(model).startswith("openrouter/") and not os.environ.get("OPENROUTER_API_KEY"):
+            raise ModelUnavailable("OPENROUTER_API_KEY is not set")
+    elif not llm_claude_code.available():
+        raise ModelUnavailable("Claude Code (`claude`) was not found; install it or set PIPELENS_CLAUDE_BIN")
     result = await shared_llm.complete(
         model=model, messages=messages, on_token=lambda text: None, json_mode=True, timeout_s=LLM_TIMEOUT_S
     )
