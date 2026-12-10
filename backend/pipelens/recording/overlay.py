@@ -4,7 +4,8 @@ Every recorded call with a recorded caller is one call over the arrow between th
 whose arrow the map does not have, or whose caller or callee has no box, is a missed call (when
 the call came through a function with no box, the arrow from the nearest box above it still counts
 as used, because the player moves the dot over it). All
-threads count. A folded call counts as often as it repeated (times the repeats of its callers).
+threads count. Recordings whose events carry `call`/`parent` (Node, Rust) find the caller by the
+parent id, so overlapping async calls count over the right arrow. A folded call counts as often as it repeated (times the repeats of its callers).
 """
 
 from __future__ import annotations
@@ -21,17 +22,33 @@ def build_overlay(recording: Recording, graph: FactGraph, flow: Flow) -> Overlay
     nodes: set[str] = set()
     missed: dict[tuple, MissedCall] = {}
     stacks: dict[int, list[tuple]] = {}  # thread -> [(event, box, count)]
+    by_id = any(event.call is not None or event.parent is not None for event in recording.events)
+    frames: dict[int, tuple] = {}  # by id: call n -> (event, box, count)
     for event in recording.events:
-        stack = stacks.setdefault(event.thread, [])
-        if event.kind != "call":
-            for i in range(len(stack) - 1, -1, -1):
-                if stack[i][0].name == event.name and stack[i][0].file == event.file:
-                    del stack[i:]
-                    break
-            continue
-        box = index.box_of(event.function)
-        count = event.repeats * (stack[-1][2] if stack else 1)
-        stack.append((event, box, count))
+        if by_id:  # stage 4: the caller is the parent call, whatever ran in between
+            if event.kind != "call":
+                continue
+            box = index.box_of(event.function)
+            stack = []
+            parent = event.parent
+            while parent is not None and parent in frames:
+                stack.append(frames[parent])
+                parent = frames[parent][0].parent
+            stack.reverse()
+            count = event.repeats * (stack[-1][2] if stack else 1)
+            frames[event.n] = (event, box, count)
+            stack.append(frames[event.n])
+        else:
+            stack = stacks.setdefault(event.thread, [])
+            if event.kind != "call":
+                for i in range(len(stack) - 1, -1, -1):
+                    if stack[i][0].name == event.name and stack[i][0].file == event.file:
+                        del stack[i:]
+                        break
+                continue
+            box = index.box_of(event.function)
+            count = event.repeats * (stack[-1][2] if stack else 1)
+            stack.append((event, box, count))
         if box is not None:
             nodes.add(box)
         if len(stack) < 2:

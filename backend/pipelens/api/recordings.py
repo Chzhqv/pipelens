@@ -15,13 +15,18 @@ from pipelens.api.imports import _find, _finished_map
 from pipelens.flow.schema import StepNode
 from pipelens.importer.repo import ImportRepo
 from pipelens.recording.format import (
+    DEFAULT_BUILD_TIME_S,
     DEFAULT_TIMEOUT_S,
+    MAX_BUILD_TIME_S,
     MAX_TIMEOUT_S,
+    MIN_BUILD_TIME_S,
     MIN_TIMEOUT_S,
     Overlay,
     RecordedTour,
+    Recorder,
     Recording,
 )
+from pipelens.recording import node as node_recorder
 from pipelens.recording.overlay import build_overlay
 from pipelens.recording.runner import (
     BadCommand,
@@ -49,6 +54,40 @@ class RecordingRequest(BaseModel):
     timeout_s: int = Field(DEFAULT_TIMEOUT_S, ge=MIN_TIMEOUT_S, le=MAX_TIMEOUT_S)
     previews: bool = False
     env_names: list[str] = []
+    language: Recorder | None = None
+    # Rust only
+    build_args: list[str] | None = None
+    build_time_limit_s: int | None = Field(None, ge=MIN_BUILD_TIME_S, le=MAX_BUILD_TIME_S)
+    allow_network: bool | None = None
+    bin: str | None = None
+
+
+RECORDER_OF = {"python": "python", "typescript": "node", "javascript": "node", "rust": "rust"}
+LANGUAGE_NAMES = {"python": "Python", "node": "TypeScript/JavaScript", "rust": "Rust"}
+
+
+def recordable(flow) -> list[str]:
+    """The recorders this map can use: 'python', 'node', 'rust' (sorted)."""
+    if flow is None:
+        return []
+    found = {RECORDER_OF.get(n.settings.language) for n in flow.nodes if isinstance(n, StepNode)}
+    return sorted(found - {None})
+
+
+def choose_language(flow, asked: str | None) -> str:
+    """The recorder to use, or an HTTPException saying why there is none. Old maps without a flow are Python."""
+    can = recordable(flow) if flow is not None else ["python"]
+    if not can:
+        raise HTTPException(422, "This map has no Python, TypeScript/JavaScript or Rust code to record.")
+    if asked is None:
+        if len(can) > 1:
+            raise HTTPException(
+                422, f"This map has more than one language. Choose which to record: {' or '.join(can)}."
+            )
+        return can[0]
+    if asked not in can:
+        raise HTTPException(422, f"This map has no {LANGUAGE_NAMES[asked]} code to record.")
+    return asked
 
 
 def _manager(request: Request) -> RecordingManager:
@@ -74,17 +113,19 @@ async def start_recording(import_id: str, body: RecordingRequest, request: Reque
         raise HTTPException(
             422, "Recording runs the project's own code without a sandbox. Confirm it with 'confirm_runs_code: true'."
         )
+    record = _find(request, import_id)
+    language = choose_language(record.flow, body.language)
+    rust_fields = [name for name in ("build_args", "build_time_limit_s", "allow_network", "bin")
+                   if getattr(body, name) is not None]
+    if language != "rust" and rust_fields:
+        raise HTTPException(422, f"{', '.join(rust_fields)}: only for Rust recordings.")
     try:
-        words = split_command(body.command)
+        words = split_command(body.command) if language != "rust" or body.command.strip() else []
         env_names = check_env_names(body.env_names)
+        if language == "node":
+            node_recorder.check_words(words)
     except BadCommand as exc:
         raise HTTPException(422, str(exc)) from None
-    record = _find(request, import_id)
-    language = "python"  # only Python is recorded in this stage: the map needs a Python step
-    if record.flow is not None and not any(
-        isinstance(n, StepNode) and n.settings.language == "python" for n in record.flow.nodes
-    ):
-        raise HTTPException(422, "Only Python projects can be recorded.")
     _finished_map(request, import_id)
     graph = ImportRepo(request.app.state.settings.db_path).get_facts(import_id)
     manager = _manager(request)
@@ -109,15 +150,30 @@ async def start_recording(import_id: str, body: RecordingRequest, request: Reque
         stderr_tail=None,
         events=[],
     )
-    argv = resolve_program(words, record.python_path, child_environment(["PATH"]))
     job = RecordJob(
         recording=recording,
-        argv=argv,
+        argv=[],
         root=Path(record.project_root),
         timeout_s=body.timeout_s,
         events_dir=manager.store.events_dir(recording.id),
         graph=graph,
     )
+    base_env = child_environment(["PATH", *env_names])
+    try:
+        if language == "python":
+            job.argv = resolve_program(words, record.python_path, child_environment(["PATH"]))
+        elif language == "node":
+            job.argv = node_recorder.resolve_node(words, base_env)
+            version = await node_recorder.node_version(job.argv[0], child_environment(env_names))
+            job.prepare = node_recorder.make_prepare(version, graph)
+        else:
+            try:
+                from pipelens.recording import rust_build
+            except ImportError:  # until the Rust recorder lands (stage 4 step R1, part 2)
+                raise HTTPException(422, "Rust recordings are not available yet.") from None
+            rust_build.plan(job, body, words, request.app.state.settings)
+    except BadCommand as exc:
+        raise HTTPException(422, str(exc)) from None
     try:
         return manager.start(job)
     except Busy as exc:

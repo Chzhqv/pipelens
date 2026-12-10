@@ -541,13 +541,17 @@ def test_make_runnable_api_refuses_with_422_and_import_view_says_the_language(cl
     assert "language" not in python
 
 
-def test_a_map_without_python_cannot_be_recorded(client):
+def test_a_typescript_map_refuses_npm_start(client):
+    # Stage 4 records TypeScript maps, but only through node itself (not npm, tsx, ...)
     from tests.importer.test_api import result_of, start
 
     done = result_of(client, start(client, path=str(SUPPORT_BOT_TS)))
     body = {"command": "npm start", "confirm_runs_code": True}
     refused = client.post(f"/api/imports/{done['id']}/recordings", json=body)
-    assert (refused.status_code, refused.json()["detail"]) == (422, "Only Python projects can be recorded.")
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422, "pipelens cannot record through npm. Start it with node directly, for example: node src/cli.ts"
+    )
+    assert client.get(f"/api/imports/{done['id']}/recordings").json() == []
 
 
 def test_import_view_language_values():

@@ -1,0 +1,16 @@
+[package]
+name = "tokio"
+version = "1.0.0"
+edition = "2021"
+description = "pipelens offline stand-in (std only, no network)"
+publish = false
+
+[dependencies]
+tokio-macros = { path = "../tokio-macros" }
+
+[features]
+default = []
+full = []
+macros = []
+rt = []
+rt-multi-thread = []

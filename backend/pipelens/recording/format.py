@@ -6,14 +6,19 @@ Language-neutral: a recorder for any language writes the same events. Exported t
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 from pipelens.importer.tour import TourStop
 
-Language = Literal["python", "typescript", "javascript", "rust"]
-RecordingStatus = Literal["running", "finished", "timeout", "stopped", "failed", "limit"]
+# New recordings write "python", "node" or "rust" (the recorder used); "typescript" and "javascript"
+# stay in the type for files written before stage 4.
+Language = Literal["python", "node", "rust", "typescript", "javascript"]
+Recorder = Literal["python", "node", "rust"]
+RecordingStatus = Literal[
+    "building", "running", "finished", "timeout", "stopped", "failed", "limit", "build_failed"
+]
 
 MAX_EVENTS = 20_000
 MAX_DEPTH = 200
@@ -21,6 +26,17 @@ DEFAULT_TIMEOUT_S = 60
 MIN_TIMEOUT_S = 5
 MAX_TIMEOUT_S = 600
 PREVIEW_CHARS = 80
+DEFAULT_BUILD_TIME_S = 300
+MIN_BUILD_TIME_S = 5
+MAX_BUILD_TIME_S = 1800
+
+
+def _leave_out(data: dict[str, Any], empty: dict[str, Any]) -> dict[str, Any]:
+    """Drop the optional stage 4 fields while they have their default, so stage 2 files keep their bytes."""
+    for key, default in empty.items():
+        if key in data and data[key] == default:
+            del data[key]
+    return data
 
 
 class RecordedEvent(BaseModel):
@@ -40,6 +56,36 @@ class RecordedEvent(BaseModel):
         default=None, description="Only when previews are on: cut text of the arguments or the result."
     )
     repeats: int = Field(default=1, description="This call (and its whole subtree) happened this many times in a row.")
+    call: int | None = Field(
+        default=None, description="On a return or error: the n of its call event. Left out when not known (Python)."
+    )
+    parent: int | None = Field(
+        default=None,
+        description="On a call: the n of the call it was made from, when the recorder knows it. Left out otherwise.",
+    )
+
+    @model_serializer(mode="wrap")
+    def _optional(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _leave_out(handler(self), {"call": None, "parent": None})
+
+
+class ExternalCallSeen(BaseModel):
+    """An HTTP request the program made (Node, previews on only): method, host and path, masked."""
+
+    t_us: int
+    text: str = Field(description="e.g. 'GET api.example.com/orders/1234', masked and cut.")
+    caller: int | None = Field(description="The n of the recorded call it was made in, if any.")
+    thread: int = 0
+
+
+class RustBuild(BaseModel):
+    """How a Rust recording was built."""
+
+    args: list[str] = Field(default_factory=list, description="Extra cargo build arguments, as given.")
+    time_limit_s: int = Field(default=DEFAULT_BUILD_TIME_S, description="Build time limit in seconds.")
+    allow_network: bool = Field(default=False, description="False: cargo build --offline.")
+    bin: str | None = Field(default=None, description="The binary that was run, when the package has several.")
+    duration_ms: int | None = Field(default=None, description="How long the build took.")
 
 
 class Recording(BaseModel):
@@ -60,6 +106,23 @@ class Recording(BaseModel):
     note: str | None = Field(description="One line for the user, e.g. 'Stopped after 60 s; kept 412 events.'")
     stderr_tail: str | None = Field(description="Last lines of the program's error output, keys masked.")
     events: list[RecordedEvent] = Field(description="Left empty in list answers.")
+    warnings: list[str] = Field(
+        default_factory=list, description="What was not recorded and why (files, functions). Left out when empty."
+    )
+    build_log_tail: str | None = Field(
+        default=None, description="Rust: last lines of the build's output, keys masked. Left out when null."
+    )
+    build: RustBuild | None = Field(default=None, description="Rust: how it was built. Left out when null.")
+    external_calls: list[ExternalCallSeen] = Field(
+        default_factory=list,
+        description="Node with previews on: HTTP requests the program made (fetch, http). Left out when empty.",
+    )
+
+    @model_serializer(mode="wrap")
+    def _optional(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _leave_out(
+            handler(self), {"warnings": [], "build_log_tail": None, "build": None, "external_calls": []}
+        )
 
 
 class RecordedStop(TourStop):

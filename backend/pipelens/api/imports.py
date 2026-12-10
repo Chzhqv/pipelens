@@ -65,11 +65,19 @@ class ImportView(BaseModel):
         "(also with some JavaScript), 'javascript', 'rust', ..., or several joined by '+' (e.g. 'rust+typescript'). Left out for Python maps (as in answers from before other languages) and unfinished imports.",
     )
 
+    recordable: list[str] | None = Field(
+        default=None,
+        description="The languages of this map that can be recorded: 'python', 'node' (TypeScript/JavaScript), "
+        "'rust'. Left out for a Python-only map (then it is ['python']) and for an import that is not done.",
+    )
+
     @model_serializer(mode="wrap")
     def _leave_out_python(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = handler(self)
         if data.get("language") is None:
             data.pop("language", None)
+        if data.get("recordable") is None:
+            data.pop("recordable", None)
         return data
 
 
@@ -178,8 +186,15 @@ def _find(request: Request, import_id: str) -> ImportRecord:
 @router.get("/imports/{import_id}", response_model=ImportView)
 def get_import(import_id: str, request: Request) -> ImportView:
     record = _find(request, import_id)
-    fields = set(ImportView.model_fields) - {"language"}
-    return ImportView(**record.model_dump(include=fields), language=map_language(record.flow))
+    from pipelens.api.recordings import recordable
+
+    fields = set(ImportView.model_fields) - {"language", "recordable"}
+    language = map_language(record.flow)
+    return ImportView(
+        **record.model_dump(include=fields),
+        language=language,
+        recordable=recordable(record.flow) if record.status == "done" and language is not None else None,
+    )
 
 
 @router.get("/imports/{import_id}/source", response_model=SourceView)

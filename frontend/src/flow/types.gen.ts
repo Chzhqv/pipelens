@@ -584,7 +584,7 @@ export interface Recording {
    */
   id: string;
   import_id: string;
-  language: "python" | "typescript" | "javascript" | "rust";
+  language: "python" | "node" | "rust" | "typescript" | "javascript";
   /**
    * As the user typed it.
    */
@@ -594,7 +594,7 @@ export interface Recording {
    */
   env_names: string[];
   previews: boolean;
-  status: "running" | "finished" | "timeout" | "stopped" | "failed" | "limit";
+  status: "building" | "running" | "finished" | "timeout" | "stopped" | "failed" | "limit" | "build_failed";
   exit_code: number | null;
   /**
    * ISO time, UTC.
@@ -618,6 +618,22 @@ export interface Recording {
    * Left empty in list answers.
    */
   events: RecordedEvent[];
+  /**
+   * What was not recorded and why (files, functions). Left out when empty.
+   */
+  warnings?: string[];
+  /**
+   * Rust: last lines of the build's output, keys masked. Left out when null.
+   */
+  build_log_tail?: string | null;
+  /**
+   * Rust: how it was built. Left out when null.
+   */
+  build?: RustBuild | null;
+  /**
+   * Node with previews on: HTTP requests the program made (fetch, http). Left out when empty.
+   */
+  external_calls?: ExternalCallSeen[];
 }
 /**
  * One call of a project function, or its end.
@@ -674,6 +690,60 @@ export interface RecordedEvent {
    * This call (and its whole subtree) happened this many times in a row.
    */
   repeats?: number;
+  /**
+   * On a return or error: the n of its call event. Left out when not known (Python).
+   */
+  call?: number | null;
+  /**
+   * On a call: the n of the call it was made from, when the recorder knows it. Left out otherwise.
+   */
+  parent?: number | null;
+}
+/**
+ * How a Rust recording was built.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "RustBuild".
+ */
+export interface RustBuild {
+  /**
+   * Extra cargo build arguments, as given.
+   */
+  args?: string[];
+  /**
+   * Build time limit in seconds.
+   */
+  time_limit_s?: number;
+  /**
+   * False: cargo build --offline.
+   */
+  allow_network?: boolean;
+  /**
+   * The binary that was run, when the package has several.
+   */
+  bin?: string | null;
+  /**
+   * How long the build took.
+   */
+  duration_ms?: number | null;
+}
+/**
+ * An HTTP request the program made (Node, previews on only): method, host and path, masked.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "ExternalCallSeen".
+ */
+export interface ExternalCallSeen {
+  t_us: number;
+  /**
+   * e.g. 'GET api.example.com/orders/1234', masked and cut.
+   */
+  text: string;
+  /**
+   * The n of the recorded call it was made in, if any.
+   */
+  caller: number | null;
+  thread?: number;
 }
 /**
  * A real call that the map does not have.
