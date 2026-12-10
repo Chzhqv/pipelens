@@ -1,0 +1,648 @@
+{
+  "schema_version": 1,
+  "id": "map_imp_rs",
+  "name": "support_bot_rs",
+  "description": "Imported map of support_bot_rs. Arrows mean 'calls', not data.",
+  "nodes": [
+    {
+      "id": "s_1",
+      "label": "Bot::new",
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/bot.rs",
+          "line": 19,
+          "end_line": 24,
+          "symbol": "src/bot.rs:Bot::new"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Make the clients. Keys come from environment variables.",
+        "fact_ids": [
+          "fn:rs:src/bot.rs:Bot::new"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_2",
+      "label": "Bot::handle_ticket",
+      "position": {
+        "x": 300.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/bot.rs",
+          "line": 27,
+          "end_line": 31,
+          "symbol": "src/bot.rs:Bot::handle_ticket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Classify one ticket and send it to the right handler.",
+        "fact_ids": [
+          "fn:rs:src/bot.rs:Bot::handle_ticket"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_3",
+      "label": "Bot::log",
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/bot.rs",
+          "line": 34,
+          "end_line": 36,
+          "symbol": "src/bot.rs:Bot::log"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Note the decision on stderr.",
+        "fact_ids": [
+          "fn:rs:src/bot.rs:Bot::log"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_4",
+      "label": "search",
+      "position": {
+        "x": 1800.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/faq.rs",
+          "line": 10,
+          "end_line": 19,
+          "symbol": "src/faq.rs:search"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Return the FAQ answers that share the most words with the question.",
+        "fact_ids": [
+          "fn:rs:src/faq.rs:search"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_5",
+      "label": "score",
+      "position": {
+        "x": 2100.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/faq.rs",
+          "line": 22,
+          "end_line": 24,
+          "symbol": "src/faq.rs:score"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "How many words of the question the FAQ entry shares.",
+        "fact_ids": [
+          "fn:rs:src/faq.rs:score"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_6",
+      "label": "Billing::handle",
+      "position": {
+        "x": 1200.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers/billing.rs",
+          "line": 11,
+          "end_line": 13,
+          "symbol": "src/handlers/billing.rs:Billing::handle"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "",
+        "fact_ids": [
+          "fn:rs:src/handlers/billing.rs:Billing::handle"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_7",
+      "label": "route",
+      "position": {
+        "x": 600.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers/mod.rs",
+          "line": 20,
+          "end_line": 26,
+          "symbol": "src/handlers/mod.rs:route"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Run the handler that belongs to the category.",
+        "fact_ids": [
+          "fn:rs:src/handlers/mod.rs:route"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_8",
+      "label": "run",
+      "position": {
+        "x": 900.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers/mod.rs",
+          "line": 29,
+          "end_line": 31,
+          "symbol": "src/handlers/mod.rs:run"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Call one handler.",
+        "fact_ids": [
+          "fn:rs:src/handlers/mod.rs:run"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_9",
+      "label": "Other::handle",
+      "position": {
+        "x": 1200.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers/other.rs",
+          "line": 11,
+          "end_line": 13,
+          "symbol": "src/handlers/other.rs:Other::handle"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "",
+        "fact_ids": [
+          "fn:rs:src/handlers/other.rs:Other::handle"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_10",
+      "label": "Shipping::handle",
+      "position": {
+        "x": 1200.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers/shipping.rs",
+          "line": 12,
+          "end_line": 18,
+          "symbol": "src/handlers/shipping.rs:Shipping::handle"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "",
+        "fact_ids": [
+          "fn:rs:src/handlers/shipping.rs:Shipping::handle"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_11",
+      "label": "build_reply",
+      "position": {
+        "x": 1500.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/llm/answer.rs",
+          "line": 11,
+          "end_line": 30,
+          "symbol": "src/llm/answer.rs:build_reply"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Answer a question using the FAQ and any extra context.",
+        "fact_ids": [
+          "fn:rs:src/llm/answer.rs:build_reply",
+          "call:rs:src/llm/answer.rs:build_reply#1"
+        ],
+        "llm_hint": {
+          "method": "POST",
+          "model": "claude-haiku-5-5",
+          "url": "https://api.anthropic.com/v1/messages"
+        },
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_12",
+      "label": "Category::from_reply",
+      "position": {
+        "x": 900.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/llm/classify.rs",
+          "line": 21,
+          "end_line": 27,
+          "symbol": "src/llm/classify.rs:Category::from_reply"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Turn the model's reply into a known category.",
+        "fact_ids": [
+          "fn:rs:src/llm/classify.rs:Category::from_reply"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_13",
+      "label": "classify_ticket",
+      "position": {
+        "x": 600.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/llm/classify.rs",
+          "line": 40,
+          "end_line": 52,
+          "symbol": "src/llm/classify.rs:classify_ticket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Ask a model which category a ticket belongs to.",
+        "fact_ids": [
+          "fn:rs:src/llm/classify.rs:classify_ticket",
+          "call:rs:src/llm/classify.rs:classify_ticket#1"
+        ],
+        "llm_hint": {
+          "model": "gpt-4o-mini"
+        },
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_14",
+      "label": "main",
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/main.rs",
+          "line": 13,
+          "end_line": 28,
+          "symbol": "src/main.rs:main"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "entry",
+        "summary": "Read a ticket from the command line, print the reply and exit.",
+        "fact_ids": [
+          "fn:rs:src/main.rs:main"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_15",
+      "label": "find_order_id",
+      "position": {
+        "x": 1500.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/tools.rs",
+          "line": 10,
+          "end_line": 21,
+          "symbol": "src/tools.rs:find_order_id"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Pick the first number out of a ticket.",
+        "fact_ids": [
+          "fn:rs:src/tools.rs:find_order_id"
+        ],
+        "llm_hint": {},
+        "language": "rust"
+      }
+    },
+    {
+      "id": "s_16",
+      "label": "fetch_order_status",
+      "position": {
+        "x": 1500.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/tools.rs",
+          "line": 24,
+          "end_line": 28,
+          "symbol": "src/tools.rs:fetch_order_status"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "http_call",
+        "summary": "Ask the order service where an order is.",
+        "fact_ids": [
+          "fn:rs:src/tools.rs:fetch_order_status",
+          "call:rs:src/tools.rs:fetch_order_status#1"
+        ],
+        "llm_hint": {
+          "method": "GET"
+        },
+        "language": "rust"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "c_1",
+      "kind": "calls",
+      "source": "s_2",
+      "sourceHandle": null,
+      "target": "s_13",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_2",
+      "kind": "calls",
+      "source": "s_2",
+      "sourceHandle": null,
+      "target": "s_3",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_3",
+      "kind": "calls",
+      "source": "s_2",
+      "sourceHandle": null,
+      "target": "s_7",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_4",
+      "kind": "calls",
+      "source": "s_4",
+      "sourceHandle": null,
+      "target": "s_5",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_5",
+      "kind": "calls",
+      "source": "s_6",
+      "sourceHandle": null,
+      "target": "s_11",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_6",
+      "kind": "calls",
+      "source": "s_7",
+      "sourceHandle": null,
+      "target": "s_8",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_7",
+      "kind": "calls",
+      "source": "s_8",
+      "sourceHandle": null,
+      "target": "s_6",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_8",
+      "kind": "calls",
+      "source": "s_8",
+      "sourceHandle": null,
+      "target": "s_9",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_9",
+      "kind": "calls",
+      "source": "s_8",
+      "sourceHandle": null,
+      "target": "s_10",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_10",
+      "kind": "calls",
+      "source": "s_9",
+      "sourceHandle": null,
+      "target": "s_11",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_11",
+      "kind": "calls",
+      "source": "s_10",
+      "sourceHandle": null,
+      "target": "s_15",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_12",
+      "kind": "calls",
+      "source": "s_10",
+      "sourceHandle": null,
+      "target": "s_16",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_13",
+      "kind": "calls",
+      "source": "s_10",
+      "sourceHandle": null,
+      "target": "s_11",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_14",
+      "kind": "calls",
+      "source": "s_11",
+      "sourceHandle": null,
+      "target": "s_4",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_15",
+      "kind": "calls",
+      "source": "s_13",
+      "sourceHandle": null,
+      "target": "s_12",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_16",
+      "kind": "calls",
+      "source": "s_14",
+      "sourceHandle": null,
+      "target": "s_1",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_17",
+      "kind": "calls",
+      "source": "s_14",
+      "sourceHandle": null,
+      "target": "s_2",
+      "targetHandle": null,
+      "confidence": "likely"
+    }
+  ],
+  "meta": {
+    "mode": "map",
+    "origin": "import",
+    "import_id": "imp_rs",
+    "best_guess": true
+  },
+  "settings": {
+    "cost_cap_usd": 0.5,
+    "max_parallel": 4
+  }
+}

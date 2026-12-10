@@ -52,6 +52,7 @@ Never run or install anything: adapters only read files.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,6 +65,7 @@ if TYPE_CHECKING:
     from pipelens.importer.graph import FunctionIndex
 
 HEAD_BYTES = 4096
+MAX_MANIFEST_BYTES = 1_000_000
 
 
 @dataclass
@@ -204,6 +206,28 @@ class BaseAdapter:
 
     def read_text(self, path: Path) -> str:
         return path.read_text(encoding="utf-8", errors="replace")
+
+
+def read_inside(root: Path, rel: str) -> str | None:
+    """A text file inside the project, or None.
+
+    Like `source.resolve_inside`, but for manifest files (package.json, Cargo.toml, ...): refused if the path leaves the
+    project (`..`, an absolute path) or goes through a symlink; also refused if too big.
+    """
+    try:
+        base = root.resolve()
+        joined = Path(os.path.normpath(base / rel))
+        path = joined.resolve()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if not path.is_relative_to(base) or path != joined:  # outside, or through a symlink
+        return None
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_MANIFEST_BYTES:
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
 
 
 def unresolved_call(text: str, line: int) -> CallSite:

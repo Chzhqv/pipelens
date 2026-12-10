@@ -3,7 +3,7 @@
 pipelens is a local web app for LLM pipelines. It has two halves that share one flow format:
 
 - **Builder**: put nodes on a canvas, connect them, run the pipeline and watch each node as it runs.
-- **Importer**: point it at a Python, TypeScript or JavaScript project (a folder or a git URL) and get a read-only map of
+- **Importer**: point it at a Python, TypeScript, JavaScript or Rust project (a folder or a git URL) and get a read-only map of
   who calls whom, with the LLM and HTTP calls marked. Chosen steps can be turned into a pipeline
   ("Make runnable").
 
@@ -155,6 +155,7 @@ TypeScript (an Express route, a command-line entry, openai, the AI SDK and `fetc
 small language badge, and a step whose calls parsing could not follow says so ("4 calls could not
 be traced"). The walkthrough works the same; **Record a run** is offered for Python only.
 `samples/mixed_app` has Python and TypeScript in one folder and gives one map with both.
+`samples/support_bot_rs` is the same bot in Rust (a Cargo binary, async-openai, a plain `reqwest` call to a model API, a trait dispatch with three options); pipelens never builds it.
 
 ### 4. Walk through it
 
@@ -278,7 +279,7 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 
 ## What the importer can and cannot see
 
-- It reads Python (`.py`), TypeScript (`.ts`, `.tsx`) and JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`):
+- It reads Python (`.py`), TypeScript (`.ts`, `.tsx`), JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`) and Rust (`.rs`):
   up to 2,000 source files and 20 MB in total. For a bigger project, import a sub-folder.
 - It skips tests (`tests/`, `__tests__/`, `*.test.*`, `*.spec.*`), tool and build folders (`.venv`,
   `node_modules`, `build`, `dist`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `coverage`, `.turbo`),
@@ -313,6 +314,21 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `new Foo().send()` is followed only to a method that `Foo` itself defines.
 - In `package.json` scripts, options that take a value (`nodemon --watch 'src/**/*' --exec
   ts-node src/server.ts`) can hide the file the script runs; a warning then names the script.
+- In Rust it reads `Cargo.toml` files (workspaces too) but never runs `cargo` or `rustc`. It skips
+  `target/`, `tests/`, `benches/`, `examples/`, `build.rs`, `#[cfg(test)]` modules and `#[test]`
+  functions. Entry points: `fn main` of each binary (`src/main.rs`, `src/bin/`, `[[bin]]`), Axum
+  and Actix routes, and clap commands; a library with none of these shows its `pub` functions.
+  Names are followed through `mod`, `use` (also `pub use` and globs) and the other crates of a
+  workspace.
+- It recognises async-openai, openai-api-rs, anthropic-sdk, genai, ollama-rs, reqwest and ureq
+  calls (Rust). A `reqwest` or `ureq` call whose URL is written in the code and points at a model
+  API (`api.openai.com`, `api.anthropic.com`, `openrouter.ai`,
+  `generativelanguage.googleapis.com`) counts as an LLM call. rig-core is not recognised.
+- In Rust, a trait method called on a value whose type parsing cannot see (`dyn Trait`,
+  `impl Trait`, or no type at all) shows every `impl` of that trait as an uncertain arrow. Inside a
+  macro (`println!`, `vec!`, ...) only a plain `name(...)` call is followed, as a likely arrow.
+  Generic functions, closures, function pointers and methods on values of unknown type get no
+  arrow and count as calls that could not be traced.
 - **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
   can become code nodes. **Record a run** is for maps with Python code only, for now.
 - To run an imported function that needs its own packages, install them into `.venv`, or give the
@@ -345,7 +361,7 @@ Commit the generated files with your change. Tests on both sides fail if one is 
 | `backend/pipelens/api/` | HTTP and WebSocket routes |
 | `backend/pipelens/flow/` | the flow format and its checks |
 | `backend/pipelens/runner/` | runs a flow, one executor per node type |
-| `backend/pipelens/importer/` | turns Python, TypeScript and JavaScript code into a map (`languages/` has one adapter per language) |
+| `backend/pipelens/importer/` | turns Python, TypeScript, JavaScript and Rust code into a map (`languages/` has one adapter per language) |
 | `backend/pipelens/store/` | SQLite |
 | `frontend/src/` | the React app |
 | `samples/` | example flows and projects |

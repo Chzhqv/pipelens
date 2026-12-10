@@ -14,7 +14,7 @@ export const LANGUAGE_NAMES: Record<StepLanguage, string> = {
 
 /** What the import dialog says it reads. */
 export const SUPPORTED_LANGUAGES_TEXT =
-  'Reads Python (.py), TypeScript (.ts, .tsx) and JavaScript (.js, .jsx, .mjs, .cjs). Tests, node_modules, build output and generated files are skipped.'
+  'Reads Python (.py), TypeScript (.ts, .tsx), JavaScript (.js, .jsx, .mjs, .cjs) and Rust (.rs). Tests, node_modules, build output and generated files are skipped.'
 
 type StepNode = Extract<FlowNode, { type: 'step' }>
 

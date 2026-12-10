@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from pipelens.importer.languages.base import LanguageAdapter
 from pipelens.importer.languages.python.adapter import PythonAdapter
+from pipelens.importer.languages.rust.adapter import RustAdapter
 from pipelens.importer.languages.typescript.adapter import TypeScriptAdapter
 
 ADAPTERS: list[LanguageAdapter] = [
     PythonAdapter(),
     TypeScriptAdapter(),
+    RustAdapter(),
 ]
 
 

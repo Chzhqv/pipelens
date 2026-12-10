@@ -7,7 +7,7 @@ import {
   type NodeMouseHandler,
   type OnConnectEnd,
   ReactFlow,
-  useReactFlow,
+  useNodesInitialized, useReactFlow,
   useViewportStore,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
@@ -85,8 +85,10 @@ function TourFollow() {
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const { getInternalNode, getViewport, setCenter } = useReactFlow()
+  // False while boxes a group has just shown are not measured yet: wait, their size is not known.
+  const measured = useNodesInitialized()
   useEffect(() => {
-    if (!active || !width || !height) return
+    if (!active || !width || !height || !measured) return
     const node = getInternalNode(active)
     if (!node) return
     const { x, y } = node.internals.positionAbsolute
@@ -95,7 +97,7 @@ function TourFollow() {
     if (!outsideView(box, viewport, { width, height })) return
     void setCenter(x + box.width / 2, y + box.height / 2, { zoom: viewport.zoom, duration: prefersLessMotion() ? 0 : 400 })
     // `at`: check again on every stop, the user may have moved the view.
-  }, [active, at, shown, width, height, getInternalNode, getViewport, setCenter])
+  }, [active, at, shown, measured, width, height, getInternalNode, getViewport, setCenter])
   return null
 }
 
