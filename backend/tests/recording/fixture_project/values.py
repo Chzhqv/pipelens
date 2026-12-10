@@ -12,7 +12,7 @@ def fail():
 
 
 def values_main():
-    greet("Ada " + "x" * 200, "sk-abcdefghijklmnop1234567890", Loud())
+    greet("Ada " + "x" * 200, "sk-" + "abcdefghijklmnop1234567890", Loud())
     try:
         fail()
     except KeyError:

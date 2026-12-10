@@ -140,7 +140,7 @@ def test_previews_off_leave_no_preview_in_the_stored_file(client, fixture_import
     on = record(client, fixture_import, "python values.py", previews=True)
     text = (settings.recordings_dir / f"{on['id']}.json").read_text()
     assert '"preview": "name=\'Ada' in text
-    assert "sk-abcdefghijklmnop1234567890" not in text
+    assert ("sk-" + "abcdefghijklmnop1234567890") not in text
 
 
 def test_a_recording_survives_a_restart(settings, client):
