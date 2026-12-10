@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "id": "map_imp_snapshot",
+  "name": "no_entry_lib",
+  "description": "Imported map of no_entry_lib. Arrows mean 'calls', not data.",
+  "nodes": [
+    {
+      "id": "s_1",
+      "label": "normalise",
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/clean.py",
+          "line": 6,
+          "end_line": 8,
+          "symbol": "textlib.clean.normalise"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Remove tags and extra spaces.",
+        "fact_ids": [
+          "fn:textlib.clean.normalise"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_2",
+      "label": "slugify",
+      "position": {
+        "x": 0.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/clean.py",
+          "line": 11,
+          "end_line": 13,
+          "symbol": "textlib.clean.slugify"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Make a URL-friendly version of a title.",
+        "fact_ids": [
+          "fn:textlib.clean.slugify"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_3",
+      "label": "_strip_tags",
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/clean.py",
+          "line": 16,
+          "end_line": 18,
+          "symbol": "textlib.clean._strip_tags"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Remove HTML tags.",
+        "fact_ids": [
+          "fn:textlib.clean._strip_tags"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_4",
+      "label": "word_count",
+      "position": {
+        "x": 0.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/stats.py",
+          "line": 8,
+          "end_line": 10,
+          "symbol": "textlib.stats.word_count"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "How many words the text has.",
+        "fact_ids": [
+          "fn:textlib.stats.word_count"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_5",
+      "label": "top_words",
+      "position": {
+        "x": 0.0,
+        "y": 360.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/stats.py",
+          "line": 13,
+          "end_line": 15,
+          "symbol": "textlib.stats.top_words"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "The n most common words.",
+        "fact_ids": [
+          "fn:textlib.stats.top_words"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_6",
+      "label": "_tokenise",
+      "position": {
+        "x": 300.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "textlib/stats.py",
+          "line": 18,
+          "end_line": 20,
+          "symbol": "textlib.stats._tokenise"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Split clean, lower-case text into words.",
+        "fact_ids": [
+          "fn:textlib.stats._tokenise"
+        ],
+        "llm_hint": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "c_1",
+      "kind": "calls",
+      "source": "s_1",
+      "sourceHandle": null,
+      "target": "s_3",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_2",
+      "kind": "calls",
+      "source": "s_2",
+      "sourceHandle": null,
+      "target": "s_1",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_3",
+      "kind": "calls",
+      "source": "s_4",
+      "sourceHandle": null,
+      "target": "s_6",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_4",
+      "kind": "calls",
+      "source": "s_5",
+      "sourceHandle": null,
+      "target": "s_6",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_5",
+      "kind": "calls",
+      "source": "s_6",
+      "sourceHandle": null,
+      "target": "s_1",
+      "targetHandle": null,
+      "confidence": "exact"
+    }
+  ],
+  "meta": {
+    "mode": "map",
+    "origin": "import",
+    "import_id": "imp_snapshot",
+    "best_guess": true
+  },
+  "settings": {
+    "cost_cap_usd": 0.5,
+    "max_parallel": 4
+  }
+}
