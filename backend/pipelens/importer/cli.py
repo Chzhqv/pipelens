@@ -22,7 +22,7 @@ from pipelens.importer.pipeline import collect_facts, import_project, new_import
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pipelens.importer.cli", description="Map a Python project.")
+    parser = argparse.ArgumentParser(prog="pipelens.importer.cli", description="Map a project.")
     parser.add_argument("source", help="folder path or git URL")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--facts", action="store_true", help="print the FactGraph JSON (default)")

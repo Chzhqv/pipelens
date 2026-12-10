@@ -1,5 +1,8 @@
 """Steps 5 and 6: find entry points, build the call graph, keep what is reachable.
 
+This part is shared by all languages. Which functions are entry points, and
+which count as public, comes from each language's adapter.
+
 Confidence of an edge:
     exact    a name, an import, or self.method of the same class
     likely   a method on a variable whose class we saw, or an inherited method
@@ -8,21 +11,16 @@ Confidence of an edge:
 
 from __future__ import annotations
 
-import re
 from collections import deque
 
+from pipelens.importer import languages
 from pipelens.importer.facts import CallEdge, CallSite, Confidence, FactGraph, FunctionFact, Root
-from pipelens.importer.parse import ParsedProject
-
-ROUTE_DECORATOR = re.compile(r"^[\w.]+\.(get|post|put|delete|patch|head|options|route|websocket|api_route)\(")
-COMMAND_DECORATOR = re.compile(r"^[\w.]+\.(command|group)(\(|$)")
-WEB_FRAMEWORKS = {"fastapi", "flask", "starlette", "quart", "sanic"}
-CLI_FRAMEWORKS = {"click", "typer"}
+from pipelens.importer.languages.base import ParsedProject
 
 
 def build_fact_graph(parsed: ParsedProject) -> FactGraph:
     """Turn all parsed facts into the graph of what the project can reach."""
-    index = _Index(parsed)
+    index = FunctionIndex(parsed)
     edges = _build_edges(parsed, index)
     roots = _find_entry_points(parsed, index)
     no_entry_points = not roots
@@ -45,7 +43,7 @@ def build_fact_graph(parsed: ParsedProject) -> FactGraph:
     )
 
 
-class _Index:
+class FunctionIndex:
     """Looks up functions and classes by their dotted name."""
 
     def __init__(self, parsed: ParsedProject):
@@ -54,6 +52,8 @@ class _Index:
 
     def resolve(self, dotted: str, via: str) -> tuple[str, Confidence] | None:
         """The function a dotted name means, or None if it is not in the project."""
+        if via == "unresolved":
+            return None
         sure: Confidence = "likely" if via == "typed" else "exact"
         if via == "dynamic":
             sure = "unknown"
@@ -81,7 +81,7 @@ class _Index:
         return [f for f in found if f]
 
 
-def _build_edges(parsed: ParsedProject, index: _Index) -> list[CallEdge]:
+def _build_edges(parsed: ParsedProject, index: FunctionIndex) -> list[CallEdge]:
     edges: list[CallEdge] = []
     seen: set[tuple[str, str, int]] = set()
     for function in parsed.functions:
@@ -102,41 +102,22 @@ def _build_edges(parsed: ParsedProject, index: _Index) -> list[CallEdge]:
     return edges
 
 
-def _find_entry_points(parsed: ParsedProject, index: _Index) -> dict[str, list[str]]:
-    """Function id -> why it is an entry point."""
+def _find_entry_points(parsed: ParsedProject, index: FunctionIndex) -> dict[str, list[str]]:
+    """Function id -> why it is an entry point, from every adapter whose files were parsed."""
     roots: dict[str, list[str]] = {}
-
-    def add(function_id: str, reason: str) -> None:
-        if reason not in roots.setdefault(function_id, []):
-            roots[function_id].append(reason)
-
-    for name, target in parsed.scripts.items():
-        dotted = target.split("[")[0].strip().replace(":", ".")
-        found = index.resolve(dotted, "name")
-        if found:
-            add(found[0], f"project script '{name}'")
-
-    for module in parsed.modules:
-        for site in module.entry_calls:
-            for function_id, _ in index.resolve_site(site):
-                add(function_id, f"run by {module.file} as a script")
-
-    frameworks = {m.name: {target.split(".")[0] for target in m.imports.values()} for m in parsed.modules}
-    for function in parsed.functions:
-        used = frameworks.get(function.module, set())
-        if used & WEB_FRAMEWORKS and any(ROUTE_DECORATOR.match(d) for d in function.decorators):
-            add(function.id, "web route")
-        if used & CLI_FRAMEWORKS and any(COMMAND_DECORATOR.match(d) for d in function.decorators):
-            add(function.id, "command line command")
-        if function.kind == "function" and function.qualname == "main":
-            add(function.id, "main() function")
+    for adapter in languages.adapters():
+        if adapter.name not in parsed.manifests:
+            continue
+        for function_id, reasons in adapter.entry_points(parsed.manifests[adapter.name], parsed, index).items():
+            known = roots.setdefault(function_id, [])
+            known += [reason for reason in reasons if reason not in known]
     return roots
 
 
 def _is_public(function: FunctionFact) -> bool:
-    """No part of the module path or the qualified name starts with '_'."""
-    parts = function.module.split(".") + function.qualname.split(".")
-    return function.kind != "module" and not any(part.startswith("_") for part in parts)
+    """Asks the function's language adapter. Top-level code is never public."""
+    adapter = languages.adapter_for(function.file)
+    return function.kind != "module" and adapter is not None and adapter.is_public(function)
 
 
 def _add_script_roots(parsed: ParsedProject, roots: dict[str, list[str]]) -> None:

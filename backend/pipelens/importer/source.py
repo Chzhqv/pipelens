@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import tokenize
 from pathlib import Path
+
+from pipelens.importer import languages
 
 
 class OutsideProject(Exception):
-    """The asked-for path is not a Python file inside the project."""
+    """The asked-for path is not a source file inside the project."""
 
 
 def resolve_inside(root: Path, file: str) -> Path:
@@ -19,16 +20,16 @@ def resolve_inside(root: Path, file: str) -> Path:
         raise OutsideProject("Bad path.") from None
     if not path.is_relative_to(base):
         raise OutsideProject("The path must stay inside the project.")
-    if path.suffix != ".py":
-        raise OutsideProject("Only Python files can be read.")
+    if languages.adapter_for(path.name) is None:
+        raise OutsideProject(f"Only {languages.files_word()} files can be read.")
     return path
 
 
 def read_lines(path: Path) -> list[str]:
-    """The lines of a Python file, numbered the same way `ast` numbers them."""
-    try:
-        with tokenize.open(path) as handle:  # respects a '# coding:' line
-            text = handle.read()
-    except (SyntaxError, UnicodeDecodeError, LookupError):
+    """The lines of a source file, numbered the way its parser numbers them (1-based)."""
+    adapter = languages.adapter_for(path.name)
+    if adapter is None:
         text = path.read_text(encoding="utf-8", errors="replace")
+    else:
+        text = adapter.read_text(path)
     return text.removesuffix("\n").split("\n")
