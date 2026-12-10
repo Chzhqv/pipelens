@@ -17,7 +17,7 @@ from pipelens.api.imports import router as imports_router
 from pipelens.api.runs import router as runs_router
 from pipelens.api.schema import router as schema_router
 from pipelens.api.ws import router as ws_router
-from pipelens.config import Settings
+from pipelens.config import Settings, llm_provider
 from pipelens.importer.repo import ImportRepo
 from pipelens.runner.manager import RunManager
 from pipelens.security import SecurityMiddleware, load_or_create_token
@@ -39,6 +39,7 @@ async def lifespan(app: FastAPI):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    llm_provider()  # an unknown PIPELENS_LLM_PROVIDER stops the server at startup
     settings.ensure_dirs()
     app = FastAPI(title="pipelens", version=__version__, lifespan=lifespan)
     app.state.settings = settings

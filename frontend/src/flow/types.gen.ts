@@ -108,7 +108,7 @@ export interface LlmNode {
 }
 export interface LlmSettings {
   /**
-   * LiteLLM model name.
+   * Model name. Claude Code: haiku, sonnet, opus, fable or a claude-... name. OpenRouter: a LiteLLM name (a bare claude-... name is translated).
    */
   model?: string;
   temperature?: number;

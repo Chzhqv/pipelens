@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA_VERSION = 1
-DEFAULT_MODEL = "openrouter/anthropic/claude-haiku-5.5"
+DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_COST_CAP_USD = 0.50
 
 Id = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.\-]+$")]
@@ -86,7 +86,7 @@ class PromptSettings(Model):
 
 
 class LlmSettings(Model):
-    model: str = Field(default=DEFAULT_MODEL, description="LiteLLM model name.")
+    model: str = Field(default=DEFAULT_MODEL, description="Model name. Claude Code: haiku, sonnet, opus, fable or a claude-... name. OpenRouter: a LiteLLM name (a bare claude-... name is translated).")
     temperature: float = Field(default=0.2, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1)
     json_mode: bool = False

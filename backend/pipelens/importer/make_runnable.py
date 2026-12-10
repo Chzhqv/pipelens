@@ -2,7 +2,8 @@
 
     llm_call          -> a prompt node and an llm node, joined by one edge.
                          The model is always DEFAULT_MODEL (pipelens calls models
-                         through OpenRouter); the code's model goes in the notes.
+                         through its own LLM provider, not the code's client);
+                         the code's model goes in the notes.
     http_call         -> an http node
     function / entry  -> a code node that calls the function
 
@@ -186,7 +187,8 @@ class _Builder:
         elif model := call.kwargs.get("model"):
             notes = notes + [
                 f"The code used {model}; change the model here if you want it "
-                "(OpenRouter name, e.g. openrouter/openai/gpt-4o-mini)."
+                "(with Claude Code: haiku, sonnet, opus or a claude-... name; "
+                "with OpenRouter: e.g. openrouter/openai/gpt-4o-mini)."
             ]
         function = self.functions[call.function]
         template, system = _prompt_texts(call.kwargs, _parameters(function))

@@ -16,6 +16,14 @@ def load_sample(name: str) -> dict:
     return json.loads((SAMPLE_FLOWS / name).read_text())
 
 
+@pytest.fixture(autouse=True)
+def openrouter_provider(monkeypatch):
+    """Tests run with the OpenRouter (LiteLLM) provider unless they switch to Claude Code
+    themselves (see tests/test_llm_claude_code.py). No test may start the real `claude`."""
+    monkeypatch.setenv("PIPELENS_LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("PIPELENS_CLAUDE_BIN", "/nonexistent/pipelens-test/claude")
+
+
 @pytest.fixture
 def settings(tmp_path) -> Settings:
     """Each test gets its own empty data dir (DB, token, imports)."""

@@ -27,7 +27,7 @@
       "position": { "x": 520, "y": 0 },
       "inputs":  [{ "name": "prompt", "type": "messages" }],
       "outputs": [{ "name": "text", "type": "text" }, { "name": "raw", "type": "json", "required": false }],
-      "settings": { "model": "openrouter/anthropic/claude-haiku-5.5", "temperature": 0.2, "retries": 1, "timeout_s": 60 }
+      "settings": { "model": "claude-haiku-5-5", "temperature": 0.2, "retries": 1, "timeout_s": 60 }
     },
     {
       "id": "out", "type": "output", "label": "Answer",

@@ -1,13 +1,17 @@
-"""The only place pipelens calls LiteLLM.
+"""The only entry point for LLM calls: `complete()`.
 
-The API key comes from the environment or from `.env` at the repo root
-(`OPENROUTER_API_KEY` for the default models).
+The provider is one setting for the whole server (`PIPELENS_LLM_PROVIDER`, see config.py):
+- `claude_code` (default): the user's local Claude Code (`claude -p`) on their Claude plan
+  login. See `llm_claude_code.py`.
+- `openrouter`: LiteLLM. The API key comes from the environment or from `.env` at the repo
+  root (`OPENROUTER_API_KEY` for the default models).
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -15,7 +19,8 @@ from typing import Any
 import litellm
 from dotenv import load_dotenv
 
-from pipelens.config import REPO_ROOT
+from pipelens import llm_claude_code
+from pipelens.config import REPO_ROOT, llm_provider
 
 load_dotenv(REPO_ROOT / ".env")
 litellm.suppress_debug_info = True
@@ -40,6 +45,25 @@ class LlmError(Exception):
         self.timed_out = timed_out
 
 
+def provider() -> str:
+    """`claude_code` or `openrouter`. Raises LlmError for an unknown setting."""
+    try:
+        return llm_provider()
+    except ValueError as exc:
+        raise LlmError(str(exc)) from exc
+
+
+def openrouter_model(model: str) -> str:
+    """A bare Claude Code name (claude-haiku-5-5) becomes its OpenRouter name
+    (openrouter/anthropic/claude-haiku-5.5). Other names are left as they are."""
+    match = re.fullmatch(r"(claude-[a-z0-9\-]*?)-(\d+)-(\d+)", model.strip().lower())
+    if match:
+        return f"openrouter/anthropic/{match[1]}-{match[2]}.{match[3]}"
+    if re.fullmatch(r"claude-[a-z0-9.\-]+", model.strip().lower()):
+        return f"openrouter/anthropic/{model.strip().lower()}"
+    return model
+
+
 async def complete(
     *,
     model: str,
@@ -56,7 +80,16 @@ async def complete(
 
     Network errors, 429 and 5xx are retried, but only before the first token:
     retrying later would show the same text twice. Raises LlmError.
+
+    With the `claude_code` provider, `temperature` and `max_tokens` are ignored (Claude Code
+    has no such settings) and `cost_usd` is Claude Code's own estimate.
     """
+    if provider() == "claude_code":
+        return await _complete_claude_code(
+            model=model, messages=messages, on_token=on_token, json_mode=json_mode,
+            retries=retries, timeout_s=timeout_s, on_retry=on_retry,
+        )
+    model = openrouter_model(model)
     params: dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -87,6 +120,41 @@ async def complete(
                 raise error from exc
             on_retry(f"Attempt {attempt + 1} failed, retrying: {error}")
             await asyncio.sleep(RETRY_DELAY_S * 2**attempt)
+    raise AssertionError("unreachable")
+
+
+async def _complete_claude_code(
+    *,
+    model: str,
+    messages: list[dict[str, Any]],
+    on_token: Callable[[str], None],
+    json_mode: bool,
+    retries: int,
+    timeout_s: float,
+    on_retry: Callable[[str], None],
+) -> LlmResult:
+    received: list[str] = []
+
+    def keep(text: str) -> None:
+        received.append(text)
+        on_token(text)
+
+    for attempt in range(retries + 1):
+        try:
+            async with asyncio.timeout(timeout_s):
+                result = await llm_claude_code.run_once(
+                    model=model, messages=messages, json_mode=json_mode, on_token=keep, on_retry=on_retry
+                )
+            return LlmResult(**vars(result))
+        except TimeoutError as exc:
+            error, retryable = LlmError(f"The model did not answer within {timeout_s:g} s.", timed_out=True), True
+            cause: Exception = exc
+        except llm_claude_code.ClaudeCodeError as exc:
+            error, retryable, cause = LlmError(str(exc)), exc.retryable, exc
+        if attempt == retries or received or not retryable:
+            raise error from cause
+        on_retry(f"Attempt {attempt + 1} failed, retrying: {error}")
+        await asyncio.sleep(RETRY_DELAY_S * 2**attempt)
     raise AssertionError("unreachable")
 
 

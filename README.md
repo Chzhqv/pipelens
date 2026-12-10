@@ -19,8 +19,11 @@ Read [Safety](#safety) before you run code from a project you do not know.
   setup below)
 - Node.js 22.22.2+, 24.15+ or 26+, with npm
 - git (for the setup below and for importing git URLs)
-- An [OpenRouter](https://openrouter.ai) API key, to run LLM nodes. Without one you can still
-  build, import and run flows that have no LLM node.
+- [Claude Code](https://code.claude.com), logged in with your Claude plan (run `claude`, then
+  `/login`), to run LLM nodes. Without it you can still build, import and run flows that have no
+  LLM node.
+- Optional: an [OpenRouter](https://openrouter.ai) API key, if you want pipelens to call models
+  through OpenRouter instead (see [The LLM provider](#the-llm-provider)).
 
 ## Setup
 
@@ -32,9 +35,43 @@ python3 -m venv .venv
 cd frontend && npm install && cd ..
 ```
 
-## The API key
+## The LLM provider
 
-The variable is called `OPENROUTER_API_KEY`.
+pipelens runs LLM calls with one provider for the whole server. Set `PIPELENS_LLM_PROVIDER` in
+the environment or in the `.env` file at the repository root. Restart the backend after you
+change it.
+
+- `claude_code` (the default): pipelens starts your local Claude Code (`claude -p`) for each
+  call. The calls use your Claude plan login. If `claude` is not on your `PATH`, set
+  `PIPELENS_CLAUDE_BIN` to its full path.
+- `openrouter`: pipelens calls models through OpenRouter. This needs an API key.
+
+### Claude Code
+
+- Runs share the plan limits with your own Claude Code sessions. When the limit is reached, LLM
+  nodes fail with a clear message until it resets.
+- pipelens never reads, stores or passes on your login. It only starts `claude`.
+- pipelens only uses the plan login. If Claude Code is not logged in, or would use an API key,
+  the call fails and says so. pipelens removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`
+  from what it passes to `claude`, so a run never bills a key.
+- Each call runs with no tools, no MCP servers, no skills and no saved session, in an empty
+  temporary folder. At most 4 calls run at the same time.
+
+What is different with Claude Code:
+
+| Setting | With Claude Code |
+| --- | --- |
+| `temperature` | Ignored. The run log says so if you changed it. |
+| `max_tokens` | Ignored. The run log says so if you set it. |
+| `json_mode` | The model is told to answer with JSON only, and the answer must parse as JSON. |
+| Model names | `haiku`, `sonnet`, `opus`, `fable` or a `claude-...` name. Older `openrouter/anthropic/...` names still work. Other models fail. |
+| Chat history | A prompt with several user and assistant messages is sent as one labelled transcript. |
+| Cost | An estimate from Claude Code. The call is covered by your plan. The cost cap uses the estimate. |
+
+### OpenRouter
+
+The variable is called `OPENROUTER_API_KEY`. A bare `claude-...` model name is sent as its
+`openrouter/anthropic/...` name.
 
 > **TODO: where to put the key is not decided yet.** This section will say where it lives.
 
@@ -99,7 +136,8 @@ The same flow is ready-made in `samples/flows/qa_simple.json`.
 ### 2. Run it
 
 Click **Run**, type a question and click **Start**. The nodes light up one after another, the
-model's text streams in, and the answer appears on the right. This step needs the API key.
+model's text streams in, and the answer appears on the right. This step needs the
+[LLM provider](#the-llm-provider).
 **Stop** cancels a run.
 
 ### 3. Import the sample project
@@ -110,7 +148,7 @@ model's text streams in, and the answer appears on the right. This step needs th
 3. Click a step to see its source code on the right. Arrows mean "calls". A map cannot be edited
    or run.
 
-With an API key the steps get readable names such as "Classify the ticket" (the exact names
+With a working LLM provider the steps get readable names such as "Classify the ticket" (the exact names
 vary). Without one, each step is one function, named after it.
 
 ### 4. Make two steps runnable
@@ -179,7 +217,7 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   if you tick **Include code snippets**.
 - **The map is a best guess.** Python is dynamic, so some calls may be missing or wrong. Dashed
   arrows are uncertain.
-- **Cost:** a run stops when its LLM cost passes $0.50. The limit is `settings.cost_cap_usd` in the
+- **Cost:** a run stops when its LLM cost passes $0.50 (with Claude Code: its cost estimate). The limit is `settings.cost_cap_usd` in the
   flow file.
 - The backend listens only on `127.0.0.1`, and checks a token and where each request comes from,
   so other web pages cannot use it. Do not make it listen on other addresses.
@@ -204,7 +242,7 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 cd frontend && npm test && npm run typecheck && npm run lint && npm run build
 ```
 
-The tests need no API key.
+The tests need no API key and never start Claude Code.
 
 ## Changing the flow format
 
