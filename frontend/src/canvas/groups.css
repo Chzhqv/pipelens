@@ -1,0 +1,41 @@
+/* The group view of big maps (zoom levels). */
+.group-box {
+  width: 240px;
+  height: 96px;
+  box-sizing: border-box;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid #8888;
+  border-top: 4px solid #57606a;
+  border-radius: 6px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+/* A folder looks like a small stack of files. */
+.group-box-folder { border-top-color: #0969da; box-shadow: 4px 4px 0 -1px Canvas, 4px 4px 0 0 #8888; }
+.react-flow__node.selected .group-box { box-shadow: 0 0 0 2px #0969da; }
+.group-box-header, .group-frame-header { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; }
+.group-kind { color: #57606a; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.group-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-box-body { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 10px 6px; font-size: 12px; }
+.group-count { color: #57606a; font-size: 12px; }
+.group-marks { display: flex; gap: 4px; flex-wrap: wrap; }
+.group-mark { border-radius: 3px; padding: 0 4px; font-size: 11px; border: 1px solid currentColor; }
+.group-mark-entry { color: #1a7f37; }
+.group-mark-llm { color: #bf3989; }
+.group-mark-http { color: #9a6700; }
+.group-toggle { margin-left: auto; font-size: 11px; padding: 1px 6px; }
+.group-frame {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1.5px dashed #8c959f;
+  border-radius: 8px;
+  background: color-mix(in srgb, #8c959f 6%, transparent);
+}
+.group-frame-folder { border-color: #0969da; background: color-mix(in srgb, #0969da 4%, transparent); }
+.group-frame-header { font-size: 12px; }
+.react-flow__node-groupFrame { pointer-events: none; }
+.react-flow__node-groupFrame .group-frame-header { pointer-events: all; }
+.edge-merged .react-flow__edge-path { stroke-width: 2; }

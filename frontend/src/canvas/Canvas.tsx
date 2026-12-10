@@ -24,6 +24,11 @@ import { connectionProblem, refusalReason } from './connect'
 import { styleEdges } from './edgeStyle'
 import { edgeTypes } from './edgeTypes'
 import { EmptyHint } from './EmptyHint'
+import { GroupControls, GroupViewport } from './GroupNode'
+import { groupNodeTypes } from './groupNodeTypes'
+import { firstStopInGroup } from './groups'
+import { useGroupStore } from './groupStore'
+import { type GroupNodeData, useGroupView, useShownBox } from './useGroups'
 import { nodeTypes } from './nodeTypes'
 import { DRAG_TYPE } from './Palette'
 
@@ -66,13 +71,16 @@ function useStyledEdges(): CanvasEdge[] {
 const onNodeClick: NodeMouseHandler<CanvasNode> = (_event, node) => {
   const { tour, jump } = useTourStore.getState()
   if (!tour) return
-  const index = firstStopIn(tour, node.id)
+  const group = node.type === 'groupBox' ? (node.data as unknown as GroupNodeData).group : null
+  const index = group ? firstStopInGroup(tour.stops, group) : firstStopIn(tour, node.id)
   if (index >= 0) jump(index + 1)
 }
 
 /** With Follow on, move the view to the active box when it is not wholly visible. */
 function TourFollow() {
-  const active = useTourStore((s) => (s.follow ? s.place?.activeNode : undefined))
+  // In the group view, the box a stop's step is shown in (its group when that is collapsed).
+  const active = useShownBox(useTourStore((s) => (s.follow ? s.place?.activeNode : undefined)))
+  const shown = useGroupStore((s) => s.version)
   const at = useTourStore((s) => s.at)
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
@@ -87,7 +95,7 @@ function TourFollow() {
     if (!outsideView(box, viewport, { width, height })) return
     void setCenter(x + box.width / 2, y + box.height / 2, { zoom: viewport.zoom, duration: prefersLessMotion() ? 0 : 400 })
     // `at`: check again on every stop, the user may have moved the view.
-  }, [active, at, width, height, getInternalNode, getViewport, setCenter])
+  }, [active, at, shown, width, height, getInternalNode, getViewport, setCenter])
   return null
 }
 
@@ -108,20 +116,25 @@ export function Canvas({ readOnly }: { readOnly: boolean }) {
   const flowId = useFlowStore((s) => s.doc.id)
   const { onNodesChange, onEdgesChange, pushHistory } = useFlowStore.getState()
   const onDrop = useDropNode()
+  const isMap = useFlowStore((s) => s.doc.meta?.mode === 'map')
+  // Big maps: groups of files or folders instead of the steps themselves. Null for everything else.
+  const grouped = useGroupView(flowId, nodes, edges, isMap)
 
   return (
     <div className="canvas" onDrop={readOnly ? undefined : onDrop} onDragOver={(e) => e.preventDefault()}>
       <ReactFlow
         key={flowId}
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
+        nodes={grouped?.nodes ?? nodes}
+        edges={grouped?.edges ?? edges}
+        nodeTypes={grouped ? groupNodeTypes : nodeTypes}
         edgeTypes={edgeTypes}
         onNodeClick={onNodeClick}
-        onNodesChange={onNodesChange}
+        onNodesChange={grouped?.onNodesChange ?? onNodesChange}
         onEdgesChange={onEdgesChange}
-        onNodeDragStart={pushHistory}
-        onSelectionDragStart={pushHistory}
+        onNodeDragStart={grouped ? undefined : pushHistory}
+        onSelectionDragStart={grouped ? undefined : pushHistory}
+        onMoveStart={grouped?.onMoveStart}
+        onMoveEnd={grouped?.onMoveEnd}
         onConnect={onConnect}
         onConnectEnd={onConnectEnd}
         isValidConnection={isValidConnection}
@@ -133,8 +146,9 @@ export function Canvas({ readOnly }: { readOnly: boolean }) {
         minZoom={0.1}
       >
         <Background />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false}>{grouped && <GroupControls />}</Controls>
         <TourFollow />
+        {grouped && <GroupViewport />}
       </ReactFlow>
       <EmptyHint />
     </div>
