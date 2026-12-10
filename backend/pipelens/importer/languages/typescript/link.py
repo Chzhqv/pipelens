@@ -33,6 +33,7 @@ class Linker:
         self.infos = manifests.infos
         self.functions = {f.id for f in out.functions}
         self.out = out
+        self.dropped: set[int] = set()  # functions handed over by name that are not project functions
 
     def run(self) -> None:
         for file, info in sorted(self.infos.items()):
@@ -42,6 +43,11 @@ class Linker:
                 found = self._resolve(info, base, 0)
                 if found is not None and found.kind == "cls":
                     info.classes[name].bases = [fact_id("cls", TAG, found.file, found.name).removeprefix("cls:")]
+        if self.dropped:
+            for function in self.out.functions:
+                function.calls = [c for c in function.calls if id(c) not in self.dropped]
+            for module in self.out.modules:
+                module.entry_calls = [c for c in module.entry_calls if id(c) not in self.dropped]
         for file, info in sorted(self.infos.items()):
             for handler, reason in info.routes:
                 for function_id in self._function_ids(info, handler):
@@ -70,10 +76,21 @@ class Linker:
                 site.targets, site.via = options, "dynamic"
             return
         found = self._resolve(info, callee, 0)
+        if via == "handed":  # f(handler): only exactly one project function; otherwise the site is dropped
+            target = self._target(found, False) if found is not None and found.kind == "fn" else None
+            if target is not None and f"fn:{target}" in self.functions:
+                site.targets, site.via = [target], "typed"
+            else:
+                self.dropped.add(id(site))
+            return
         if found is not None and found.kind == "ext":
             site.via = "name"  # a package: known, not part of the project
             return
         target = self._target(found, callee.new)
+        if via == "made":  # new Foo().send(): only a method Foo itself defines (never a guess)
+            if found is None or found.kind != "fn" or target is None or f"fn:{target}" not in self.functions:
+                return
+            via = "name"
         if target is not None:
             site.targets, site.via = [target], via  # type: ignore[assignment]
 

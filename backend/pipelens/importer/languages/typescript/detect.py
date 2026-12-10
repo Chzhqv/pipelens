@@ -69,6 +69,10 @@ FUNCTION_PATTERNS: dict[str, tuple[str, CallKind]] = {
 
 TABLE = CallTable(clients=CLIENT_PATTERNS, functions=FUNCTION_PATTERNS)
 
+# An HTTP or WebSocket call to one of these hosts is an LLM call (as in the Rust adapter).
+MODEL_HOSTS = ("api.openai.com", "api.anthropic.com", "openrouter.ai", "generativelanguage.googleapis.com")
+WEBSOCKET_CLASSES = {"ws.default": "ws", "ws.WebSocket": "ws", "ws": "ws", "globalThis.WebSocket": "WebSocket"}
+
 
 def match_call(dotted: str) -> Match | None:
     """Is this dotted callee name an LLM or HTTP call? `api` drops the "default." of a default import."""
@@ -80,6 +84,68 @@ def match_call(dotted: str) -> Match | None:
     if found is None:
         return None
     return Match(found.library, found.kind, found.api.removeprefix("default."))
+
+
+def model_host(url: str) -> str | None:
+    """The known model API host of a URL, or None."""
+    rest = url.split("://", 1)[1] if "://" in url else ""
+    host = rest.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].lower()
+    for known in MODEL_HOSTS:
+        if host == known or host.endswith("." + known):
+            return known
+    return None
+
+
+def url_start(node: Node | None, constants: dict[str, str]) -> str | None:
+    """The URL a call is made to, as far as it is written: a literal, or the text of a template
+    string before its first ${...} (enough to read the host)."""
+    if node is not None and node.type == "template_string":
+        start = ""
+        for child in node.named_children:
+            if child.type == "template_substitution":
+                break
+            start += _text(child)
+        return start
+    return literal(node, constants, limit=MAX_PROMPT_CHARS)
+
+
+def to_model_host(call: Node, match: Match, constants: dict[str, str]) -> Match:
+    """An HTTP call whose URL is written with a known model API host is an LLM call to that host."""
+    if match.kind != "http_call":
+        return match
+    args = arguments_of(call)
+    first = args[0] if args else None
+    if first is not None and first.type == "object":  # axios({ url: ... })
+        first = dict(properties(first)).get("url")
+    url = url_start(first, constants)
+    host = model_host(url) if url else None
+    return Match(match.library, "llm_call", host) if host else match
+
+
+def match_websocket(call: Node, dotted: str, constants: dict[str, str]) -> Match | None:
+    """`new WebSocket("wss://api.openai.com/...")` (global or from "ws"): an LLM call; other hosts are not counted."""
+    library = WEBSOCKET_CLASSES.get(dotted)
+    args = arguments_of(call)
+    if library is None or not args:
+        return None
+    url = url_start(args[0], constants)
+    host = model_host(url) if url else None
+    return Match(library, "llm_call", host) if host else None
+
+
+def websocket_kwargs(call: Node, constants: dict[str, str]) -> dict[str, str]:
+    """The URL of a WebSocket, and the `model=` written in its query, when they are literals."""
+    args = arguments_of(call)
+    url = literal(args[0], constants) if args else None
+    if url is None:
+        return {}
+    found = {"url": url}
+    query = url.split("?", 1)[1] if "?" in url else ""
+    for part in query.split("&"):
+        key, _, value = part.partition("=")
+        if key == "model" and value:
+            found["model"] = value
+    return dict(sorted(found.items()))
 
 
 # --------------------------------------------------------------------------- literal arguments

@@ -295,11 +295,27 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `paths`/`baseUrl`, `require`, re-exports and workspace packages. Nothing is installed or run.
 - It recognises calls to openai, anthropic, litellm, LangChain chat models, requests and httpx
   (Python), and openai, `@anthropic-ai/sdk`, the AI SDK (`generateText`, `streamText`, ...),
-  LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). It misses a client that a
-  helper function returns, or that arrives in a parameter without a type.
+  LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). A `fetch`, axios or
+  `WebSocket` call to a known model API host (`api.openai.com`, `api.anthropic.com`, `openrouter.ai`,
+  `generativelanguage.googleapis.com`) counts as an LLM call. It misses a client that a helper
+  function returns, or that arrives in a parameter without a type.
 - A TypeScript or JavaScript call it cannot follow (a method on a value whose type it does not
   know, a callback, a computed name) gets no arrow; the step shows how many such calls it has.
   `obj[key]()` on an object of known functions shows each of them as an uncertain arrow.
+- A project function handed to a call by name (`socket.on("message", handleMessage)`,
+  `tools: { search }`) gets an uncertain arrow from the function that hands it over. Such an arrow
+  means "is handed to", not "is called here": the function may run later, or not at all. Only a
+  name that is exactly one project function counts (not a parameter, `obj.method`, or a reassigned
+  name), and the walkthrough still says "calls". Functions written inline in a call are part of the
+  code around them: in a function, that function; at the top of a file, the file's top-level code.
+- React components and hooks are not entry points, so `fetch` calls made in the browser show only
+  when server code reaches them. Next.js route handlers, `pages/api` and server actions are.
+- A value made in one file and used in another loses its type: a client exported from a helper file
+  (`export const client = twilio(...)`), a lookup in a list of handlers (`handlers.find(...)`) or a
+  method on a parameter (`res.json`, `stream.write`) is counted as a call it could not trace.
+  `new Foo().send()` is followed only to a method that `Foo` itself defines.
+- In `package.json` scripts, options that take a value (`nodemon --watch 'src/**/*' --exec
+  ts-node src/server.ts`) can hide the file the script runs; a warning then names the script.
 - In Rust it reads `Cargo.toml` files (workspaces too) but never runs `cargo` or `rustc`. It skips
   `target/`, `tests/`, `benches/`, `examples/`, `build.rs`, `#[cfg(test)]` modules and `#[test]`
   functions. Entry points: `fn main` of each binary (`src/main.rs`, `src/bin/`, `[[bin]]`), Axum
@@ -312,9 +328,15 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `generativelanguage.googleapis.com`) counts as an LLM call. rig-core is not recognised.
 - In Rust, a trait method called on a value whose type parsing cannot see (`dyn Trait`,
   `impl Trait`, or no type at all) shows every `impl` of that trait as an uncertain arrow. Inside a
-  macro (`println!`, `vec!`, ...) only a plain `name(...)` call is followed, as a likely arrow.
+  macro (`println!`, `vec!`, `try_join!`, ...) only a plain `name(...)` call and `self.method(...)`
+  are followed, as likely arrows; `user.id()` inside `sqlx::query!(...)` is not.
   Generic functions, closures, function pointers and methods on values of unknown type get no
   arrow and count as calls that could not be traced.
+- In Rust, code that a framework or a trait conversion calls for you is not reached: Axum
+  extractors (`impl FromRequestParts for AuthUser`), `IntoResponse`, `From` impls used by `?` or
+  `.into()`, serde's `Serialize`. A method of a project trait implemented for a library type
+  (`.on_constraint(...)` on a sqlx `Result`) counts as a call it could not trace. A model name
+  set at run time (`.model(&self.model)` on a request builder) is not shown.
 - **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
   can become code nodes. **Record a run** is for maps with Python code only, for now.
 - To run an imported function that needs its own packages, install them into `.venv`, or give the
