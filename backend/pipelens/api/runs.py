@@ -1,4 +1,4 @@
-"""Start, read and cancel runs (PLAN.md section 3.7)."""
+"""Start, read and cancel runs."""
 
 from typing import Any
 

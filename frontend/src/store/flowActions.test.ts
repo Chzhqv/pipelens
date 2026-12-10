@@ -1,5 +1,5 @@
 // Build input → prompt → llm → output, save, "reload the page", and it is still there.
-// The flow endpoints are faked here with an in-memory server that follows PLAN.md 3.7.
+// The flow endpoints are faked here with an in-memory server that follows the flow API.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020'

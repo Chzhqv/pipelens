@@ -1,4 +1,4 @@
-"""The facts the importer finds by parsing (PLAN.md section 4).
+"""The facts the importer finds by parsing.
 
 Everything here comes from the `ast` module. Nothing is guessed by an LLM.
 

@@ -1,4 +1,4 @@
-"""Runs one flow (PLAN.md section 3).
+"""Runs one flow.
 
 - A node is ready when every node feeding it has finished or been skipped.
 - Ready nodes run in parallel, up to `flow.settings.max_parallel`.

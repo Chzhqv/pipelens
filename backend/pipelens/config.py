@@ -61,6 +61,10 @@ class Settings:
         return self.data_dir / "imports"
 
     @property
+    def recordings_dir(self) -> Path:
+        return self.data_dir / "recordings"
+
+    @property
     def collections_dir(self) -> Path:
         return self.data_dir / "collections"
 
@@ -68,3 +72,4 @@ class Settings:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.imports_dir.mkdir(exist_ok=True)
         self.collections_dir.mkdir(exist_ok=True)
+        self.recordings_dir.mkdir(exist_ok=True)

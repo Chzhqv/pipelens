@@ -1,4 +1,4 @@
-"""PLAN.md section 3.6: token, Host and Origin checks on HTTP and WebSocket."""
+"""Token, Host and Origin checks on HTTP and WebSocket."""
 
 import stat
 

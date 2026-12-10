@@ -566,3 +566,251 @@ export interface TourStart {
    */
   reasons: string[];
 }
+
+/**
+ * One recorded run of an imported project.
+ */
+export interface Recording {
+  /**
+   * rec_<12 hex>
+   */
+  id: string;
+  import_id: string;
+  language: "python" | "typescript" | "javascript" | "rust";
+  /**
+   * As the user typed it.
+   */
+  command: string;
+  /**
+   * Names of the variables passed to the run. Values are never stored.
+   */
+  env_names: string[];
+  previews: boolean;
+  status: "running" | "finished" | "timeout" | "stopped" | "failed" | "limit";
+  exit_code: number | null;
+  /**
+   * ISO time, UTC.
+   */
+  started_at: string;
+  duration_ms: number | null;
+  event_count: number;
+  /**
+   * Events not kept because a limit was hit.
+   */
+  dropped: number;
+  /**
+   * One line for the user, e.g. 'Stopped after 60 s; kept 412 events.'
+   */
+  note: string | null;
+  /**
+   * Last lines of the program's error output, keys masked.
+   */
+  stderr_tail: string | null;
+  /**
+   * Left empty in list answers.
+   */
+  events: RecordedEvent[];
+}
+/**
+ * One call of a project function, or its end.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "RecordedEvent".
+ */
+export interface RecordedEvent {
+  /**
+   * 1, 2, 3... order of arrival.
+   */
+  n: number;
+  /**
+   * 'error' = an exception left the function.
+   */
+  kind: "call" | "return" | "error";
+  /**
+   * Qualified name as the language reports it, e.g. 'route'.
+   */
+  name: string;
+  /**
+   * Path relative to the project root, with '/'.
+   */
+  file: string;
+  /**
+   * First line of the function (call), or the line where it ended (return, error).
+   */
+  line: number;
+  /**
+   * Microseconds since the recording started.
+   */
+  t_us: number;
+  /**
+   * Call depth among recorded functions, 0 for the first.
+   */
+  depth: number;
+  /**
+   * 0 = main thread; others are numbered in order of first use.
+   */
+  thread?: number;
+  /**
+   * Fact id, when the function is in the FactGraph.
+   */
+  function?: string | null;
+  /**
+   * For 'error': the exception type only, never its message.
+   */
+  error?: string | null;
+  /**
+   * Only when previews are on: cut text of the arguments or the result.
+   */
+  preview?: string | null;
+  /**
+   * This call (and its whole subtree) happened this many times in a row.
+   */
+  repeats?: number;
+}
+/**
+ * A real call that the map does not have.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "MissedCall".
+ */
+export interface MissedCall {
+  /**
+   * Fact id, or None when the caller is not in the FactGraph.
+   */
+  caller: string | null;
+  caller_name: string;
+  callee: string | null;
+  callee_name: string;
+  /**
+   * File of the callee.
+   */
+  file: string;
+  /**
+   * First line of the callee.
+   */
+  line: number;
+  count: number;
+  /**
+   * Set when both ends have a box: the UI draws a dashed arrow.
+   */
+  from_node_id: string | null;
+  to_node_id: string | null;
+  reason: "no_arrow" | "not_on_map";
+}
+/**
+ * What a recording says about the map's arrows.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "Overlay".
+ */
+export interface Overlay {
+  recording_id: string;
+  /**
+   * Map edge id -> how many calls went over it.
+   */
+  used_edges: {
+    [k: string]: number;
+  };
+  /**
+   * 'calls' edges of the map no call went over.
+   */
+  unused_edges: string[];
+  /**
+   * Boxes with at least one recorded call.
+   */
+  used_nodes: string[];
+  /**
+   * Real calls the map does not have.
+   */
+  missed: MissedCall[];
+}
+/**
+ * A stage 1 tour stop, plus what only a recording knows.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "RecordedStop".
+ */
+export interface RecordedStop {
+  /**
+   * 1, 2, 3...
+   */
+  n: number;
+  kind: "enter" | "external" | "return";
+  /**
+   * Fact id of the function we are in after this stop.
+   */
+  function: string;
+  /**
+   * The map box (step) that holds that function.
+   */
+  node_id: string;
+  /**
+   * Box we came from; None for the first stop.
+   */
+  from_node_id: string | null;
+  /**
+   * Map edge the dot travels on; None when both functions share a box.
+   */
+  edge_id: string | null;
+  /**
+   * True for 'return': the dot travels the edge target -> source.
+   */
+  backwards: boolean;
+  file: string;
+  /**
+   * Line to mark: the call site, or the function's first line for stop 1.
+   */
+  line: number;
+  /**
+   * Call depth, 0 for the start.
+   */
+  depth: number;
+  /**
+   * From the call edge.
+   */
+  confidence: "exact" | "likely" | "unknown";
+  /**
+   * (2, 3) = second of three possible targets of one call.
+   */
+  option: [number, number] | null;
+  /**
+   * This function was already walked (or is still running) from stop N, so it is not walked again.
+   */
+  seen_at: number | null;
+  /**
+   * One plain sentence.
+   */
+  text: string;
+  /**
+   * How long the call took (on its enter and return stops).
+   */
+  duration_us: number | null;
+  /**
+   * 1, or how many times in a row.
+   */
+  repeats: number;
+  preview: string | null;
+}
+/**
+ * The tour of a recording: same shape as Tour, with source 'trace'.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "RecordedTour".
+ */
+export interface RecordedTour {
+  import_id: string;
+  recording_id: string;
+  /**
+   * Function id of the first stop; empty when nothing on the map was called.
+   */
+  start: string;
+  /**
+   * 'trace' = recorded from one real run.
+   */
+  source: "trace";
+  stops: RecordedStop[];
+  /**
+   * What the tour does not show, if anything.
+   */
+  cut: string | null;
+}

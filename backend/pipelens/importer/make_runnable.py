@@ -1,4 +1,4 @@
-"""'Make runnable': turn chosen steps of a map into a new pipeline (PLAN.md 4.2).
+"""'Make runnable': turn chosen steps of a map into a new pipeline.
 
     llm_call          -> a prompt node and an llm node, joined by one edge.
                          The model is always DEFAULT_MODEL (pipelens calls models

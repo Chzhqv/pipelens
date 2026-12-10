@@ -1,4 +1,4 @@
-"""Node executors, one file per node type (PLAN.md section 3.2).
+"""Node executors, one file per node type.
 
 Each one is `async def run(node, inputs, ctx) -> {output_port_name: value}`.
 `inputs` holds a value for every input port that got one.

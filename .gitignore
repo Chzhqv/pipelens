@@ -7,3 +7,6 @@ dist/
 .env
 *.db
 data/
+
+# Local planning notes, not part of the repository
+plans/

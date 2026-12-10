@@ -1,4 +1,4 @@
-"""Live run events over a WebSocket, with replay (PLAN.md section 3.3).
+"""Live run events over a WebSocket, with replay.
 
 `?after_seq=N` first sends the saved events after N, then the new ones.
 The server closes the socket after `run_finished`.

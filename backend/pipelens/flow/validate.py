@@ -1,4 +1,4 @@
-"""Graph rules for flows (PLAN.md section 2.5).
+"""Graph rules for flows.
 
 `validate_flow(flow)` returns a list of problems. An empty list means the flow
 is fine. It never raises for a bad flow: the canvas needs every problem at once
@@ -31,7 +31,7 @@ from pipelens.flow.schema import (
     RetrieverNode,
 )
 
-# source type -> target types it may connect to (table 2.2 in PLAN.md)
+# source type -> target types it may connect to
 PORT_COMPAT: dict[str, frozenset[str]] = {
     "text": frozenset({"text", "any"}),
     "json": frozenset({"json", "any"}),

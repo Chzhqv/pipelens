@@ -1,7 +1,7 @@
 /**
  * Port rules, mirroring backend/pipelens/flow/validate.py. Keep the two in step.
  *
- * - PORT_COMPAT: which port types may be connected (PLAN.md table 2.2).
+ * - PORT_COMPAT: which port types may be connected.
  * - withDerivedPorts: the ports a node must have, worked out from its settings.
  */
 import type { FlowNode, PortType } from './model'
