@@ -238,6 +238,32 @@
           "description": "This call (and its whole subtree) happened this many times in a row.",
           "title": "Repeats",
           "type": "integer"
+        },
+        "call": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "On a return or error: the n of its call event. Left out when not known (Python).",
+          "title": "Call"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "On a call: the n of the call it was made from, when the recorder knows it. Left out otherwise.",
+          "title": "Parent"
         }
       },
       "required": [
@@ -474,6 +500,59 @@
       ],
       "title": "RecordedTour",
       "type": "object"
+    },
+    "RustBuild": {
+      "description": "How a Rust recording was built.",
+      "properties": {
+        "args": {
+          "description": "Extra cargo build arguments, as given.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "time_limit_s": {
+          "default": 300,
+          "description": "Build time limit in seconds.",
+          "title": "Time Limit S",
+          "type": "integer"
+        },
+        "allow_network": {
+          "default": false,
+          "description": "False: cargo build --offline.",
+          "title": "Allow Network",
+          "type": "boolean"
+        },
+        "bin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The binary that was run, when the package has several.",
+          "title": "Bin"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How long the build took.",
+          "title": "Duration Ms"
+        }
+      },
+      "title": "RustBuild",
+      "type": "object"
     }
   },
   "description": "One recorded run of an imported project.",
@@ -490,9 +569,10 @@
     "language": {
       "enum": [
         "python",
+        "node",
+        "rust",
         "typescript",
-        "javascript",
-        "rust"
+        "javascript"
       ],
       "title": "Language",
       "type": "string"
@@ -516,12 +596,14 @@
     },
     "status": {
       "enum": [
+        "building",
         "running",
         "finished",
         "timeout",
         "stopped",
         "failed",
-        "limit"
+        "limit",
+        "build_failed"
       ],
       "title": "Status",
       "type": "string"
@@ -593,6 +675,39 @@
       },
       "title": "Events",
       "type": "array"
+    },
+    "warnings": {
+      "description": "What was not recorded and why (files, functions). Left out when empty.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "build_log_tail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Rust: last lines of the build's output, keys masked. Left out when null.",
+      "title": "Build Log Tail"
+    },
+    "build": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RustBuild"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Rust: how it was built. Left out when null."
     }
   },
   "required": [

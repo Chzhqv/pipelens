@@ -1,0 +1,9 @@
+[package]
+name = "async-openai"
+version = "0.43.0"
+edition = "2021"
+description = "pipelens offline stand-in (std only, no network)"
+publish = false
+
+[dependencies]
+serde_json = { path = "../serde_json" }

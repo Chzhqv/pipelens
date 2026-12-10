@@ -1,0 +1,12 @@
+[package]
+name = "edge-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "edge-rs"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"

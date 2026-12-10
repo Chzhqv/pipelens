@@ -1,0 +1,9 @@
+[package]
+name = "tokio-macros"
+version = "2.0.0"
+edition = "2021"
+description = "pipelens offline stand-in (std only, no network)"
+publish = false
+
+[lib]
+proc-macro = true

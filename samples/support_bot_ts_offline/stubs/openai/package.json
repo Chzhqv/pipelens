@@ -1,0 +1,7 @@
+{
+  "name": "openai",
+  "version": "0.0.0-standin",
+  "private": true,
+  "main": "index.js",
+  "description": "pipelens offline stand-in, no network"
+}
