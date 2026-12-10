@@ -44,6 +44,18 @@
             "ts:src/cli.ts:main"
           ],
           "via": "name"
+        },
+        {
+          "text": "console.error",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "process.exit",
+          "line": 12,
+          "targets": [],
+          "via": "name"
         }
       ]
     },
@@ -136,6 +148,12 @@
         },
         {
           "text": "app.listen",
+          "line": 15,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "console.log",
           "line": 15,
           "targets": [],
           "via": "name"

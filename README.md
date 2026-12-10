@@ -294,11 +294,25 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `paths`/`baseUrl`, `require`, re-exports and workspace packages. Nothing is installed or run.
 - It recognises calls to openai, anthropic, litellm, LangChain chat models, requests and httpx
   (Python), and openai, `@anthropic-ai/sdk`, the AI SDK (`generateText`, `streamText`, ...),
-  LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). It misses a client that a
-  helper function returns, or that arrives in a parameter without a type.
+  LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). A `fetch`, axios or
+  `WebSocket` call to a known model API host (`api.openai.com`, `api.anthropic.com`, `openrouter.ai`,
+  `generativelanguage.googleapis.com`) counts as an LLM call. It misses a client that a helper
+  function returns, or that arrives in a parameter without a type.
 - A TypeScript or JavaScript call it cannot follow (a method on a value whose type it does not
   know, a callback, a computed name) gets no arrow; the step shows how many such calls it has.
   `obj[key]()` on an object of known functions shows each of them as an uncertain arrow.
+- A function handed over by name is not a call: `socket.on("message", handleMessage)` or
+  `tools: { getWeather }` draws no arrow, and if nothing else calls that function it is not on the
+  map, with the LLM and HTTP calls inside it. Functions written inline in such a call are kept: in a
+  function they belong to that function, at the top of a file to the file's top-level code.
+- React components and hooks are not entry points, so `fetch` calls made in the browser show only
+  when server code reaches them. Next.js route handlers, `pages/api` and server actions are.
+- A value made in one file and used in another loses its type: a client exported from a helper file
+  (`export const client = twilio(...)`), a lookup in a list of handlers (`handlers.find(...)`) or a
+  method on a parameter (`res.json`, `stream.write`) is counted as a call it could not trace.
+  `new Foo().send()` is followed only to a method that `Foo` itself defines.
+- In `package.json` scripts, options that take a value (`nodemon --watch 'src/**/*' --exec
+  ts-node src/server.ts`) can hide the file the script runs; a warning then names the script.
 - **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
   can become code nodes. **Record a run** is for maps with Python code only, for now.
 - To run an imported function that needs its own packages, install them into `.venv`, or give the

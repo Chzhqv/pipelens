@@ -74,6 +74,10 @@ class Linker:
             site.via = "name"  # a package: known, not part of the project
             return
         target = self._target(found, callee.new)
+        if via == "made":  # new Foo().send(): only a method Foo itself defines (never a guess)
+            if found is None or found.kind != "fn" or target is None or f"fn:{target}" not in self.functions:
+                return
+            via = "name"
         if target is not None:
             site.targets, site.via = [target], via  # type: ignore[assignment]
 

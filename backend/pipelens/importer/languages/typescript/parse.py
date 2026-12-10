@@ -4,8 +4,9 @@ What becomes a function fact: function declarations; arrow and function expressi
 to `const`/`let`/`var`, `export default`, `module.exports` or `exports.x`; class methods
 (and class fields holding a function); methods of top-level object literals; route handlers
 written inline in `app.get("/path", (req, res) => ...)`, named like "GET /path". Inline
-callbacks belong to the function they are written in. Top-level code that calls an LLM or
-HTTP API becomes a `<module>` fact, as in Python.
+callbacks belong to the function they are written in; a function written inline in a
+top-level call (`tool({ execute })`, `server.on("connection", cb)`) belongs to the top-level
+code. Top-level code that calls an LLM or HTTP API becomes a `<module>` fact, as in Python.
 
 A call's target is worked out in two steps. Here: what the name at its start means in this
 file (a local function, an import, `this`, a typed variable, a package). In `link.py`,
@@ -82,7 +83,7 @@ GLOBALS = frozenset(
     "setTimeout setInterval clearTimeout clearInterval setImmediate queueMicrotask structuredClone "
     "encodeURIComponent decodeURIComponent encodeURI decodeURI process Buffer URL URLSearchParams "
     "globalThis window document fetch Response Request Headers AbortController TextEncoder TextDecoder "
-    "atob btoa crypto performance require alert".split()
+    "atob btoa crypto performance require alert WebSocket".split()
 )
 GRAMMARS = {".ts": "typescript", ".mts": "typescript", ".cts": "typescript", ".tsx": "tsx"}
 
@@ -251,6 +252,7 @@ class _FileParser:
         self.constants: dict[str, str] = {}
         self.module_types: dict[str, Callee | str] = {}
         self.top_nodes: set[int] = set()  # ids of nodes that became facts (not top-level code)
+        self.inline_functions: list[Node] = []  # functions written inline in top-level calls
 
     # ---- the file
 
@@ -268,7 +270,7 @@ class _FileParser:
             self._add_statement(statement)
         top_calls = self._top_level_calls()
         if self.file in self.manifests.run_files:
-            scope = _Scope(types=dict(self.module_types))
+            scope = self._top_level_scope()
             sites = [self._call_site(call, scope)[0] for call in top_calls]
             module.entry_calls = [site for site in sites if site is not None]
         self._add_module_code(top_calls)
@@ -877,7 +879,15 @@ class _FileParser:
             if site is None:
                 continue
             fact.calls.append(site)
-            match = detect.match_call(dotted) if dotted and call.type == "call_expression" else None
+            if not dotted:
+                continue
+            if call.type == "call_expression":
+                written = detect.match_call(dotted)
+                match = detect.to_model_host(call, written, self.constants) if written is not None else None
+                kwargs = detect.literal_kwargs(call, written, self.constants) if written is not None else {}
+            else:
+                match = detect.match_websocket(call, dotted, self.constants)
+                kwargs = detect.websocket_kwargs(call, self.constants)
             if match is None:
                 continue
             count += 1
@@ -891,7 +901,7 @@ class _FileParser:
                     file=self.file,
                     line=line_of(call),
                     end_line=end_line_of(call),
-                    kwargs=detect.literal_kwargs(call, match, self.constants),
+                    kwargs=kwargs,
                 )
             )
         self.out.functions.append(fact)
@@ -1029,6 +1039,12 @@ class _FileParser:
             return None, "unresolved"
         if current.type == "super" and scope.class_name and scope.class_name in self.info.class_bases:
             return Callee("super", scope.class_name, tuple(attrs)), "self"
+        if current.type == "new_expression" and len(attrs) == 1:  # new Foo(...).send(): a method of Foo
+            constructor = unwrap(current.child_by_field_name("constructor"))
+            made = self._static_callee(constructor) if constructor is not None else None
+            if made is None or made.name in scope.shadowed or made.name in scope.types or made.name not in self.info.locals:
+                return None, "unresolved"
+            return Callee("name", made.name, made.attrs + tuple(attrs)), "made"
         if current.type != "identifier":
             return None, "unresolved"
         name = text_of(current)
@@ -1042,20 +1058,55 @@ class _FileParser:
     # ---- top-level code
 
     def _top_level_calls(self) -> list[Node]:
+        """Calls in top-level code, including the functions written inline in a top-level call.
+
+        A function written right in a top-level call's arguments (`tool({ execute: async () => ... })`,
+        `server.on("connection", (ws) => ...)`) or called on the spot (`(async () => ...)()`) is not a
+        fact of its own: like any inline callback it belongs to the code it is written in, here the
+        file's top-level code. Functions that became facts (declarations, route handlers) are left out.
+        """
         calls: list[Node] = []
+        self.inline_functions = []
         for statement in self.statements:
             if statement.type in SKIP_IN_TOP_LEVEL:
                 continue
-            for node in walk(statement, skip=SKIP_IN_TOP_LEVEL):
+            stack = [statement]
+            while stack:
+                node = stack.pop()
+                if node.type == "ERROR" or (node is not statement and node.type in CLASS_NODES | {"decorator"}):
+                    continue
                 if node.id in self.top_nodes:
                     continue
+                if is_function(node):
+                    if not _written_in_call(node):
+                        continue
+                    self.inline_functions.append(node)
                 if node.type in ("call_expression", "new_expression"):
                     calls.append(node)
+                stack.extend(reversed(node.named_children))
         return sorted(calls, key=lambda c: c.start_byte)
+
+    def _top_level_scope(self) -> _Scope:
+        """Module-level names, minus what the inline functions of top-level code declare for themselves.
+
+        Their parameters and local variables shadow top-level names everywhere in top-level code
+        (never a wrong arrow, at worst an unresolved call). A local variable type is kept only if
+        no two inline functions disagree about it.
+        """
+        scope = _Scope()
+        types: dict[str, Callee | str] = {}
+        conflicts: set[str] = set()
+        for node in self.inline_functions:
+            for name, found in self._local_types(node, scope).items():
+                if name in types and types[name] != found:
+                    conflicts.add(name)
+                types.setdefault(name, found)
+        scope.types = {**self.module_types, **{k: v for k, v in types.items() if k not in conflicts}}
+        return scope
 
     def _add_module_code(self, calls: list[Node]) -> None:
         """Script-style code: a '<module>' fact if top-level code calls an LLM or HTTP API."""
-        scope = _Scope(types=dict(self.module_types))
+        scope = self._top_level_scope()
         if not any(self._is_api_call(call, scope) for call in calls):
             return
         fact = FunctionFact(
@@ -1086,6 +1137,21 @@ class _FileParser:
 def _package_name(spec: str, imported: str) -> str:
     """The dotted start of a package import: 'openai.default', 'ai.generateText', 'axios' (require / `* as`)."""
     return spec if imported == "*" else f"{spec}.{imported}"
+
+
+def _written_in_call(node: Node) -> bool:
+    """Is this function an argument of a call (directly, or as a value inside an object or array
+    argument), or the function of a call (`(() => ...)()`)?"""
+    child, parent = node, node.parent
+    while parent is not None and (parent.type in WRAPPERS or parent.type in ("pair", "object", "array")):
+        if parent.type == "pair" and parent.child_by_field_name("value") != child:
+            return False
+        child, parent = parent, parent.parent
+    if parent is None:
+        return False
+    if parent.type == "arguments":
+        return True
+    return parent.type == "call_expression" and parent.child_by_field_name("function") == child
 
 
 def _parameter_nodes(node: Node) -> list[Node]:

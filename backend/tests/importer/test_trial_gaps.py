@@ -1,0 +1,122 @@
+"""Gaps found by the stage 3 trial on real projects (D3.7), each with a small fixture of its own.
+
+1. Functions written inline in a top-level call (`tool({ execute })`, `server.on("x", cb)`) belong to
+   the file's top-level code.
+2. `new Foo(...).method()` calls Foo's own method.
+3. An HTTP or WebSocket call to a known model API host is an LLM call.
+
+Nothing is installed or run: the importer only reads files.
+"""
+
+from tests.importer.helpers import edge_set, facts_of, write_project
+
+
+def test_functions_written_in_top_level_calls_belong_to_top_level_code(tmp_path):
+    project = write_project(
+        tmp_path / "p",
+        {
+            "tools.ts": (
+                'import { tool } from "ai";\n'
+                'import { lookup } from "./lookup";\n'
+                "export const weather = tool({\n"
+                '  description: "Weather for a city",\n'
+                "  execute: async ({ city }: { city: string }) => {\n"
+                "    await lookup(city);\n"
+                '    return fetch("https://weather.example.com/now?city=" + city);\n'
+                "  },\n"
+                "});\n"
+            ),
+            "lookup.ts": "export async function lookup(city: string) {\n  return city.trim();\n}\n",
+            "server.ts": (
+                'import { WebSocketServer } from "ws";\n'
+                'import { onCall } from "./calls";\n'
+                'import { lookup } from "./lookup";\n'
+                "const wss = new WebSocketServer({ port: 8080 });\n"
+                'wss.on("connection", (socket: unknown) => {\n'
+                "  onCall(socket);\n"
+                "});\n"
+                'wss.on("close", (lookup: () => void) => lookup());\n'
+            ),
+            "calls.ts": "export function onCall(socket: unknown) {\n  return socket;\n}\n",
+            "helpers.ts": 'export const ping = () => fetch("https://status.example.com");\n',
+            "package.json": '{"main": "server.ts"}',
+        },
+    )
+    graph = facts_of(project)
+    roots = {r.function: r.reasons for r in graph.roots}
+    assert roots["fn:ts:tools.ts:<module>"] == ["top-level API call"]
+    assert roots["fn:ts:calls.ts:onCall"] == ["package.json main"]  # called in a callback of the run file
+    assert ("ts:tools.ts:<module>", "ts:lookup.ts:lookup", "exact") in edge_set(graph)
+    calls = {(c.function, c.library, c.kind, c.line) for c in graph.external_calls}
+    assert ("fn:ts:tools.ts:<module>", "fetch", "http_call", 7) in calls
+    # A callback parameter shadows the import of the same name: no arrow, never a guess.
+    server = next(m for m in graph.modules if m.file == "server.ts")
+    assert [(s.text, s.via, s.targets) for s in server.entry_calls if s.text == "lookup"] == [("lookup", "unresolved", [])]
+    # A function bound to a name stays a function of its own (and is not reached here).
+    assert all(f.file != "helpers.ts" for f in graph.functions)
+
+
+def test_method_called_on_a_new_instance(tmp_path):
+    project = write_project(
+        tmp_path / "p",
+        {
+            "errors.ts": (
+                "export class Base {\n  shared() {\n    return 1;\n  }\n}\n"
+                "export class Reply extends Base {\n"
+                "  constructor(public code: string) {\n    super();\n  }\n"
+                "  send() {\n    return this.code;\n  }\n"
+                "}\n"
+            ),
+            "route.ts": (
+                'import { Reply } from "./errors";\n'
+                'import * as errors from "./errors";\n'
+                "export function handle() {\n"
+                '  new Reply("bad").send();\n'
+                '  new errors.Reply("worse").send();\n'
+                '  new Reply("x").missing();\n'
+                '  new Reply("y").shared();\n'
+                "}\n"
+            ),
+        },
+    )
+    # No entry point in this project: every public function is shown.
+    graph = facts_of(project)
+    handle = next(f for f in graph.functions if f.qualname == "handle")
+    sites = [(s.text, s.via, s.targets) for s in handle.calls]
+    assert ('new Reply("bad").send', "name", ["ts:errors.ts:Reply.send"]) in sites
+    assert ('new errors.Reply("worse").send', "name", ["ts:errors.ts:Reply.send"]) in sites
+    assert ('new Reply("x").missing', "unresolved", []) in sites  # Reply has no such method
+    assert ('new Reply("y").shared', "unresolved", []) in sites  # inherited: not followed in this shape
+    assert ("ts:route.ts:handle", "ts:errors.ts:Reply.send", "exact") in edge_set(graph)
+
+
+def test_calls_to_model_api_hosts_are_llm_calls(tmp_path):
+    project = write_project(
+        tmp_path / "p",
+        {
+            "calls.ts": (
+                'import axios from "axios";\n'
+                'import WebSocket from "ws";\n'
+                "export async function run(path: string) {\n"
+                '  await fetch("https://api.openai.com/v1/chat/completions", { method: "POST" });\n'
+                "  await fetch(`https://api.anthropic.com/v1/${path}`);\n"
+                '  await axios.post("https://openrouter.ai/api/v1/chat/completions", {});\n'
+                '  await fetch("https://example.com/orders");\n'
+                '  const live = new WebSocket("wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview");\n'
+                '  const other = new WebSocket("wss://chat.example.com/socket");\n'
+                "  return [live, other];\n"
+                "}\n"
+            ),
+        },
+    )
+    graph = facts_of(project)
+    calls = [(c.line, c.kind, c.library, c.api, c.kwargs) for c in graph.external_calls]
+    assert calls == [
+        (4, "llm_call", "fetch", "api.openai.com",
+         {"method": "POST", "url": "https://api.openai.com/v1/chat/completions"}),
+        (5, "llm_call", "fetch", "api.anthropic.com", {"method": "GET"}),
+        (6, "llm_call", "axios", "openrouter.ai", {"method": "POST", "url": "https://openrouter.ai/api/v1/chat/completions"}),
+        (7, "http_call", "fetch", "fetch", {"method": "GET", "url": "https://example.com/orders"}),
+        (8, "llm_call", "ws", "api.openai.com",
+         {"model": "gpt-4o-realtime-preview", "url": "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview"}),
+    ]
