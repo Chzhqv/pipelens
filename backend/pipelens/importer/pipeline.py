@@ -10,6 +10,7 @@ from pathlib import Path
 
 from pipelens.flow.schema import Flow
 from pipelens.flow.validate import validate_flow
+from pipelens.importer import languages
 from pipelens.importer.facts import FactGraph, ImportNote
 from pipelens.importer.fetch import FetchedProject, fetch_project, write_project_file
 from pipelens.importer.graph import build_fact_graph
@@ -76,6 +77,7 @@ async def import_project(
         raise RuntimeError(f"The importer made an invalid map: {errors[0].message}")
     warnings = graph.warnings + naming.warnings
     if not graph.functions:
-        message = f"Nothing to show: no functions or API calls were found in {len(project.files)} Python file(s)."
+        count, word = len(project.files), languages.files_word()  # tests pin "Python" for Python-only
+        message = f"Nothing to show: no functions or API calls were found in {count} {word} file(s)."
         warnings.append(ImportNote(code="empty", message=message))
     return ImportResult(graph=graph, flow=flow, warnings=warnings)

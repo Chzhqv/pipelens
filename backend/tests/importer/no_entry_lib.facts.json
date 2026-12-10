@@ -1,0 +1,332 @@
+{
+  "project": "no_entry_lib",
+  "modules": [
+    {
+      "id": "mod:textlib",
+      "name": "textlib",
+      "file": "textlib/__init__.py",
+      "docstring": "Small text helpers (a library: nothing here is meant to be run).",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:textlib.clean",
+      "name": "textlib.clean",
+      "file": "textlib/clean.py",
+      "docstring": "Clean up raw text.",
+      "imports": {
+        "re": "re"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:textlib.stats",
+      "name": "textlib.stats",
+      "file": "textlib/stats.py",
+      "docstring": "Count things in text.",
+      "imports": {
+        "Counter": "collections.Counter",
+        "normalise": "textlib.clean.normalise"
+      },
+      "entry_calls": []
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "id": "fn:textlib.clean.normalise",
+      "module": "textlib.clean",
+      "qualname": "normalise",
+      "name": "normalise",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Remove tags and extra spaces.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/clean.py",
+      "line": 6,
+      "end_line": 8,
+      "calls": [
+        {
+          "text": "' '.join",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "_strip_tags(text).split",
+          "line": 8,
+          "targets": [
+            "textlib.clean._strip_tags.split"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "_strip_tags",
+          "line": 8,
+          "targets": [
+            "textlib.clean._strip_tags"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:textlib.clean.slugify",
+      "module": "textlib.clean",
+      "qualname": "slugify",
+      "name": "slugify",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Make a URL-friendly version of a title.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/clean.py",
+      "line": 11,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "normalise(text).lower().replace",
+          "line": 13,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "normalise(text).lower",
+          "line": 13,
+          "targets": [
+            "textlib.clean.normalise.lower"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "normalise",
+          "line": 13,
+          "targets": [
+            "textlib.clean.normalise"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:textlib.clean._strip_tags",
+      "module": "textlib.clean",
+      "qualname": "_strip_tags",
+      "name": "_strip_tags",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Remove HTML tags.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/clean.py",
+      "line": 16,
+      "end_line": 18,
+      "calls": [
+        {
+          "text": "re.sub",
+          "line": 18,
+          "targets": [
+            "re.sub"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:textlib.stats.word_count",
+      "module": "textlib.stats",
+      "qualname": "word_count",
+      "name": "word_count",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "How many words the text has.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/stats.py",
+      "line": 8,
+      "end_line": 10,
+      "calls": [
+        {
+          "text": "len",
+          "line": 10,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "_tokenise",
+          "line": 10,
+          "targets": [
+            "textlib.stats._tokenise"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:textlib.stats.top_words",
+      "module": "textlib.stats",
+      "qualname": "top_words",
+      "name": "top_words",
+      "kind": "function",
+      "args": [
+        "text",
+        "n"
+      ],
+      "optional_args": [
+        "n"
+      ],
+      "docstring": "The n most common words.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/stats.py",
+      "line": 13,
+      "end_line": 15,
+      "calls": [
+        {
+          "text": "Counter(_tokenise(text)).most_common",
+          "line": 15,
+          "targets": [
+            "collections.Counter.most_common"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "Counter",
+          "line": 15,
+          "targets": [
+            "collections.Counter"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "_tokenise",
+          "line": 15,
+          "targets": [
+            "textlib.stats._tokenise"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:textlib.stats._tokenise",
+      "module": "textlib.stats",
+      "qualname": "_tokenise",
+      "name": "_tokenise",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Split clean, lower-case text into words.",
+      "decorators": [],
+      "is_async": false,
+      "file": "textlib/stats.py",
+      "line": 18,
+      "end_line": 20,
+      "calls": [
+        {
+          "text": "normalise(text).lower().split",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "normalise(text).lower",
+          "line": 20,
+          "targets": [
+            "textlib.clean.normalise.lower"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "normalise",
+          "line": 20,
+          "targets": [
+            "textlib.clean.normalise"
+          ],
+          "via": "name"
+        }
+      ]
+    }
+  ],
+  "external_calls": [],
+  "edges": [
+    {
+      "caller": "fn:textlib.clean.normalise",
+      "callee": "fn:textlib.clean._strip_tags",
+      "line": 8,
+      "text": "_strip_tags",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:textlib.clean.slugify",
+      "callee": "fn:textlib.clean.normalise",
+      "line": 13,
+      "text": "normalise",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:textlib.stats.word_count",
+      "callee": "fn:textlib.stats._tokenise",
+      "line": 10,
+      "text": "_tokenise",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:textlib.stats.top_words",
+      "callee": "fn:textlib.stats._tokenise",
+      "line": 15,
+      "text": "_tokenise",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:textlib.stats._tokenise",
+      "callee": "fn:textlib.clean.normalise",
+      "line": 20,
+      "text": "normalise",
+      "confidence": "exact"
+    }
+  ],
+  "roots": [
+    {
+      "function": "fn:textlib.clean.normalise",
+      "reasons": [
+        "public function"
+      ]
+    },
+    {
+      "function": "fn:textlib.clean.slugify",
+      "reasons": [
+        "public function"
+      ]
+    },
+    {
+      "function": "fn:textlib.stats.word_count",
+      "reasons": [
+        "public function"
+      ]
+    },
+    {
+      "function": "fn:textlib.stats.top_words",
+      "reasons": [
+        "public function"
+      ]
+    }
+  ],
+  "no_entry_points": true,
+  "warnings": []
+}

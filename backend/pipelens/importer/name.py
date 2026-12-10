@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from pipelens import llm as shared_llm  # also loads .env
 from pipelens import llm_claude_code
 from pipelens.flow.schema import DEFAULT_MODEL
+from pipelens.importer import languages
 from pipelens.importer.facts import ExternalCall, FactGraph, FunctionFact, ImportNote
 from pipelens.importer.source import read_lines
 
@@ -143,9 +144,13 @@ def build_prompt(graph: FactGraph, source_root: Path | None = None) -> str:
     api_calls: dict[str, list[str]] = {}
     for call in graph.external_calls:
         api_calls.setdefault(call.function, []).append(_describe_call(call))
+    language = {function.id: languages.language_of(function.file) for function in graph.functions}
+    mixed = len(set(language.values())) > 1  # one language: no tag, so Python-only prompts stay the same
     functions = []
     for function in graph.functions:
         entry: dict = {"id": function.id, "args": function.args}
+        if mixed:
+            entry["language"] = language[function.id]
         if function.docstring:
             entry["doc"] = function.docstring[:MAX_DOC_CHARS]
         if function.id in roots:

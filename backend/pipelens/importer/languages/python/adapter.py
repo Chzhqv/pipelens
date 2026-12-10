@@ -1,0 +1,81 @@
+"""The Python adapter: `ast` parsing, pyproject.toml scripts, Python frameworks."""
+
+from __future__ import annotations
+
+import tokenize
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from pipelens.importer.facts import FunctionFact
+from pipelens.importer.languages.base import BaseAdapter, Manifests, ParsedProject
+from pipelens.importer.languages.python import entry
+from pipelens.importer.languages.python.detect import TABLE
+from pipelens.importer.languages.python.parse import parse_python_file, read_scripts
+
+if TYPE_CHECKING:
+    from pipelens.importer.fetch import FetchedProject
+    from pipelens.importer.graph import FunctionIndex
+
+EXTENSIONS = frozenset({".py"})
+
+
+class PythonAdapter(BaseAdapter):
+    name = "python"
+    id_tag = ""  # Python ids have no tag: "fn:support_bot.classify.classify_ticket"
+    extensions = EXTENSIONS
+    skip_dirs = frozenset({".venv", "venv", "__pycache__", ".tox", "site-packages"})
+    test_dirs = frozenset({"tests"})
+    llm_http = TABLE
+
+    def read_manifests(self, project: FetchedProject) -> Manifests:
+        return Manifests(scripts=read_scripts(project))
+
+    def parse_file(self, project: FetchedProject, manifests: Manifests, file: str, out: ParsedProject) -> None:
+        parse_python_file(project, file, out)
+
+    def entry_points(self, manifests: Manifests, out: ParsedProject, index: FunctionIndex) -> dict[str, list[str]]:
+        return entry.find_entry_points(manifests, out, index, is_python)
+
+    def is_public(self, function: FunctionFact) -> bool:
+        return entry.is_public(function)
+
+    def read_text(self, path: Path) -> str:
+        """Numbered the same way `ast` numbers lines; respects a '# coding:' line."""
+        try:
+            with tokenize.open(path) as handle:
+                return handle.read()
+        except (SyntaxError, UnicodeDecodeError, LookupError):
+            return path.read_text(encoding="utf-8", errors="replace")
+
+
+def is_python(file: str) -> bool:
+    return Path(file).suffix in EXTENSIONS
+
+
+# --------------------------------------------------------------------------- import root
+
+
+def find_import_root(root: Path, files: list[str], may_be_package: bool) -> Path:
+    """Usually the project folder itself. Two exceptions:
+
+    - the chosen folder is a package (has `__init__.py`): its parent. Not for git
+      clones, whose folder name says nothing about the package name.
+    - a `src/` layout: the `src` folder.
+
+    Only Python files count: the import root is where Python code nodes import from.
+    """
+    files = [f for f in files if is_python(f)]
+    if may_be_package and "__init__.py" in files and root.name.isidentifier():
+        return root.parent
+    if any(f.startswith("src/") for f in files) and "src/__init__.py" not in files:
+        return root / "src"
+    return root
+
+
+def module_path(root: Path, import_root: Path, file: str) -> str:
+    """The path of `file` as seen from the import root."""
+    if import_root == root.parent:
+        return f"{root.name}/{file}"
+    if import_root == root / "src":
+        return file.removeprefix("src/")
+    return file

@@ -1,12 +1,15 @@
 """The facts the importer finds by parsing.
 
-Everything here comes from the `ast` module. Nothing is guessed by an LLM.
+Everything here comes from parsing (`ast` for Python). Nothing is guessed by an LLM.
 
-Ids are built from names, so the same code always gives the same ids:
+Ids are built from names, so the same code always gives the same ids. Python:
     mod:<module>                    a module
     cls:<module>.<qualname>         a class
     fn:<module>.<qualname>          a function or method
     call:<module>.<qualname>#<n>    the n-th LLM/HTTP call inside that function
+
+Other languages put a tag and the file path first, e.g. `fn:ts:src/api/chat.ts:ChatService.send`
+(see `languages/base.py`). A Python module name cannot contain ":", so ids never collide.
 """
 
 from __future__ import annotations
@@ -42,10 +45,11 @@ class CallSite(BaseModel):
     targets: list[str] = Field(
         default_factory=list, description="Dotted names this call may point to. Empty if we cannot tell."
     )
-    via: Literal["name", "self", "typed", "dynamic"] = Field(
+    via: Literal["name", "self", "typed", "dynamic", "unresolved"] = Field(
         default="name",
         description="How the target was worked out: a plain name or import, self.method, "
-        "a variable whose class we saw, or a getattr() guess.",
+        "a variable whose class we saw, or a getattr() guess. 'unresolved': parsing cannot "
+        "tell (no targets, no edge).",
     )
 
 
