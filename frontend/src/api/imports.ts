@@ -20,6 +20,8 @@ export interface ImportView {
   no_entry_points: boolean
   flow: Flow | null
   error: string | null
+  /** The project's language; older answers have none, and every import was Python then. */
+  language?: string
 }
 
 export interface SourceLines {

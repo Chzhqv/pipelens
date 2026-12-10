@@ -51,14 +51,15 @@ async function onBeforeDelete({ nodes, edges }: { nodes: CanvasNode[]; edges: Ca
   return false
 }
 
-/** Edges with a validation problem are painted red; edges that carried a value animate. */
+/** Edges with a validation problem are painted red; edges that carried a value animate; a recorded run marks its arrows. */
 function useStyledEdges(): CanvasEdge[] {
   const edges = useFlowStore((s) => s.edges)
   const problems = useFlowStore((s) => s.problems)
   const flowId = useFlowStore((s) => s.doc.id)
   const runNodes = useRunStore((s) => (s.flowId === flowId ? s.view.nodes : undefined))
   const place = useTourStore((s) => s.place)
-  return useMemo(() => styleEdges(edges, problems, runNodes, place ?? undefined), [edges, problems, runNodes, place])
+  const overlay = useTourStore((s) => s.overlay)
+  return useMemo(() => styleEdges(edges, problems, runNodes, place ?? undefined, overlay), [edges, problems, runNodes, place, overlay])
 }
 
 /** During a walkthrough, clicking a box jumps to the first stop in it, if there is one. */

@@ -1,5 +1,6 @@
-/** Shown above an imported map: what it is, what is uncertain, and "Make runnable". */
+/** Shown above an imported map: what it is, what is uncertain, "Make runnable", Walkthrough and "Record a run". */
 import { useEffect } from 'react'
+import { RecordButton } from '../recording/RecordDialog'
 import { useFlowStore } from '../store/flowStore'
 import { useTourStore } from '../tour/tourStore'
 import { projectName, useImportStore } from './importStore'
@@ -51,6 +52,7 @@ export function MapBanner() {
       )}
       {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
       {importId && <WalkthroughButton importId={importId} />}
+      {importId && (view?.language ?? 'python') === 'python' && <RecordButton importId={importId} />}
     </div>
   )
 }
