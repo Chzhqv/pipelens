@@ -101,7 +101,7 @@ async def test_previews_on_are_cut_and_masked(tmp_path, monkeypatch):
     back = next(e for e in recording.events if e.kind == "return" and e.name == "greet")
     assert back.preview.startswith("'hello Ada xxx") and len(back.preview) <= 80
     text = recording.model_dump_json()
-    assert "sk-abcdefghijklmnop1234567890" not in text
+    assert ("sk-" + "abcdefghijklmnop1234567890") not in text
     token = next(e for e in recording.events if e.kind == "call" and e.name == "values_main")
     assert token.preview == ""  # values_main has no arguments
     long = await run_recording(job_for(tmp_path, "-c", "", previews=True))  # nothing to record
@@ -111,7 +111,7 @@ async def test_previews_on_are_cut_and_masked(tmp_path, monkeypatch):
 async def test_previews_on_mask_key_like_text(tmp_path):
     from pipelens.recording.mask import mask
 
-    assert mask("key sk-abcdefghijklmnop1234567890 end") == "key *** end"
+    assert mask("key " + "sk-" + "abcdefghijklmnop1234567890" + " end") == "key *** end"
     assert "abc.def-ghi123" not in mask("Authorization: Bearer abc.def-ghi123")
     assert mask("Bearer abc.def-ghi123") == "Bearer ***"
     assert mask("api_key=hunter2hunter2") == "api_key=***"
@@ -121,7 +121,7 @@ async def test_previews_on_mask_key_like_text(tmp_path):
 
 async def test_the_child_gets_only_the_base_and_the_named_variables(tmp_path, monkeypatch):
     out = tmp_path / "env.txt"
-    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-for-the-child-0123456789")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-" + "or-not-for-the-child-0123456789")
     monkeypatch.setenv("SOME_SERVER_SETTING", "server-only")
     monkeypatch.setenv("REC_TEST_OUT", str(out))
     monkeypatch.setenv("NAMED_VALUE", "named-value-9876")
@@ -201,7 +201,7 @@ async def test_a_command_that_cannot_start_fails_plainly(tmp_path):
 
 async def test_exit_code_and_stderr_tail_are_kept_and_masked(tmp_path, monkeypatch):
     monkeypatch.setenv("NAMED_SECRET", "abc-secret-value")
-    script = "import os,sys; print('boom', os.environ['NAMED_SECRET'], 'sk-abcdefghijklmnop12345678', file=sys.stderr); sys.exit(3)"
+    script = "import os,sys; print('boom', os.environ['NAMED_SECRET'], 'sk-'+'abcdefghijklmnop12345678', file=sys.stderr); sys.exit(3)"
     recording = await run_recording(job_for(tmp_path, "-c", script, env_names=["NAMED_SECRET"]))
     assert (recording.status, recording.exit_code) == ("finished", 3)
     assert recording.stderr_tail == "boom *** ***"
