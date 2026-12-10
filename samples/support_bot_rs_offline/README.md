@@ -20,5 +20,18 @@ for every crate the sample names. The resulting `Cargo.lock` has no registry sou
 | `async-openai` | `Client<OpenAIConfig>`, `chat().create_byot(..)`: the category comes from keywords. |
 | `reqwest` | `Client`, `get`/`post`, `header`, `json`, `send`, `error_for_status`, `json()`: `GET …/orders/<id>` gives `{"status": "shipped"}`, `POST …/v1/messages` a fixed reply; anything else is an error. Nothing is sent. |
 
-The sample reads `ANTHROPIC_API_KEY` with `?`, so `--run` sets it to the word `none`; the
-stand-ins never read it. Only the API surface the sample uses exists; another project needs more.
+The sample reads `ANTHROPIC_API_KEY` but no longer stops when it is missing (the one sample edit
+of stage 4); `--run` still sets it to the word `none`. The stand-ins never read it. Only the API
+surface the sample uses exists; another project needs more.
+
+## Recording it in pipelens
+
+`offline.toml` holds the same `[patch.crates-io]` lines as cargo settings. In the record dialog
+of the support_bot_rs map, give
+
+- program arguments: `Where is my order 1234?`
+- extra cargo build arguments: `--config` and `../support_bot_rs_offline/offline.toml` (two
+  arguments; a relative path is resolved against the project folder)
+
+and leave "Let cargo download dependencies" off. pipelens builds its own instrumented copy in
+`data/recording-builds/<import id>/`; the sample folder is not written to.

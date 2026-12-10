@@ -1,12 +1,11 @@
 [package]
-name = "edge-rs"
+name = "rust-fixture"
 version = "0.1.0"
 edition = "2021"
 publish = false
 
 [[bin]]
-name = "edge-rs"
+name = "fixture"
 path = "src/main.rs"
 
-[lib]
-path = "src/lib.rs"
+[dependencies]

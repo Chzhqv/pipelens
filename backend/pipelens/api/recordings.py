@@ -203,7 +203,7 @@ async def stop_recording(import_id: str, recording_id: str, request: Request) ->
 @router.delete("/imports/{import_id}/recordings/{recording_id}", status_code=204)
 def delete_recording(import_id: str, recording_id: str, request: Request) -> Response:
     recording = _one(request, import_id, recording_id)
-    if recording.status == "running":
+    if recording.status in ("running", "building"):
         raise HTTPException(409, "The recording is still running. Stop it first.")
     _store(request).delete(recording_id)
     return Response(status_code=204)
@@ -211,7 +211,7 @@ def delete_recording(import_id: str, recording_id: str, request: Request) -> Res
 
 def _ended(request: Request, import_id: str, recording_id: str) -> Recording:
     recording = _one(request, import_id, recording_id, events=True)
-    if recording.status == "running":
+    if recording.status in ("running", "building"):
         raise HTTPException(409, "The recording is still running.")
     return recording
 

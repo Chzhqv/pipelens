@@ -10,7 +10,7 @@ const MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
 /// Answer a question using the FAQ and any extra context.
 pub async fn build_reply(http: &reqwest::Client, question: &str, context: &str) -> Result<String, Error> {
     let facts = faq::search(question).join("\n");
-    let key = std::env::var("ANTHROPIC_API_KEY")?;
+    let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
     let body = json!({
         "model": "claude-haiku-5-5",
         "max_tokens": 300,

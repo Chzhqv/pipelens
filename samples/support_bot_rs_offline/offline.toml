@@ -1,0 +1,11 @@
+# Cargo settings that build samples/support_bot_rs against the std-only stand-ins of this folder
+# (no crates.io, no cargo cache, no network). Give it to pipelens as the build argument
+#     --config ../support_bot_rs_offline/offline.toml
+# (a relative path in build arguments is resolved against the project folder).
+# Cargo reads paths in a config file relative to the folder ABOVE the file's folder (as for
+# .cargo/config.toml), hence the "support_bot_rs_offline/" prefix.
+[patch.crates-io]
+tokio = { path = "support_bot_rs_offline/crates/tokio" }
+async-openai = { path = "support_bot_rs_offline/crates/async-openai" }
+reqwest = { path = "support_bot_rs_offline/crates/reqwest" }
+serde_json = { path = "support_bot_rs_offline/crates/serde_json" }

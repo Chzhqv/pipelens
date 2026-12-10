@@ -612,6 +612,12 @@
           "via": "name"
         },
         {
+          "text": "std::env::var().unwrap_or_default",
+          "line": 13,
+          "targets": [],
+          "via": "name"
+        },
+        {
           "text": "std::env::var",
           "line": 13,
           "targets": [],
