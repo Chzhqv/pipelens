@@ -153,7 +153,7 @@ vary). Without one, each step is one function, named after it.
 **Optional: a TypeScript project.** Import `samples/support_bot_ts` the same way: the same bot in
 TypeScript (an Express route, a command-line entry, openai, the AI SDK and `fetch`). Each step has a
 small language badge, and a step whose calls parsing could not follow says so ("4 calls could not
-be traced"). The walkthrough works the same; **Record a run** is offered for Python only.
+be traced"). The walkthrough works the same; **Record a run** works too (section 5).
 `samples/mixed_app` has Python and TypeScript in one folder and gives one map with both.
 `samples/support_bot_rs` is the same bot in Rust (a Cargo binary, async-openai, a plain `reqwest` call to a model API, a trait dispatch with three options); pipelens never builds it.
 
@@ -258,7 +258,7 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
 |---|---|---|
 | Python | The project's Python (or the import's **Python path**) | A tracer loaded through `PYTHONPATH`; `python app.py`, `uvicorn app:app` or `pytest -k x` work as typed. |
 | TypeScript, JavaScript | **Node 22.15 or newer** (22.18+ runs `.ts` files without a flag; on 22.15–22.17 add `--experimental-strip-types`). Set `PIPELENS_NODE_BIN` to the full path of another `node` to use that one instead of the first word `node`. | pipelens adds its hooks through `NODE_OPTIONS`. **Start it with node directly** (`node src/cli.ts`): a command that starts with `tsx`, `ts-node`, `npx`, `npm`, `yarn`, `pnpm` or `bun` is refused. Lines are the `.ts` lines; fetch and http calls are seen too. |
-| Rust | **cargo** on `PATH` (or `PIPELENS_CARGO_BIN`) | pipelens copies the project to `data/recording-builds/<import id>/`, adds its call markers to the copy, makes a **debug build** of it and runs that program. Your project folder is never written to. The copy and its `target/` stay for faster rebuilds and are removed with the import. |
+| Rust | **cargo** on `PATH` (or `PIPELENS_CARGO_BIN`) | pipelens copies the project to `data/recording-builds/<import id>/`, adds its call markers to the copy, makes a **debug build** of it and runs that program. Your project folder is never written to. The copy and its `target/` stay for faster rebuilds; delete that folder by hand when you no longer need it. |
 
 **What building means for trust:** a Rust recording runs `cargo build` first, and building already
 runs the project's code: its `build.rs` scripts and its procedural macros, before you see anything.
