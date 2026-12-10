@@ -1,0 +1,13 @@
+[package]
+name = "reqwest"
+version = "0.13.0"
+edition = "2021"
+description = "pipelens offline stand-in (std only, no network)"
+publish = false
+
+[dependencies]
+serde_json = { path = "../serde_json" }
+
+[features]
+default = []
+json = []
