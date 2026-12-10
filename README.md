@@ -113,7 +113,20 @@ model's text streams in, and the answer appears on the right. This step needs th
 With an API key the steps get readable names such as "Classify the ticket" (the exact names
 vary). Without one, each step is one function, named after it.
 
-### 4. Make two steps runnable
+### 4. Walk through it
+
+1. On the map, click **Walkthrough**. A bar opens under the banner.
+2. In **Start at**, pick `main`. Entry points come first; any other function works too.
+3. Click **Play**. A dot travels from step to step in the order the code would call them, the
+   active step lights up, and the right side shows the calling line and one sentence about it.
+   **Back** and **Next** (or ← and →) step, Space plays and pauses, the slider jumps, and clicking a
+   step jumps to the first stop in it. **Follow** keeps the active step in view. Close or Esc ends it.
+
+The walkthrough is a **guess** from reading the code: nothing is run. It shows every call in a
+function in line order, both sides of an `if` and a loop once. A call that can reach several
+functions (like the handler picked in `route`) shows each of them, marked "1 of 3" and so on.
+
+### 5. Make two steps runnable
 
 1. Select the step that holds `classify_ticket`, then Ctrl-click (⌘-click on a Mac) the step that
    holds `build_reply`. The source panel shows which functions a step holds.
@@ -123,7 +136,7 @@ You get a **new** pipeline. The map stays in the **Open…** list, unchanged. Ea
 Prompt node and an LLM node. The LLM nodes use pipelens' default model; each node's **Notes** say
 which model the code used.
 
-### 5. Wire it and run it
+### 6. Wire it and run it
 
 Nothing is connected between the steps: reading code cannot tell which value goes where. Click
 **Auto layout** if the nodes are crowded. There are two Prompt and LLM pairs; tell them apart by

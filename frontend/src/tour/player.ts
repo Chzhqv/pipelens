@@ -55,7 +55,7 @@ export function placeAt(tour: Tour, at: number): Place | null {
     stop,
     activeNode: stop.node_id,
     activeEdge: stop.edge_id,
-    backwards: stop.backwards ?? stop.kind === 'return',
+    backwards: stop.backwards,
     visitedNodes,
     visitedEdges,
   }

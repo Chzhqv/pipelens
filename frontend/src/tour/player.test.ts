@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import fixture from './fixtures/support_bot.tour.json'
 import {
   back,
   badges,
@@ -15,7 +16,8 @@ import {
 } from './player'
 import type { Tour } from './types'
 
-const tour = fixture as Tour
+/** The backend's snapshot: support_bot from `main`, one box per function. */
+const tour = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../backend/tests/importer/support_bot.tour.json'), 'utf8')) as Tour
 const last = tour.stops.length - 1
 
 describe('moving through a tour', () => {
@@ -53,8 +55,8 @@ describe('moving through a tour', () => {
   })
 
   it('finds the first stop in a box', () => {
-    expect(firstStopIn(tour, 's_main')).toBe(0)
-    expect(firstStopIn(tour, 's_route')).toBe(7)
+    expect(firstStopIn(tour, 's_5')).toBe(0) // main
+    expect(firstStopIn(tour, 's_8')).toBe(7) // route
     expect(firstStopIn(tour, 's_nowhere')).toBe(-1)
   })
 })
@@ -62,29 +64,34 @@ describe('moving through a tour', () => {
 describe('active and visited', () => {
   it('stop 1 has an active box and nothing visited', () => {
     const place = placeAt(tour, 0)!
-    expect(place.activeNode).toBe('s_main')
+    expect(place.activeNode).toBe('s_5')
     expect(place.activeEdge).toBeNull()
     expect([...place.visitedNodes]).toEqual([])
     expect([...place.visitedEdges]).toEqual([])
   })
 
   it('a call travels its edge forwards, a return backwards', () => {
-    expect(placeAt(tour, 2)).toMatchObject({ activeNode: 's_classify', activeEdge: 'c1', backwards: false })
-    expect(placeAt(tour, 6)).toMatchObject({ activeNode: 's_main', activeEdge: 'c1', backwards: true })
+    expect(placeAt(tour, 2)).toMatchObject({ activeNode: 's_2', activeEdge: 'c_3', backwards: false })
+    expect(placeAt(tour, 6)).toMatchObject({ activeNode: 's_4', activeEdge: 'c_3', backwards: true })
   })
 
   it('visited holds earlier boxes and edges, without the active ones', () => {
     const place = placeAt(tour, 7)! // handle_ticket calls route (c2)
-    expect(place.activeNode).toBe('s_route')
-    expect([...place.visitedNodes].sort()).toEqual(['s_classify', 's_main'])
-    expect([...place.visitedEdges]).toEqual(['c1'])
-    const back = placeAt(tour, 6)! // back in handle_ticket over c1
-    expect([...back.visitedNodes]).toEqual(['s_classify'])
-    expect([...back.visitedEdges]).toEqual([])
+    expect(place.activeNode).toBe('s_8')
+    expect([...place.visitedNodes].sort()).toEqual(['s_2', 's_3', 's_4', 's_5'])
+    expect([...place.visitedEdges]).toEqual(['c_5', 'c_3', 'c_2'])
+    const back = placeAt(tour, 6)! // back in handle_ticket over c_3
+    expect([...back.visitedNodes]).toEqual(['s_5', 's_2', 's_3'])
+    expect([...back.visitedEdges]).toEqual(['c_5', 'c_2'])
+  })
+
+  it('an external call stays in its box, with no edge', () => {
+    expect(placeAt(tour, 3)).toMatchObject({ activeNode: 's_2', activeEdge: null })
   })
 
   it('a call inside one box has no edge', () => {
-    expect(placeAt(tour, 1)).toMatchObject({ activeNode: 's_main', activeEdge: null })
+    const shared: Tour = { ...tour, stops: tour.stops.map((s) => (s.n === 2 ? { ...s, node_id: 's_5', edge_id: null } : s)) }
+    expect(placeAt(shared, 1)).toMatchObject({ activeNode: 's_5', activeEdge: null })
   })
 })
 

@@ -9,7 +9,8 @@ import { styleEdges } from '../canvas/edgeStyle'
 import type { Flow } from '../flow/types.gen'
 import { useImportStore } from '../importer/importStore'
 import { useFlowStore } from '../store/flowStore'
-import fixture from './fixtures/support_bot.tour.json'
+import realMap from './fixtures/support_bot.map.json'
+import realStarts from './fixtures/support_bot.starts.json'
 import { FIXED_NOTE, placeAt } from './player'
 import { TourEdge } from './TourEdge'
 import { useTourStore } from './tourStore'
@@ -17,13 +18,13 @@ import type { Tour, TourStart } from './types'
 
 const sample = (name: string) =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../samples/flows/${name}`), 'utf8')) as Flow
-const map = sample('map_support_bot.json')
-const pipeline: Flow = { ...sample('qa_simple.json'), id: 'flow_made', meta: { mode: 'pipeline', origin: 'import', import_id: 'imp_example' } }
-const tour = fixture as Tour
-const starts: TourStart[] = [
-  { function: 'fn:support_bot.main.main', node_id: 's_main', label: 'main (support_bot/main.py)', reasons: ['main() function'] },
-  { function: 'fn:support_bot.router.route', node_id: 's_route', label: 'route (support_bot/router.py)', reasons: [] },
-]
+// The map, start list and tour the backend makes for samples/support_bot without an API key
+// (one box per function). The map and starts were written from backend/tests/importer/test_tour.py's
+// map_of(SUPPORT_BOT); the tour is the backend's own snapshot.
+const map = realMap as Flow
+const starts = realStarts as TourStart[]
+const tour = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../backend/tests/importer/support_bot.tour.json'), 'utf8')) as Tour
+const pipeline: Flow = { ...sample('qa_simple.json'), id: 'flow_made', meta: { mode: 'pipeline', origin: 'import', import_id: 'imp_test' } }
 
 let requests: string[]
 
@@ -32,15 +33,15 @@ function fakeBackend() {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     requests.push(`${init?.method ?? 'GET'} ${url}`)
     if (url === '/api/health') return answer({ status: 'ok' })
-    if (url === '/api/imports/imp_example/tour/starts') return answer(starts)
-    if (url.startsWith('/api/imports/imp_example/tour?')) return answer(tour)
-    if (url.startsWith('/api/imports/imp_example/source')) {
+    if (url === '/api/imports/imp_test/tour/starts') return answer(starts)
+    if (url.startsWith('/api/imports/imp_test/tour?')) return answer(tour)
+    if (url.startsWith('/api/imports/imp_test/source')) {
       const params = new URL(url, 'http://x').searchParams
       const start = Number(params.get('start'))
       const end = Number(params.get('end'))
       return answer({ file: params.get('file'), start, end, lines: Array.from({ length: end - start + 1 }, (_, i) => `line ${start + i}`) })
     }
-    if (url === '/api/imports/imp_example') return answer({ id: 'imp_example', status: 'done', source: '/x/support_bot', warnings: [], no_entry_points: false, flow: map, error: null })
+    if (url === '/api/imports/imp_test') return answer({ id: 'imp_test', status: 'done', source: '/x/support_bot', warnings: [], no_entry_points: false, flow: map, error: null })
     return answer([])
   })
 }
@@ -82,11 +83,13 @@ describe('opening a walkthrough', () => {
   it('lists entry points first, then other functions, and loads the chosen tour', async () => {
     await startTour()
     const groups = [...bar().querySelectorAll('optgroup')].map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.textContent)])
+    const others = starts.filter((s) => s.reasons.length === 0).map((s) => s.label)
+    expect(others).toHaveLength(12)
     expect(groups).toEqual([
       ['Entry points', ['main (support_bot/main.py)']],
-      ['Other functions', ['route (support_bot/router.py)']],
+      ['Other functions', others],
     ])
-    expect(requests).toContain('GET /api/imports/imp_example/tour?start=fn%3Asupport_bot.main.main')
+    expect(requests).toContain('GET /api/imports/imp_test/tour?start=fn%3Asupport_bot.main.main')
   })
 
   it('shows the fixed note the whole time, even before a start is picked', async () => {
@@ -110,23 +113,23 @@ describe('opening a walkthrough', () => {
 describe('the bar', () => {
   it('Next, Back, Restart and the slider move the highlight', async () => {
     await startTour()
-    expect(screen.getByTestId('node-s_main')).toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_5')).toHaveClass('node-tour-active')
     expect(within(bar()).getByRole('button', { name: 'Back' })).toBeDisabled()
 
     fireEvent.click(within(bar()).getByRole('button', { name: 'Next' }))
     fireEvent.click(within(bar()).getByRole('button', { name: 'Next' }))
     expect(count()).toBe(`3 / ${tour.stops.length}`)
-    expect(screen.getByTestId('node-s_classify')).toHaveClass('node-tour-active')
-    expect(screen.getByTestId('node-s_main')).toHaveClass('node-tour-visited')
-    expect(screen.getByTestId('node-s_main')).not.toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_2')).toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_5')).toHaveClass('node-tour-visited')
+    expect(screen.getByTestId('node-s_5')).not.toHaveClass('node-tour-active')
 
     fireEvent.click(within(bar()).getByRole('button', { name: 'Back' }))
     expect(count()).toBe(`2 / ${tour.stops.length}`)
-    expect(screen.getByTestId('node-s_main')).toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_4')).toHaveClass('node-tour-active')
 
     fireEvent.change(within(bar()).getByRole('slider', { name: 'Stop' }), { target: { value: '9' } })
     expect(count()).toBe(`9 / ${tour.stops.length}`)
-    expect(screen.getByTestId('node-s_route')).toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_9')).toHaveClass('node-tour-active')
 
     fireEvent.click(within(bar()).getByRole('button', { name: 'Restart' }))
     expect(count()).toBe(`1 / ${tour.stops.length}`)
@@ -186,7 +189,7 @@ describe('the bar', () => {
 
   it('clicking a box jumps to its first stop', async () => {
     await startTour()
-    fireEvent.click(screen.getByTestId('node-s_lookup'))
+    fireEvent.click(screen.getByTestId('node-s_12'))
     expect(count()).toBe(`23 / ${tour.stops.length}`)
   })
 })
@@ -215,7 +218,7 @@ describe('the panel', () => {
     expect(source).toHaveTextContent('Source: classify_ticket')
     await waitFor(() => expect(source.querySelector('.source-line.focus')).toHaveTextContent('line 11'))
     expect(source.querySelectorAll('.source-line.focus')).toHaveLength(1)
-    expect(requests).toContain('GET /api/imports/imp_example/source?file=support_bot%2Fmain.py&start=5&end=27')
+    expect(requests).toContain('GET /api/imports/imp_test/source?file=support_bot%2Fmain.py&start=6&end=15')
   })
 })
 
@@ -233,21 +236,21 @@ describe('the moving dot', () => {
     )
 
   it('draws the plain arrow when no tour is open', () => {
-    const { container } = drawEdge('c1')
+    const { container } = drawEdge('c_3')
     expect(container.querySelectorAll('path.react-flow__edge-path')).toHaveLength(1)
     expect(screen.queryByTestId('tour-dot')).not.toBeInTheDocument()
   })
 
   it('travels the active edge, backwards on a return, and only there', () => {
     player().show(tour)
-    act(() => player().jump(3)) // handle_ticket calls classify_ticket over c1
-    drawEdge('c1')
-    drawEdge('c2')
+    act(() => player().jump(3)) // handle_ticket calls classify_ticket over c_3
+    drawEdge('c_3')
+    drawEdge('c_4')
     expect(screen.getAllByTestId('tour-dot')).toHaveLength(1)
     expect(screen.getByTestId('tour-dot')).toHaveAttribute('data-direction', 'forwards')
-    act(() => player().jump(7)) // back in handle_ticket over c1
+    act(() => player().jump(7)) // back in handle_ticket over c_3
     expect(screen.getByTestId('tour-dot')).toHaveAttribute('data-direction', 'backwards')
-    act(() => player().jump(2)) // same box: no edge, no dot
+    act(() => player().jump(4)) // an LLM call: the dot stays in the box
     expect(screen.queryByTestId('tour-dot')).not.toBeInTheDocument()
   })
 
@@ -256,8 +259,8 @@ describe('the moving dot', () => {
     vi.stubGlobal('matchMedia', matchMedia)
     await startTour()
     act(() => player().jump(3))
-    drawEdge('c1')
-    expect(screen.getByTestId('node-s_classify')).toHaveClass('node-tour-active')
+    drawEdge('c_3')
+    expect(screen.getByTestId('node-s_2')).toHaveClass('node-tour-active')
     expect(screen.queryByTestId('tour-dot')).not.toBeInTheDocument()
   })
 })
@@ -298,17 +301,24 @@ describe('shortcuts', () => {
 })
 
 describe('edges', () => {
+  const uncertain = ['c_7', 'c_8', 'c_9']
   it('calls edges use the tour type and look the same without a tour', () => {
     flow().load(map, true)
     const plain = styleEdges(flow().edges, [], undefined)
-    expect(plain.map((e) => e.type)).toEqual(['tour', 'tour', 'tour', 'tour'])
-    expect(plain.map((e) => e.className)).toEqual(['edge-calls', 'edge-calls', 'edge-calls edge-uncertain', 'edge-calls edge-uncertain'])
+    expect(plain.every((e) => e.type === 'tour' && e.markerEnd)).toBe(true)
+    expect(plain.map((e) => e.className)).toEqual(flow().edges.map((e) => (uncertain.includes(e.id) ? 'edge-calls edge-uncertain' : 'edge-calls')))
   })
 
   it('mark the active and the visited edges', () => {
     flow().load(map, true)
-    const edges = styleEdges(flow().edges, [], undefined, placeAt(tour, 7)!)
-    expect(edges.map((e) => e.className)).toEqual(['edge-calls edge-tour-visited', 'edge-calls edge-tour-active', 'edge-calls edge-uncertain', 'edge-calls edge-uncertain'])
+    const edges = styleEdges(flow().edges, [], undefined, placeAt(tour, 7)!) // handle_ticket calls route over c_4
+    const marked = Object.fromEntries(edges.filter((e) => e.className!.includes('tour')).map((e) => [e.id, e.className]))
+    expect(marked).toEqual({
+      c_2: 'edge-calls edge-tour-visited',
+      c_3: 'edge-calls edge-tour-visited',
+      c_4: 'edge-calls edge-tour-active',
+      c_5: 'edge-calls edge-tour-visited',
+    })
   })
 
   it('leave pipeline edges alone', () => {

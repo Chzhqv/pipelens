@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "id": "map_imp_test",
+  "name": "support_bot",
+  "description": "Imported map of support_bot. Arrows mean 'calls', not data.",
+  "nodes": [
+    {
+      "id": "s_1",
+      "label": "build_reply",
+      "position": {
+        "x": 1200.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/answer.py",
+          "line": 8,
+          "end_line": 19,
+          "symbol": "support_bot.answer.build_reply"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Answer a question using the FAQ and any extra context.",
+        "fact_ids": [
+          "fn:support_bot.answer.build_reply",
+          "call:support_bot.answer.build_reply#1"
+        ],
+        "llm_hint": {
+          "max_tokens": "300",
+          "model": "claude-haiku-5-5",
+          "system": "You are a friendly support agent. Use only the facts given."
+        }
+      }
+    },
+    {
+      "id": "s_2",
+      "label": "classify_ticket",
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/classify.py",
+          "line": 10,
+          "end_line": 20,
+          "symbol": "support_bot.classify.classify_ticket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Ask a model which category a ticket belongs to.",
+        "fact_ids": [
+          "fn:support_bot.classify.classify_ticket",
+          "call:support_bot.classify.classify_ticket#1"
+        ],
+        "llm_hint": {
+          "model": "gpt-4o-mini",
+          "temperature": "0"
+        }
+      }
+    },
+    {
+      "id": "s_3",
+      "label": "_normalise",
+      "position": {
+        "x": 900.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/classify.py",
+          "line": 23,
+          "end_line": 26,
+          "symbol": "support_bot.classify._normalise"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Turn the model's reply into a known category.",
+        "fact_ids": [
+          "fn:support_bot.classify._normalise"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_4",
+      "label": "handle_ticket",
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/main.py",
+          "line": 9,
+          "end_line": 12,
+          "symbol": "support_bot.main.handle_ticket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Classify one ticket and send it to the right handler.",
+        "fact_ids": [
+          "fn:support_bot.main.handle_ticket"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_5",
+      "label": "main",
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/main.py",
+          "line": 15,
+          "end_line": 18,
+          "symbol": "support_bot.main.main"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "entry",
+        "summary": "Read a ticket from the command line and print the reply.",
+        "fact_ids": [
+          "fn:support_bot.main.main"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_6",
+      "label": "load_faq",
+      "position": {
+        "x": 1800.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/retrieve.py",
+          "line": 9,
+          "end_line": 11,
+          "symbol": "support_bot.retrieve.load_faq"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Read the FAQ entries from disk.",
+        "fact_ids": [
+          "fn:support_bot.retrieve.load_faq"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_7",
+      "label": "search",
+      "position": {
+        "x": 1500.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/retrieve.py",
+          "line": 14,
+          "end_line": 23,
+          "symbol": "support_bot.retrieve.search"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Return the FAQ entries that share the most words with the question.",
+        "fact_ids": [
+          "fn:support_bot.retrieve.search"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_8",
+      "label": "route",
+      "position": {
+        "x": 600.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/router.py",
+          "line": 19,
+          "end_line": 23,
+          "symbol": "support_bot.router.route"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Run the handler that belongs to the category.",
+        "fact_ids": [
+          "fn:support_bot.router.route"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_9",
+      "label": "handle_billing",
+      "position": {
+        "x": 900.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/router.py",
+          "line": 26,
+          "end_line": 28,
+          "symbol": "support_bot.router.handle_billing"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer a billing question.",
+        "fact_ids": [
+          "fn:support_bot.router.handle_billing"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_10",
+      "label": "handle_shipping",
+      "position": {
+        "x": 900.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/router.py",
+          "line": 31,
+          "end_line": 35,
+          "symbol": "support_bot.router.handle_shipping"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer a shipping question, with the live order status.",
+        "fact_ids": [
+          "fn:support_bot.router.handle_shipping"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_11",
+      "label": "handle_other",
+      "position": {
+        "x": 900.0,
+        "y": 360.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/router.py",
+          "line": 38,
+          "end_line": 40,
+          "symbol": "support_bot.router.handle_other"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer anything else.",
+        "fact_ids": [
+          "fn:support_bot.router.handle_other"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_12",
+      "label": "find_order_id",
+      "position": {
+        "x": 1200.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/tools.py",
+          "line": 10,
+          "end_line": 13,
+          "symbol": "support_bot.tools.find_order_id"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Pick the first number out of a ticket.",
+        "fact_ids": [
+          "fn:support_bot.tools.find_order_id"
+        ],
+        "llm_hint": {}
+      }
+    },
+    {
+      "id": "s_13",
+      "label": "fetch_order_status",
+      "position": {
+        "x": 1200.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "support_bot/tools.py",
+          "line": 16,
+          "end_line": 20,
+          "symbol": "support_bot.tools.fetch_order_status"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "http_call",
+        "summary": "Ask the order service where an order is.",
+        "fact_ids": [
+          "fn:support_bot.tools.fetch_order_status",
+          "call:support_bot.tools.fetch_order_status#1"
+        ],
+        "llm_hint": {
+          "method": "GET",
+          "timeout": "10"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "c_1",
+      "kind": "calls",
+      "source": "s_1",
+      "target": "s_7",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_2",
+      "kind": "calls",
+      "source": "s_2",
+      "target": "s_3",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_3",
+      "kind": "calls",
+      "source": "s_4",
+      "target": "s_2",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_4",
+      "kind": "calls",
+      "source": "s_4",
+      "target": "s_8",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_5",
+      "kind": "calls",
+      "source": "s_5",
+      "target": "s_4",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_6",
+      "kind": "calls",
+      "source": "s_7",
+      "target": "s_6",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_7",
+      "kind": "calls",
+      "source": "s_8",
+      "target": "s_9",
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_8",
+      "kind": "calls",
+      "source": "s_8",
+      "target": "s_11",
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_9",
+      "kind": "calls",
+      "source": "s_8",
+      "target": "s_10",
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_10",
+      "kind": "calls",
+      "source": "s_9",
+      "target": "s_1",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_11",
+      "kind": "calls",
+      "source": "s_10",
+      "target": "s_12",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_12",
+      "kind": "calls",
+      "source": "s_10",
+      "target": "s_13",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_13",
+      "kind": "calls",
+      "source": "s_10",
+      "target": "s_1",
+      "confidence": "exact"
+    },
+    {
+      "id": "c_14",
+      "kind": "calls",
+      "source": "s_11",
+      "target": "s_1",
+      "confidence": "exact"
+    }
+  ],
+  "meta": {
+    "mode": "map",
+    "origin": "import",
+    "import_id": "imp_test",
+    "best_guess": true
+  },
+  "settings": {
+    "cost_cap_usd": 0.5,
+    "max_parallel": 4
+  }
+}
