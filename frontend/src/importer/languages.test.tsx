@@ -7,6 +7,7 @@ import App from '../App'
 import type { Flow } from '../flow/types.gen'
 import { useFlowStore } from '../store/flowStore'
 import { useUiStore } from '../store/uiStore'
+import rsMap from './fixtures/support_bot_rs.map.json'
 import tsMap from './fixtures/support_bot_ts.map.json'
 import { useImportStore } from './importStore'
 import { canRecord, notRunnableText, SUPPORTED_LANGUAGES_TEXT, unresolvedText, whyNotRunnable } from './languages'
@@ -23,6 +24,10 @@ function fakeBackend() {
     if (url === '/api/imports/imp_ts') {
       const view = { id: 'imp_ts', status: 'done', source: '/x/support_bot_ts', warnings: [], no_entry_points: false, flow: map, error: null }
       return answer(language === undefined ? view : { ...view, language })
+    }
+    if (url === '/api/imports/imp_rs') {
+      const view = { id: 'imp_rs', status: 'done', source: '/x/support_bot_rs', warnings: [], no_entry_points: false, flow: rsMap, error: null }
+      return answer({ ...view, language: 'rust' })
     }
     return answer([])
   })
@@ -103,6 +108,37 @@ describe('steps of a TypeScript map', () => {
     const python = { ...step, settings: { ...step.settings, language: undefined } } as typeof step
     expect(whyNotRunnable(step)).toBe(NOT_RUNNABLE)
     expect(whyNotRunnable(python)).toBeNull()
+  })
+})
+
+describe('steps of a Rust map', () => {
+  // backend/tests/importer/test_rust.py writes this map from samples/support_bot_rs
+  const rust = rsMap as Flow
+  const RUST_NOT_RUNNABLE = 'Rust code cannot run in pipelens yet. Only its LLM and HTTP calls can be made runnable.'
+
+  async function openRustMap() {
+    render(<App />)
+    act(() => useFlowStore.getState().load(rust, true))
+    await screen.findByRole('button', { name: 'Walkthrough' })
+  }
+
+  it('each step has the Rust badge', async () => {
+    await openRustMap()
+    expect(node('s_14').querySelector('.lang-badge')).toHaveTextContent('Rust') // main
+    expect(document.querySelectorAll('.lang-badge')).toHaveLength(rust.nodes.length)
+    expect([...document.querySelectorAll('.lang-badge')].every((b) => b.textContent === 'Rust')).toBe(true)
+    expect(SUPPORTED_LANGUAGES_TEXT).toContain('Rust (.rs)')
+  })
+
+  it('Make runnable takes its LLM and HTTP steps and refuses its functions', async () => {
+    await openRustMap()
+    const button = screen.getByRole('button', { name: 'Make runnable' })
+    select('s_13', 's_16') // classify_ticket (LLM) and fetch_order_status (HTTP)
+    expect(button).toBeEnabled()
+    select('s_2') // Bot::handle_ticket: a function
+    expect(button).toBeDisabled()
+    expect(screen.getByRole('note')).toHaveTextContent(RUST_NOT_RUNNABLE)
+    expect(notRunnableText('rust')).toBe(RUST_NOT_RUNNABLE)
   })
 })
 

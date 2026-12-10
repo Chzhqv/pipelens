@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from pipelens.importer.facts import ImportNote
-from pipelens.importer.languages.base import Manifests
+from pipelens.importer.languages.base import MAX_MANIFEST_BYTES, Manifests, read_inside  # noqa: F401  (read_inside: old import path)
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
@@ -25,7 +25,6 @@ SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 TS_SUFFIXES = (".ts", ".tsx")
 BUILT_SUFFIXES = (".js", ".jsx", ".mjs", ".cjs")
 CONFIG_NAMES = ("tsconfig.json", "jsconfig.json")
-MAX_MANIFEST_BYTES = 1_000_000
 MAX_EXTENDS = 5
 RUNNERS = frozenset(
     {"node", "tsx", "ts-node", "ts-node-esm", "ts-node-dev", "nodemon", "bun", "vite-node", "esno", "esr", "babel-node"}
@@ -33,28 +32,6 @@ RUNNERS = frozenset(
 FLAGS_WITH_VALUE = frozenset({"-r", "--require", "--import", "--loader", "--experimental-loader", "-P", "--project"})
 
 Resolved = tuple[Literal["file", "package", "missing"], str]
-
-
-def read_inside(root: Path, rel: str) -> str | None:
-    """A text file inside the project, or None.
-
-    Like `source.resolve_inside`, but for manifest files: refused if the path leaves the
-    project (`..`, an absolute path) or goes through a symlink; also refused if too big.
-    """
-    try:
-        base = root.resolve()
-        joined = Path(os.path.normpath(base / rel))
-        path = joined.resolve()
-    except (OSError, ValueError, RuntimeError):
-        return None
-    if not path.is_relative_to(base) or path != joined:  # outside, or through a symlink
-        return None
-    try:
-        if not path.is_file() or path.stat().st_size > MAX_MANIFEST_BYTES:
-            return None
-        return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
 
 
 def load_jsonc(text: str) -> object:
