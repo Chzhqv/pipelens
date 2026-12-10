@@ -1,4 +1,4 @@
-"""Document collections for the retriever node (PLAN.md section 3.7)."""
+"""Document collections for the retriever node."""
 
 from typing import Any
 

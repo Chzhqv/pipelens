@@ -1,4 +1,4 @@
-// Run endpoints (PLAN.md section 3.7). The event WebSocket is in run/socket.ts.
+// Run endpoints. The event WebSocket is in run/socket.ts.
 import type { Flow } from '../flow/types.gen'
 import { sendJson } from './client'
 

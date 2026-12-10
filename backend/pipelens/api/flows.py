@@ -1,4 +1,4 @@
-"""Saved flows: list, create, read, replace, delete (PLAN.md section 3.7).
+"""Saved flows: list, create, read, replace, delete.
 
 Only the *shape* of a flow is checked here: a half-wired flow can be saved.
 Graph errors come from POST /flows/validate and block runs, not saving.

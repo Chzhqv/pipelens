@@ -7,7 +7,7 @@ import { defineConfig } from 'vite'
 const BACKEND = process.env.PIPELENS_BACKEND ?? 'http://127.0.0.1:8000'
 const TOKEN_FILE = resolve(import.meta.dirname, '../data/token')
 
-// The backend writes a random token to data/token (PLAN.md section 3.6).
+// The backend writes a random token to data/token.
 // The proxy adds it to every /api request, so it never reaches browser JS.
 // Read on each request: the backend may create or rotate it after Vite starts.
 function token(): string | undefined {

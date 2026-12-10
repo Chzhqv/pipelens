@@ -1,4 +1,4 @@
-// Import endpoints (PLAN.md section 3.7).
+// Import endpoints.
 import type { Flow } from '../flow/types.gen'
 import type { Tour, TourStart } from '../tour/types'
 import { getJson, sendJson } from './client'

@@ -1,4 +1,4 @@
-"""Local security (PLAN.md section 3.6).
+"""Local security.
 
 pipelens can run code on this machine, so every HTTP request and WebSocket must:
 1. use a local Host name (blocks DNS rebinding),

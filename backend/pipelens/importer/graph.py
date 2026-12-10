@@ -103,7 +103,7 @@ def _build_edges(parsed: ParsedProject, index: _Index) -> list[CallEdge]:
 
 
 def _find_entry_points(parsed: ParsedProject, index: _Index) -> dict[str, list[str]]:
-    """Function id -> why it is an entry point (PLAN.md 4.1 step 5)."""
+    """Function id -> why it is an entry point."""
     roots: dict[str, list[str]] = {}
 
     def add(function_id: str, reason: str) -> None:

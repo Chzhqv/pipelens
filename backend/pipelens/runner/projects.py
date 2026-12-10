@@ -1,4 +1,4 @@
-"""Where the code of an imported project lives (PLAN.md section 4.2, point 8).
+"""Where the code of an imported project lives.
 
 The importer writes `imports_dir/<import_id>/project.json`:
     {"root": "<dir to put on sys.path>", "python_path": "<python executable>" or null}

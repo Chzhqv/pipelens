@@ -1,4 +1,4 @@
-// Flow <-> canvas conversion must not lose anything (PLAN.md M4).
+// Flow <-> canvas conversion must not lose anything.
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'

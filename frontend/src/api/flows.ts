@@ -1,4 +1,4 @@
-// Flow endpoints (PLAN.md section 3.7).
+// Flow endpoints.
 import type { Flow, FlowError } from '../flow/types.gen'
 import { getJson, sendJson } from './client'
 

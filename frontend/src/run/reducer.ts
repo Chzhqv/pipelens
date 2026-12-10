@@ -1,5 +1,5 @@
 /**
- * Turns run events into what the screen shows (PLAN.md section 3.3).
+ * Turns run events into what the screen shows.
  *
  * Events are applied strictly in `seq` order: 1, 2, 3... A duplicate or older event is
  * ignored. An event that jumps ahead is ignored too: the socket client notices and

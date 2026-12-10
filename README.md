@@ -7,8 +7,7 @@ pipelens is a local web app for LLM pipelines. It has two halves that share one 
   who calls whom, with the LLM and HTTP calls marked. Chosen steps can be turned into a pipeline
   ("Make runnable").
 
-It is made for one person on their own machine. There are no accounts. The design is in
-[PLAN.md](PLAN.md).
+It is made for one person on their own machine. There are no accounts.
 
 Read [Safety](#safety) before you run code from a project you do not know.
 

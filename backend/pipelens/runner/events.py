@@ -1,4 +1,4 @@
-"""Run events (PLAN.md section 3.3).
+"""Run events.
 
 The runner saves each event to SQLite and pushes it on the run's WebSocket.
 Exported to schema/run-events.schema.json so the frontend can be built against

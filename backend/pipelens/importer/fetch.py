@@ -4,7 +4,7 @@ A folder is read in place. A git URL is cloned (depth 1) into
 `<imports_dir>/<import_id>/src/`. Nothing from the project is ever imported or run.
 
 `<imports_dir>/<import_id>/project.json` tells the runner where the project is,
-so that "Make runnable" code nodes can import it (PLAN.md 4.2).
+so that "Make runnable" code nodes can import it.
 """
 
 from __future__ import annotations

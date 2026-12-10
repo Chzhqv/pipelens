@@ -1,4 +1,4 @@
-"""Routes for importing a Python project (PLAN.md section 3.7)."""
+"""Routes for importing a Python project."""
 
 from __future__ import annotations
 

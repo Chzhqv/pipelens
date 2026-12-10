@@ -1,4 +1,4 @@
-// The frontend side of the flow-format guard rails (PLAN.md section 1.3).
+// The frontend side of the flow-format guard rails.
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020'
