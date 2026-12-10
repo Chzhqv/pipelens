@@ -326,9 +326,15 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `generativelanguage.googleapis.com`) counts as an LLM call. rig-core is not recognised.
 - In Rust, a trait method called on a value whose type parsing cannot see (`dyn Trait`,
   `impl Trait`, or no type at all) shows every `impl` of that trait as an uncertain arrow. Inside a
-  macro (`println!`, `vec!`, ...) only a plain `name(...)` call is followed, as a likely arrow.
+  macro (`println!`, `vec!`, `try_join!`, ...) only a plain `name(...)` call and `self.method(...)`
+  are followed, as likely arrows; `user.id()` inside `sqlx::query!(...)` is not.
   Generic functions, closures, function pointers and methods on values of unknown type get no
   arrow and count as calls that could not be traced.
+- In Rust, code that a framework or a trait conversion calls for you is not reached: Axum
+  extractors (`impl FromRequestParts for AuthUser`), `IntoResponse`, `From` impls used by `?` or
+  `.into()`, serde's `Serialize`. A method of a project trait implemented for a library type
+  (`.on_constraint(...)` on a sqlx `Result`) counts as a call it could not trace. A model name
+  set at run time (`.model(&self.model)` on a request builder) is not shown.
 - **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
   can become code nodes. **Record a run** is for maps with Python code only, for now.
 - To run an imported function that needs its own packages, install them into `.venv`, or give the

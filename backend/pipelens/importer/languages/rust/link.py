@@ -524,7 +524,12 @@ class _Linker:
             self._unknown_names(node, node.start_byte, ctx)
 
     def _unknown_names(self, pattern: Node, pos: int, ctx: Context) -> None:
-        nodes = [pattern] if pattern.type == "identifier" else [n for n in rs.walk(pattern) if n.type == "identifier"]
+        """The names a pattern binds. Not the enum, variant or struct a pattern names (`Some` in
+        `Some(x)`, `E::A` in `E::A(k)`); `S { x }` binds `x`."""
+        if pattern.type == "identifier":
+            nodes = [pattern]
+        else:
+            nodes = [n for n in rs.walk(pattern) if n.type in ("identifier", "shorthand_field_identifier") and not _names_a_type(n)]
         for node in nodes:
             ctx.bindings.append((pos, rs.text(node), None, None))
 
@@ -675,9 +680,14 @@ class _Linker:
                     continue
                 after = tokens[index + 1]
                 before = tokens[index - 1].type if index > 0 else ""
-                if after.type != "token_tree" or rs.text(after)[:1] != "(" or before in (".", "::", "!"):
+                if after.type != "token_tree" or rs.text(after)[:1] != "(" or before in ("::", "!"):
                     continue
                 name = rs.text(token)
+                if before == ".":  # receiver.name( : only `self` or a local whose project type we saw
+                    site = self._macro_method(tokens, index, name, ctx)
+                    if site is not None:
+                        found.append(site)
+                    continue
                 if self._binding(ctx, name, token.start_byte)[0]:
                     continue
                 fn_id = self._inner(ctx.fn, name)
@@ -686,6 +696,18 @@ class _Linker:
                     found.append(CallSite(text=name, line=rs.line(token), targets=[_target(item[1])], via="typed"))
         found.sort(key=lambda site: site.line)
         return found
+
+    def _macro_method(self, tokens: list[Node], index: int, method: str, ctx: Context) -> CallSite | None:
+        """`self.m(` written in a macro's arguments (`try_join!(self.a(), self.b())`) inside an `impl`:
+        that type's method, as outside a macro, but always likely. Nothing for other receivers or chains."""
+        if index < 2 or ctx.self_type is None:
+            return None
+        receiver = tokens[index - 2]
+        if receiver.type != "self" or (index >= 3 and tokens[index - 3].type in (".", "::")):
+            return None
+        site = CallSite(text=f"self.{method}", line=rs.line(tokens[index]), targets=[], via="unresolved")
+        site = self._method_call(site, ctx.self_type, method, "typed")
+        return site if site.targets else None
 
     # ------------------------------------------------------------------ LLM and HTTP calls
 
@@ -909,6 +931,16 @@ def _child_folder(file: str, scope: Scope, is_root: bool) -> str:
     stem = posixpath.basename(file).removesuffix(".rs")
     own = folder if (is_root or stem == "mod") else posixpath.join(folder, stem)
     return posixpath.join(own, *scope) if (own or scope) else ""
+
+
+def _names_a_type(node: Node) -> bool:
+    """Is this identifier in a pattern the enum, variant or struct it matches (not a bound name)?"""
+    parent = node.parent
+    if parent is None:
+        return False
+    if parent.type in ("scoped_identifier", "scoped_type_identifier"):
+        return True
+    return parent.type in ("tuple_struct_pattern", "struct_pattern") and parent.child_by_field_name("type") == node
 
 
 def _target(fn_id: str) -> str:

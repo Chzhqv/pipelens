@@ -4,6 +4,9 @@
    the file's top-level code.
 2. `new Foo(...).method()` calls Foo's own method.
 3. An HTTP or WebSocket call to a known model API host is an LLM call.
+4. Rust: `self.method()` inside a macro's arguments (`try_join!(self.a(), self.b())`) is followed.
+5. Rust: the enum or struct a pattern names (`Some` in `if let Some(x)`) is not a bound name, and
+   `S { x }` binds `x`.
 
 Nothing is installed or run: the importer only reads files.
 """
@@ -120,3 +123,67 @@ def test_calls_to_model_api_hosts_are_llm_calls(tmp_path):
         (8, "llm_call", "ws", "api.openai.com",
          {"model": "gpt-4o-realtime-preview", "url": "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview"}),
     ]
+
+
+# --------------------------------------------------------------------------- Rust (stage 3 trial, part 2)
+
+RS_CARGO = '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n'
+
+
+def _rust_graph(tmp_path, files: dict[str, str]):
+    return facts_of(write_project(tmp_path / "demo", {"Cargo.toml": RS_CARGO, **files}))
+
+
+def _rust_calls(graph, qualname: str) -> list[tuple[str, str, list[str]]]:
+    function = next(f for f in graph.functions if f.qualname == qualname)
+    return [(c.text, c.via, [t.split(":", 2)[2] for t in c.targets]) for c in function.calls]
+
+
+def test_rust_self_method_calls_inside_macro_arguments(tmp_path):
+    graph = _rust_graph(
+        tmp_path,
+        {
+            "src/lib.rs": (  # a library: its pub functions are the starts
+                "pub struct Writer;\n"
+                "impl Writer {\n"
+                "    async fn title(&self) -> u8 { 1 }\n"
+                "    async fn body(&self) -> u8 { 2 }\n"
+                "    fn other(&self) -> u8 { 3 }\n"
+                "    pub async fn all(&self, w: Writer) -> u8 {\n"
+                "        let (a, b) = tokio::try_join!(self.title(), self.body()).unwrap();\n"
+                "        println!(\"{} {} {}\", w.other(), self.missing(), self.inner.other());\n"
+                "        a + b\n"
+                "    }\n"
+                "}\n"
+            ),
+        },
+    )
+    typed = [c for c in _rust_calls(graph, "Writer::all") if c[1] == "typed"]
+    assert typed == [
+        ("self.title", "typed", ["Writer::title"]),
+        ("self.body", "typed", ["Writer::body"]),
+    ]  # w.other(): not self; self.missing(): no such method; self.inner.other(): a chain
+
+
+def test_rust_pattern_names_do_not_hide_variants(tmp_path):
+    graph = _rust_graph(
+        tmp_path,
+        {
+            "src/main.rs": (
+                "struct Pair { left: u8 }\n"
+                "fn left(x: u8) -> u8 { x }\n"
+                "fn wrap(v: Option<u8>, p: Pair) -> Option<u8> {\n"
+                "    if let Some(x) = v {\n"
+                "        return Some(x);\n"
+                "    }\n"
+                "    let Pair { left } = p;\n"
+                "    left(1);\n"
+                "    None\n"
+                "}\n"
+                "fn main() { wrap(None, Pair { left: 1 }); }\n"
+            ),
+        },
+    )
+    sites = _rust_calls(graph, "wrap")
+    assert ("Some", "name", []) in sites  # the variant, not a bound name
+    assert ("left", "unresolved", []) in sites  # `left` is bound by the struct pattern: not the function
