@@ -1,0 +1,16 @@
+[package]
+name = "support-bot-rs"
+version = "0.1.0"
+edition = "2021"
+description = "A tiny customer-support bot (sample project for the pipelens importer)."
+publish = false
+
+[[bin]]
+name = "support-bot"
+path = "src/main.rs"
+
+[dependencies]
+async-openai = "0.43"
+reqwest = { version = "0.13", features = ["json"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

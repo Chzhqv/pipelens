@@ -66,7 +66,7 @@ def test_lookup_by_extension():
     assert isinstance(python, PythonAdapter)
     assert isinstance(python, LanguageAdapter)  # the class meets the protocol
     assert languages.language_of("src/a/b.py") == "python"
-    assert languages.extensions() == [".cjs", ".js", ".jsx", ".mjs", ".py", ".ts", ".tsx"]
+    assert languages.extensions() == [".cjs", ".js", ".jsx", ".mjs", ".py", ".rs", ".ts", ".tsx"]
     assert languages.files_word() == "source"
 
 

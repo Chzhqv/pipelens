@@ -1,0 +1,1194 @@
+{
+  "project": "support_bot_rs",
+  "modules": [
+    {
+      "id": "mod:rs:src/bot.rs",
+      "name": "support_bot::bot",
+      "file": "src/bot.rs",
+      "docstring": "The bot: one ticket in, one reply out.",
+      "imports": {
+        "Category": "crate::llm::classify::Category",
+        "OpenAIConfig": "async_openai::config::OpenAIConfig",
+        "classify_ticket": "crate::llm::classify::classify_ticket",
+        "route": "crate::handlers::route"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/faq.rs",
+      "name": "support_bot::faq",
+      "file": "src/faq.rs",
+      "docstring": "Plain keyword search over the FAQ list.",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/handlers/billing.rs",
+      "name": "support_bot::handlers::billing",
+      "file": "src/handlers/billing.rs",
+      "docstring": "Billing questions.",
+      "imports": {
+        "Bot": "crate::bot::Bot",
+        "Error": "crate::bot::Error",
+        "Handler": "super::Handler",
+        "build_reply": "crate::llm::answer::build_reply"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/handlers/mod.rs",
+      "name": "support_bot::handlers",
+      "file": "src/handlers/mod.rs",
+      "docstring": "Pick a handler for each category.\n\n`route` matches the category to a handler type, and `run` calls it through the `Handler`\ntrait. Reading the code, a parser cannot tell which handler `run` calls, so the importer\nshows that call as uncertain, with the three handlers as options.",
+      "imports": {
+        "Bot": "crate::bot::Bot",
+        "Category": "crate::llm::classify::Category",
+        "Error": "crate::bot::Error"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/handlers/other.rs",
+      "name": "support_bot::handlers::other",
+      "file": "src/handlers/other.rs",
+      "docstring": "Anything else.",
+      "imports": {
+        "Bot": "crate::bot::Bot",
+        "Error": "crate::bot::Error",
+        "Handler": "super::Handler",
+        "build_reply": "crate::llm::answer::build_reply"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/handlers/shipping.rs",
+      "name": "support_bot::handlers::shipping",
+      "file": "src/handlers/shipping.rs",
+      "docstring": "Shipping questions, with the live order status.",
+      "imports": {
+        "Bot": "crate::bot::Bot",
+        "Error": "crate::bot::Error",
+        "Handler": "super::Handler",
+        "build_reply": "crate::llm::answer::build_reply",
+        "fetch_order_status": "crate::tools::fetch_order_status",
+        "find_order_id": "crate::tools::find_order_id"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/llm/answer.rs",
+      "name": "support_bot::llm::answer",
+      "file": "src/llm/answer.rs",
+      "docstring": "Write the reply to the customer, with a plain HTTP call to the model API.",
+      "imports": {
+        "Error": "crate::bot::Error",
+        "Value": "serde_json::Value",
+        "faq": "crate::faq",
+        "json": "serde_json::json"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/llm/classify.rs",
+      "name": "support_bot::llm::classify",
+      "file": "src/llm/classify.rs",
+      "docstring": "Decide what a ticket is about.",
+      "imports": {
+        "Client": "async_openai::Client",
+        "Error": "crate::bot::Error",
+        "OpenAIConfig": "async_openai::config::OpenAIConfig",
+        "Value": "serde_json::Value",
+        "json": "serde_json::json"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/llm/mod.rs",
+      "name": "support_bot::llm",
+      "file": "src/llm/mod.rs",
+      "docstring": "The two model calls: classify the ticket, then write the reply.",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/main.rs",
+      "name": "support_bot",
+      "file": "src/main.rs",
+      "docstring": "A tiny customer-support bot (sample project for the pipelens importer).",
+      "imports": {
+        "Bot": "bot::Bot"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:rs:src/tools.rs",
+      "name": "support_bot::tools",
+      "file": "src/tools.rs",
+      "docstring": "Calls to other services.",
+      "imports": {
+        "Error": "crate::bot::Error",
+        "Value": "serde_json::Value"
+      },
+      "entry_calls": []
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "id": "fn:rs:src/bot.rs:Bot::new",
+      "module": "support_bot::bot",
+      "qualname": "Bot::new",
+      "name": "new",
+      "kind": "method",
+      "args": [],
+      "optional_args": [],
+      "docstring": "Make the clients. Keys come from environment variables.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": false,
+      "file": "src/bot.rs",
+      "line": 19,
+      "end_line": 24,
+      "calls": [
+        {
+          "text": "async_openai::Client::new",
+          "line": 21,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "reqwest::Client::new",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/bot.rs:Bot::handle_ticket",
+      "module": "support_bot::bot",
+      "qualname": "Bot::handle_ticket",
+      "name": "handle_ticket",
+      "kind": "method",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Classify one ticket and send it to the right handler.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": true,
+      "file": "src/bot.rs",
+      "line": 27,
+      "end_line": 31,
+      "calls": [
+        {
+          "text": "classify_ticket",
+          "line": 28,
+          "targets": [
+            "rs:src/llm/classify.rs:classify_ticket"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "self.log",
+          "line": 29,
+          "targets": [
+            "rs:src/bot.rs:Bot::log"
+          ],
+          "via": "self"
+        },
+        {
+          "text": "route",
+          "line": 30,
+          "targets": [
+            "rs:src/handlers/mod.rs:route"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/bot.rs:Bot::log",
+      "module": "support_bot::bot",
+      "qualname": "Bot::log",
+      "name": "log",
+      "kind": "method",
+      "args": [
+        "category",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Note the decision on stderr.",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/bot.rs",
+      "line": 34,
+      "end_line": 36,
+      "calls": []
+    },
+    {
+      "id": "fn:rs:src/faq.rs:search",
+      "module": "support_bot::faq",
+      "qualname": "search",
+      "name": "search",
+      "kind": "function",
+      "args": [
+        "question"
+      ],
+      "optional_args": [],
+      "docstring": "Return the FAQ answers that share the most words with the question.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": false,
+      "file": "src/faq.rs",
+      "line": 10,
+      "end_line": 19,
+      "calls": [
+        {
+          "text": "question.to_lowercase().split_whitespace().map().collect",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.to_lowercase().split_whitespace().map",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.to_lowercase().split_whitespace",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.to_lowercase",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "FAQ.iter().map().filter().collect",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "FAQ.iter().map().filter",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "FAQ.iter().map",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "FAQ.iter",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "score",
+          "line": 14,
+          "targets": [
+            "rs:src/faq.rs:score"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "scored.sort_by",
+          "line": 17,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "b.0.cmp",
+          "line": 17,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.into_iter().take().map().collect",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.into_iter().take().map",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.into_iter().take",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "scored.into_iter",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/faq.rs:score",
+      "module": "support_bot::faq",
+      "qualname": "score",
+      "name": "score",
+      "kind": "function",
+      "args": [
+        "words",
+        "faq_question"
+      ],
+      "optional_args": [],
+      "docstring": "How many words of the question the FAQ entry shares.",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/faq.rs",
+      "line": 22,
+      "end_line": 24,
+      "calls": [
+        {
+          "text": "faq_question.split_whitespace().filter().count",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "faq_question.split_whitespace().filter",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "faq_question.split_whitespace",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "words.iter().any",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "words.iter",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/handlers/billing.rs:Billing::handle",
+      "module": "support_bot::handlers::billing",
+      "qualname": "Billing::handle",
+      "name": "handle",
+      "kind": "method",
+      "args": [
+        "bot",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers/billing.rs",
+      "line": 11,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "build_reply",
+          "line": 12,
+          "targets": [
+            "rs:src/llm/answer.rs:build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/handlers/mod.rs:route",
+      "module": "support_bot::handlers",
+      "qualname": "route",
+      "name": "route",
+      "kind": "function",
+      "args": [
+        "category",
+        "bot",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Run the handler that belongs to the category.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": true,
+      "file": "src/handlers/mod.rs",
+      "line": 20,
+      "end_line": 26,
+      "calls": [
+        {
+          "text": "run",
+          "line": 22,
+          "targets": [
+            "rs:src/handlers/mod.rs:run"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "run",
+          "line": 23,
+          "targets": [
+            "rs:src/handlers/mod.rs:run"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "run",
+          "line": 24,
+          "targets": [
+            "rs:src/handlers/mod.rs:run"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/handlers/mod.rs:run",
+      "module": "support_bot::handlers",
+      "qualname": "run",
+      "name": "run",
+      "kind": "function",
+      "args": [
+        "handler",
+        "bot",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Call one handler.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers/mod.rs",
+      "line": 29,
+      "end_line": 31,
+      "calls": [
+        {
+          "text": "handler.handle",
+          "line": 30,
+          "targets": [
+            "rs:src/handlers/billing.rs:Billing::handle",
+            "rs:src/handlers/other.rs:Other::handle",
+            "rs:src/handlers/shipping.rs:Shipping::handle"
+          ],
+          "via": "dynamic"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/handlers/other.rs:Other::handle",
+      "module": "support_bot::handlers::other",
+      "qualname": "Other::handle",
+      "name": "handle",
+      "kind": "method",
+      "args": [
+        "bot",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers/other.rs",
+      "line": 11,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "build_reply",
+          "line": 12,
+          "targets": [
+            "rs:src/llm/answer.rs:build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
+      "module": "support_bot::handlers::shipping",
+      "qualname": "Shipping::handle",
+      "name": "handle",
+      "kind": "method",
+      "args": [
+        "bot",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers/shipping.rs",
+      "line": 12,
+      "end_line": 18,
+      "calls": [
+        {
+          "text": "find_order_id",
+          "line": 13,
+          "targets": [
+            "rs:src/tools.rs:find_order_id"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "fetch_order_status",
+          "line": 14,
+          "targets": [
+            "rs:src/tools.rs:fetch_order_status"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "\"unknown\".to_string",
+          "line": 15,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "build_reply",
+          "line": 17,
+          "targets": [
+            "rs:src/llm/answer.rs:build_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/llm/answer.rs:build_reply",
+      "module": "support_bot::llm::answer",
+      "qualname": "build_reply",
+      "name": "build_reply",
+      "kind": "function",
+      "args": [
+        "http",
+        "question",
+        "context"
+      ],
+      "optional_args": [],
+      "docstring": "Answer a question using the FAQ and any extra context.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": true,
+      "file": "src/llm/answer.rs",
+      "line": 11,
+      "end_line": 30,
+      "calls": [
+        {
+          "text": "faq::search().join",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "faq::search",
+          "line": 12,
+          "targets": [
+            "rs:src/faq.rs:search"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "std::env::var",
+          "line": 13,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post().header().header().json().send()?.json",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post().header().header().json().send",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post().header().header().json",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post().header().header",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post().header",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.post",
+          "line": 20,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Ok",
+          "line": 29,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response[\"content\"][0][\"text\"].as_str().unwrap_or_default().to_string",
+          "line": 29,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response[\"content\"][0][\"text\"].as_str().unwrap_or_default",
+          "line": 29,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response[\"content\"][0][\"text\"].as_str",
+          "line": 29,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/llm/classify.rs:Category::from_reply",
+      "module": "support_bot::llm::classify",
+      "qualname": "Category::from_reply",
+      "name": "from_reply",
+      "kind": "method",
+      "args": [
+        "reply"
+      ],
+      "optional_args": [],
+      "docstring": "Turn the model's reply into a known category.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": false,
+      "file": "src/llm/classify.rs",
+      "line": 21,
+      "end_line": 27,
+      "calls": [
+        {
+          "text": "reply.trim().trim_end_matches().to_lowercase().as_str",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "reply.trim().trim_end_matches().to_lowercase",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "reply.trim().trim_end_matches",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "reply.trim",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/llm/classify.rs:classify_ticket",
+      "module": "support_bot::llm::classify",
+      "qualname": "classify_ticket",
+      "name": "classify_ticket",
+      "kind": "function",
+      "args": [
+        "client",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Ask a model which category a ticket belongs to.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": true,
+      "file": "src/llm/classify.rs",
+      "line": 40,
+      "end_line": 52,
+      "calls": [
+        {
+          "text": "client.chat().create_byot",
+          "line": 49,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "client.chat",
+          "line": 49,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response[\"choices\"][0][\"message\"][\"content\"].as_str().unwrap_or",
+          "line": 50,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response[\"choices\"][0][\"message\"][\"content\"].as_str",
+          "line": 50,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Ok",
+          "line": 51,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Category::from_reply",
+          "line": 51,
+          "targets": [
+            "rs:src/llm/classify.rs:Category::from_reply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/main.rs:main",
+      "module": "support_bot",
+      "qualname": "main",
+      "name": "main",
+      "kind": "function",
+      "args": [],
+      "optional_args": [],
+      "docstring": "Read a ticket from the command line, print the reply and exit.",
+      "decorators": [
+        "tokio::main"
+      ],
+      "is_async": true,
+      "file": "src/main.rs",
+      "line": 13,
+      "end_line": 28,
+      "calls": [
+        {
+          "text": "std::env::args().skip().collect",
+          "line": 14,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "std::env::args().skip",
+          "line": 14,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "std::env::args",
+          "line": 14,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "args.is_empty",
+          "line": 15,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "\"Where is my order 1234?\".to_string",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "args.join",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Bot::new",
+          "line": 20,
+          "targets": [
+            "rs:src/bot.rs:Bot::new"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "bot.handle_ticket",
+          "line": 21,
+          "targets": [
+            "rs:src/bot.rs:Bot::handle_ticket"
+          ],
+          "via": "typed"
+        },
+        {
+          "text": "std::process::exit",
+          "line": 25,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/tools.rs:find_order_id",
+      "module": "support_bot::tools",
+      "qualname": "find_order_id",
+      "name": "find_order_id",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Pick the first number out of a ticket.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": false,
+      "file": "src/tools.rs",
+      "line": 10,
+      "end_line": 21,
+      "calls": [
+        {
+          "text": "text.chars().skip_while().take_while().collect",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "text.chars().skip_while().take_while",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "text.chars().skip_while",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "text.chars",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "c.is_ascii_digit",
+          "line": 13,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "c.is_ascii_digit",
+          "line": 14,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "digits.is_empty",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Some",
+          "line": 19,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:rs:src/tools.rs:fetch_order_status",
+      "module": "support_bot::tools",
+      "qualname": "fetch_order_status",
+      "name": "fetch_order_status",
+      "kind": "function",
+      "args": [
+        "http",
+        "order_id"
+      ],
+      "optional_args": [],
+      "docstring": "Ask the order service where an order is.",
+      "decorators": [
+        "pub"
+      ],
+      "is_async": true,
+      "file": "src/tools.rs",
+      "line": 24,
+      "end_line": 28,
+      "calls": [
+        {
+          "text": "http.get().send()?.error_for_status()?.json",
+          "line": 26,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.get().send()?.error_for_status",
+          "line": 26,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.get().send",
+          "line": 26,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "http.get",
+          "line": 26,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "Ok",
+          "line": 27,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "order[\"status\"].as_str().unwrap_or().to_string",
+          "line": 27,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "order[\"status\"].as_str().unwrap_or",
+          "line": 27,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "order[\"status\"].as_str",
+          "line": 27,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    }
+  ],
+  "external_calls": [
+    {
+      "id": "call:rs:src/llm/answer.rs:build_reply#1",
+      "kind": "llm_call",
+      "library": "reqwest",
+      "api": "api.anthropic.com",
+      "function": "fn:rs:src/llm/answer.rs:build_reply",
+      "file": "src/llm/answer.rs",
+      "line": 20,
+      "end_line": 21,
+      "kwargs": {
+        "method": "POST",
+        "model": "claude-haiku-5-5",
+        "url": "https://api.anthropic.com/v1/messages"
+      }
+    },
+    {
+      "id": "call:rs:src/llm/classify.rs:classify_ticket#1",
+      "kind": "llm_call",
+      "library": "async-openai",
+      "api": "chat.create_byot",
+      "function": "fn:rs:src/llm/classify.rs:classify_ticket",
+      "file": "src/llm/classify.rs",
+      "line": 49,
+      "end_line": 49,
+      "kwargs": {
+        "model": "gpt-4o-mini"
+      }
+    },
+    {
+      "id": "call:rs:src/tools.rs:fetch_order_status#1",
+      "kind": "http_call",
+      "library": "reqwest",
+      "api": "get",
+      "function": "fn:rs:src/tools.rs:fetch_order_status",
+      "file": "src/tools.rs",
+      "line": 26,
+      "end_line": 26,
+      "kwargs": {
+        "method": "GET"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "caller": "fn:rs:src/bot.rs:Bot::handle_ticket",
+      "callee": "fn:rs:src/llm/classify.rs:classify_ticket",
+      "line": 28,
+      "text": "classify_ticket",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/bot.rs:Bot::handle_ticket",
+      "callee": "fn:rs:src/bot.rs:Bot::log",
+      "line": 29,
+      "text": "self.log",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/bot.rs:Bot::handle_ticket",
+      "callee": "fn:rs:src/handlers/mod.rs:route",
+      "line": 30,
+      "text": "route",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/faq.rs:search",
+      "callee": "fn:rs:src/faq.rs:score",
+      "line": 14,
+      "text": "score",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/billing.rs:Billing::handle",
+      "callee": "fn:rs:src/llm/answer.rs:build_reply",
+      "line": 12,
+      "text": "build_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:route",
+      "callee": "fn:rs:src/handlers/mod.rs:run",
+      "line": 22,
+      "text": "run",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:route",
+      "callee": "fn:rs:src/handlers/mod.rs:run",
+      "line": 23,
+      "text": "run",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:route",
+      "callee": "fn:rs:src/handlers/mod.rs:run",
+      "line": 24,
+      "text": "run",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:run",
+      "callee": "fn:rs:src/handlers/billing.rs:Billing::handle",
+      "line": 30,
+      "text": "handler.handle",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:run",
+      "callee": "fn:rs:src/handlers/other.rs:Other::handle",
+      "line": 30,
+      "text": "handler.handle",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:rs:src/handlers/mod.rs:run",
+      "callee": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
+      "line": 30,
+      "text": "handler.handle",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:rs:src/handlers/other.rs:Other::handle",
+      "callee": "fn:rs:src/llm/answer.rs:build_reply",
+      "line": 12,
+      "text": "build_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
+      "callee": "fn:rs:src/tools.rs:find_order_id",
+      "line": 13,
+      "text": "find_order_id",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
+      "callee": "fn:rs:src/tools.rs:fetch_order_status",
+      "line": 14,
+      "text": "fetch_order_status",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
+      "callee": "fn:rs:src/llm/answer.rs:build_reply",
+      "line": 17,
+      "text": "build_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/llm/answer.rs:build_reply",
+      "callee": "fn:rs:src/faq.rs:search",
+      "line": 12,
+      "text": "faq::search",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/llm/classify.rs:classify_ticket",
+      "callee": "fn:rs:src/llm/classify.rs:Category::from_reply",
+      "line": 51,
+      "text": "Category::from_reply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/main.rs:main",
+      "callee": "fn:rs:src/bot.rs:Bot::new",
+      "line": 20,
+      "text": "Bot::new",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:rs:src/main.rs:main",
+      "callee": "fn:rs:src/bot.rs:Bot::handle_ticket",
+      "line": 21,
+      "text": "bot.handle_ticket",
+      "confidence": "likely"
+    }
+  ],
+  "roots": [
+    {
+      "function": "fn:rs:src/main.rs:main",
+      "reasons": [
+        "main() function",
+        "Cargo [[bin]] 'support-bot'",
+        "async main (#[tokio::main])"
+      ]
+    }
+  ],
+  "no_entry_points": false,
+  "warnings": []
+}
