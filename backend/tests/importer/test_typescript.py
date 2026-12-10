@@ -294,7 +294,7 @@ def test_llm_and_http_libraries(tmp_path):
                 "const OpenAI = require('openai');\n"
                 "const api = axios.create({ baseURL: 'https://x.test' });\n"
                 "export async function all(client: Anthropic) {\n"
-                "  await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 10, apiKey: 'not-a-real-value' });\n"
+                "  await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 10, apiKey: process.env.KEY });\n"
                 "  await axios.post('https://x.test/a', {});\n"
                 "  await api.get('/b');\n"
                 "  await new ChatOpenAI({ model: 'gpt-4o' }).invoke('hi');\n"
