@@ -127,3 +127,19 @@
 .toast { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 6px; background: Canvas; color: CanvasText; border: 1px solid #8888; box-shadow: 0 4px 12px #0004; }
 .toast-error { border-left: 4px solid #cf222e; }
 .toast-info { border-left: 4px solid #1a7f37; }
+
+/* Walkthrough. */
+.tour-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid #8884; }
+.tour-bar input[type='range'] { flex: 1; min-width: 120px; max-width: 320px; }
+.tour-count { min-width: 8ch; font-variant-numeric: tabular-nums; }
+.tour-cut { flex-basis: 100%; margin: 0; color: #9a6700; }
+.tour-note { padding: 6px 8px; background: color-mix(in srgb, #d4a72c 30%, Canvas); border-left: 4px solid #d4a72c; }
+.tour-crumbs { font-family: ui-monospace, monospace; opacity: 0.8; overflow-wrap: anywhere; }
+.tour-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.tour-badge { padding: 1px 6px; border-radius: 8px; border: 1px solid #9a6700; color: #9a6700; font-size: 11px; }
+.node-tour-active { border-color: #0969da; box-shadow: 0 0 0 2px #0969da; }
+.node-tour-visited { background: color-mix(in srgb, #0969da 8%, Canvas); }
+.edge-tour-active .react-flow__edge-path { stroke: #0969da; stroke-width: 2.5; }
+.edge-tour-visited .react-flow__edge-path { stroke: color-mix(in srgb, #0969da 55%, #888); }
+.tour-dot circle { fill: #0969da; }
+.source-line.focus { background: color-mix(in srgb, #0969da 30%, Canvas); font-weight: 600; }

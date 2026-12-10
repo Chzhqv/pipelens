@@ -19,6 +19,8 @@ import { useRunStore } from './run/runStore'
 import { reopenLastFlow } from './store/flowActions'
 import { useFlowStore } from './store/flowStore'
 import { useUiStore } from './store/uiStore'
+import { TourBar } from './tour/TourBar'
+import { TourPanel } from './tour/TourPanel'
 import { useShortcuts } from './useShortcuts'
 import { useUnloadWarning } from './useUnloadWarning'
 
@@ -47,12 +49,14 @@ export default function App() {
         <Palette disabled={readOnly} />
         <div className="center">
           <MapBanner />
+          <TourBar />
           <Canvas readOnly={readOnly} />
         </div>
         <aside className="sidebar">
           {!readOnly && <SettingsPanel />}
           <ProblemsPanel />
           <RunPanel />
+          <TourPanel />
           <SourcePanel />
         </aside>
       </div>

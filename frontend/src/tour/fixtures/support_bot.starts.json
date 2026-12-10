@@ -1,0 +1,84 @@
+[
+  {
+    "function": "fn:support_bot.main.main",
+    "node_id": "s_5",
+    "label": "main (support_bot/main.py)",
+    "reasons": [
+      "project script 'support-bot'",
+      "run by support_bot/main.py as a script",
+      "main() function"
+    ]
+  },
+  {
+    "function": "fn:support_bot.answer.build_reply",
+    "node_id": "s_1",
+    "label": "build_reply (support_bot/answer.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.classify.classify_ticket",
+    "node_id": "s_2",
+    "label": "classify_ticket (support_bot/classify.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.classify._normalise",
+    "node_id": "s_3",
+    "label": "_normalise (support_bot/classify.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.main.handle_ticket",
+    "node_id": "s_4",
+    "label": "handle_ticket (support_bot/main.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.retrieve.load_faq",
+    "node_id": "s_6",
+    "label": "load_faq (support_bot/retrieve.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.retrieve.search",
+    "node_id": "s_7",
+    "label": "search (support_bot/retrieve.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.router.route",
+    "node_id": "s_8",
+    "label": "route (support_bot/router.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.router.handle_billing",
+    "node_id": "s_9",
+    "label": "handle_billing (support_bot/router.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.router.handle_shipping",
+    "node_id": "s_10",
+    "label": "handle_shipping (support_bot/router.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.router.handle_other",
+    "node_id": "s_11",
+    "label": "handle_other (support_bot/router.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.tools.find_order_id",
+    "node_id": "s_12",
+    "label": "find_order_id (support_bot/tools.py)",
+    "reasons": []
+  },
+  {
+    "function": "fn:support_bot.tools.fetch_order_status",
+    "node_id": "s_13",
+    "label": "fetch_order_status (support_bot/tools.py)",
+    "reasons": []
+  }
+]

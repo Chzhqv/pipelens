@@ -1,5 +1,6 @@
 // Import endpoints (PLAN.md section 3.7).
 import type { Flow } from '../flow/types.gen'
+import type { Tour, TourStart } from '../tour/types'
 import { getJson, sendJson } from './client'
 
 export interface ImportRequest {
@@ -36,3 +37,6 @@ export const getSource = (id: string, file: string, start: number, end: number) 
   getJson<SourceLines>(`${importPath(id)}/source?${new URLSearchParams({ file, start: `${start}`, end: `${end}` })}`)
 export const makeRunnable = (id: string, stepIds: string[]) =>
   sendJson<Flow>('POST', `${importPath(id)}/make-runnable`, { step_ids: stepIds })
+export const getTourStarts = (id: string) => getJson<TourStart[]>(`${importPath(id)}/tour/starts`)
+export const getTour = (id: string, start: string) =>
+  getJson<Tour>(`${importPath(id)}/tour?${new URLSearchParams({ start })}`)

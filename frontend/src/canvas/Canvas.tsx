@@ -4,19 +4,25 @@ import {
   type Connection,
   Controls,
   type IsValidConnection,
+  type NodeMouseHandler,
   type OnConnectEnd,
   ReactFlow,
   useReactFlow,
+  useViewportStore,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { type DragEvent, useMemo } from 'react'
+import { type DragEvent, useEffect, useMemo } from 'react'
 import type { CanvasEdge, CanvasNode } from '../flow/convert'
 import { PIPELINE_NODE_TYPES, type PipelineNodeType } from '../flow/model'
 import { useToastStore } from '../notify/toastStore'
 import { useRunStore } from '../run/runStore'
 import { useFlowStore } from '../store/flowStore'
+import { firstStopIn, outsideView } from '../tour/player'
+import { prefersLessMotion } from '../tour/reducedMotion'
+import { useTourStore } from '../tour/tourStore'
 import { connectionProblem, refusalReason } from './connect'
 import { styleEdges } from './edgeStyle'
+import { edgeTypes } from './edgeTypes'
 import { EmptyHint } from './EmptyHint'
 import { nodeTypes } from './nodeTypes'
 import { DRAG_TYPE } from './Palette'
@@ -51,7 +57,37 @@ function useStyledEdges(): CanvasEdge[] {
   const problems = useFlowStore((s) => s.problems)
   const flowId = useFlowStore((s) => s.doc.id)
   const runNodes = useRunStore((s) => (s.flowId === flowId ? s.view.nodes : undefined))
-  return useMemo(() => styleEdges(edges, problems, runNodes), [edges, problems, runNodes])
+  const place = useTourStore((s) => s.place)
+  return useMemo(() => styleEdges(edges, problems, runNodes, place ?? undefined), [edges, problems, runNodes, place])
+}
+
+/** During a walkthrough, clicking a box jumps to the first stop in it, if there is one. */
+const onNodeClick: NodeMouseHandler<CanvasNode> = (_event, node) => {
+  const { tour, jump } = useTourStore.getState()
+  if (!tour) return
+  const index = firstStopIn(tour, node.id)
+  if (index >= 0) jump(index + 1)
+}
+
+/** With Follow on, move the view to the active box when it is not wholly visible. */
+function TourFollow() {
+  const active = useTourStore((s) => (s.follow ? s.place?.activeNode : undefined))
+  const at = useTourStore((s) => s.at)
+  const width = useViewportStore((s) => s.width)
+  const height = useViewportStore((s) => s.height)
+  const { getInternalNode, getViewport, setCenter } = useReactFlow()
+  useEffect(() => {
+    if (!active || !width || !height) return
+    const node = getInternalNode(active)
+    if (!node) return
+    const { x, y } = node.internals.positionAbsolute
+    const viewport = getViewport()
+    const box = { x, y, width: node.measured.width ?? 0, height: node.measured.height ?? 0 }
+    if (!outsideView(box, viewport, { width, height })) return
+    void setCenter(x + box.width / 2, y + box.height / 2, { zoom: viewport.zoom, duration: prefersLessMotion() ? 0 : 400 })
+    // `at`: check again on every stop, the user may have moved the view.
+  }, [active, at, width, height, getInternalNode, getViewport, setCenter])
+  return null
 }
 
 function useDropNode() {
@@ -79,6 +115,8 @@ export function Canvas({ readOnly }: { readOnly: boolean }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodeClick={onNodeClick}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStart={pushHistory}
@@ -94,6 +132,7 @@ export function Canvas({ readOnly }: { readOnly: boolean }) {
       >
         <Background />
         <Controls showInteractive={false} />
+        <TourFollow />
       </ReactFlow>
       <EmptyHint />
     </div>

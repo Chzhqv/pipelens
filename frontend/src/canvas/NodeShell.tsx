@@ -7,6 +7,7 @@ import { NODE_TITLES } from '../flow/newNode'
 import type { Port } from '../flow/types.gen'
 import { useNodeRun } from '../run/useNodeRun'
 import { useFlowStore } from '../store/flowStore'
+import { useTourStore } from '../tour/tourStore'
 import { RunBadge } from './RunBadge'
 
 function PortRow({ port, side }: { port: Port; side: 'in' | 'out' }) {
@@ -35,23 +36,39 @@ function useProblemText(nodeId: string): string {
   )
 }
 
-/** A soft ring that grows and fades while the node runs. */
-function Pulse() {
+/** A soft ring that grows and fades: over and over while the node runs, once per walkthrough stop. */
+function Pulse({ once = false }: { once?: boolean }) {
   return (
     <motion.span
       className="pulse-ring"
       data-testid="pulse"
       initial={{ opacity: 0.9, scale: 1 }}
       animate={{ opacity: 0, scale: 1.12 }}
-      transition={{ duration: 1.1, repeat: Infinity }}
+      transition={{ duration: 1.1, repeat: once ? 0 : Infinity }}
     />
   )
+}
+
+/** "active" (with the current stop number) or "visited" while a walkthrough is open, else null. */
+function useTourMark(nodeId: string): { active: number } | 'visited' | null {
+  const active = useTourStore((s) => (s.place?.activeNode === nodeId ? s.at : -1))
+  const visited = useTourStore((s) => s.place?.visitedNodes.has(nodeId) ?? false)
+  if (active >= 0) return { active }
+  return visited ? 'visited' : null
 }
 
 export function NodeShell({ node, children }: { node: FlowNode; children?: ReactNode }) {
   const problem = useProblemText(node.id)
   const run = useNodeRun(node.id)
-  const classes = ['node', `node-type-${node.type}`, problem && 'node-invalid', run && `node-${run.status}`]
+  const tour = useTourMark(node.id)
+  const classes = [
+    'node',
+    `node-type-${node.type}`,
+    problem && 'node-invalid',
+    run && `node-${run.status}`,
+    tour === 'visited' && 'node-tour-visited',
+    tour && tour !== 'visited' && 'node-tour-active',
+  ]
   return (
     <div
       className={classes.filter(Boolean).join(' ')}
@@ -70,6 +87,7 @@ export function NodeShell({ node, children }: { node: FlowNode; children?: React
       {problem && <div className="node-problem">{problem}</div>}
       {run && <RunBadge run={run} />}
       {run?.status === 'running' && <Pulse />}
+      {tour && tour !== 'visited' && <Pulse key={tour.active} once />}
     </div>
   )
 }
