@@ -1,0 +1,224 @@
+{
+  "$defs": {
+    "TourStop": {
+      "description": "One step of the walkthrough. The dot moves, or stays, once per stop.",
+      "properties": {
+        "n": {
+          "description": "1, 2, 3...",
+          "title": "N",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "enter",
+            "external",
+            "return"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "function": {
+          "description": "Fact id of the function we are in after this stop.",
+          "title": "Function",
+          "type": "string"
+        },
+        "node_id": {
+          "description": "The map box (step) that holds that function.",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "from_node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Box we came from; None for the first stop.",
+          "title": "From Node Id"
+        },
+        "edge_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Map edge the dot travels on; None when both functions share a box.",
+          "title": "Edge Id"
+        },
+        "backwards": {
+          "description": "True for 'return': the dot travels the edge target -> source.",
+          "title": "Backwards",
+          "type": "boolean"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "description": "Line to mark: the call site, or the function's first line for stop 1.",
+          "title": "Line",
+          "type": "integer"
+        },
+        "depth": {
+          "description": "Call depth, 0 for the start.",
+          "title": "Depth",
+          "type": "integer"
+        },
+        "confidence": {
+          "description": "From the call edge.",
+          "enum": [
+            "exact",
+            "likely",
+            "unknown"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "option": {
+          "anyOf": [
+            {
+              "items": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "(2, 3) = second of three possible targets of one call.",
+          "title": "Option"
+        },
+        "seen_at": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This function was already walked (or is still running) from stop N, so it is not walked again.",
+          "title": "Seen At"
+        },
+        "text": {
+          "description": "One plain sentence.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "n",
+        "kind",
+        "function",
+        "node_id",
+        "from_node_id",
+        "edge_id",
+        "backwards",
+        "file",
+        "line",
+        "depth",
+        "confidence",
+        "option",
+        "seen_at",
+        "text"
+      ],
+      "title": "TourStop",
+      "type": "object"
+    },
+    "TourStart": {
+      "description": "A function a tour can start from.",
+      "properties": {
+        "function": {
+          "title": "Function",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "label": {
+          "description": "e.g. 'main (support_bot/main.py)'.",
+          "title": "Label",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Why it is an entry point; empty for other functions.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "function",
+        "node_id",
+        "label",
+        "reasons"
+      ],
+      "title": "TourStart",
+      "type": "object"
+    }
+  },
+  "description": "A walkthrough from one starting function. Built on request, never stored.",
+  "properties": {
+    "import_id": {
+      "title": "Import Id",
+      "type": "string"
+    },
+    "start": {
+      "description": "Function id.",
+      "title": "Start",
+      "type": "string"
+    },
+    "source": {
+      "const": "static",
+      "description": "'static' = worked out by reading the code.",
+      "title": "Source",
+      "type": "string"
+    },
+    "stops": {
+      "items": {
+        "$ref": "#/$defs/TourStop"
+      },
+      "title": "Stops",
+      "type": "array"
+    },
+    "cut": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why the tour was shortened, if it was.",
+      "title": "Cut"
+    }
+  },
+  "required": [
+    "import_id",
+    "start",
+    "source",
+    "stops",
+    "cut"
+  ],
+  "title": "Tour",
+  "type": "object",
+  "$id": "https://pipelens.local/schema/tour.json"
+}

@@ -470,3 +470,99 @@ export interface FlowError {
   edge_id?: string | null;
   port?: string | null;
 }
+
+/**
+ * A walkthrough from one starting function. Built on request, never stored.
+ */
+export interface Tour {
+  import_id: string;
+  /**
+   * Function id.
+   */
+  start: string;
+  /**
+   * 'static' = worked out by reading the code.
+   */
+  source: "static";
+  stops: TourStop[];
+  /**
+   * Why the tour was shortened, if it was.
+   */
+  cut: string | null;
+}
+/**
+ * One step of the walkthrough. The dot moves, or stays, once per stop.
+ *
+ * This interface was referenced by `Tour`'s JSON-Schema
+ * via the `definition` "TourStop".
+ */
+export interface TourStop {
+  /**
+   * 1, 2, 3...
+   */
+  n: number;
+  kind: "enter" | "external" | "return";
+  /**
+   * Fact id of the function we are in after this stop.
+   */
+  function: string;
+  /**
+   * The map box (step) that holds that function.
+   */
+  node_id: string;
+  /**
+   * Box we came from; None for the first stop.
+   */
+  from_node_id: string | null;
+  /**
+   * Map edge the dot travels on; None when both functions share a box.
+   */
+  edge_id: string | null;
+  /**
+   * True for 'return': the dot travels the edge target -> source.
+   */
+  backwards: boolean;
+  file: string;
+  /**
+   * Line to mark: the call site, or the function's first line for stop 1.
+   */
+  line: number;
+  /**
+   * Call depth, 0 for the start.
+   */
+  depth: number;
+  /**
+   * From the call edge.
+   */
+  confidence: "exact" | "likely" | "unknown";
+  /**
+   * (2, 3) = second of three possible targets of one call.
+   */
+  option: [number, number] | null;
+  /**
+   * This function was already walked (or is still running) from stop N, so it is not walked again.
+   */
+  seen_at: number | null;
+  /**
+   * One plain sentence.
+   */
+  text: string;
+}
+/**
+ * A function a tour can start from.
+ *
+ * This interface was referenced by `Tour`'s JSON-Schema
+ * via the `definition` "TourStart".
+ */
+export interface TourStart {
+  function: string;
+  node_id: string;
+  /**
+   * e.g. 'main (support_bot/main.py)'.
+   */
+  label: string;
+  /**
+   * Why it is an entry point; empty for other functions.
+   */
+  reasons: string[];
+}
