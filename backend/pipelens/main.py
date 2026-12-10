@@ -14,11 +14,14 @@ from pipelens.api.examples import router as examples_router
 from pipelens.api.flows import router as flows_router
 from pipelens.api.health import router as health_router
 from pipelens.api.imports import router as imports_router
+from pipelens.api.recordings import router as recordings_router
 from pipelens.api.runs import router as runs_router
 from pipelens.api.schema import router as schema_router
 from pipelens.api.ws import router as ws_router
 from pipelens.config import Settings, llm_provider
 from pipelens.importer.repo import ImportRepo
+from pipelens.recording.runner import RecordingManager
+from pipelens.recording.store import RecordingStore
 from pipelens.runner.manager import RunManager
 from pipelens.security import SecurityMiddleware, load_or_create_token
 from pipelens.store.db import Store
@@ -31,7 +34,9 @@ async def lifespan(app: FastAPI):
     if lock.acquire():  # else another server is using this data dir: leave its work alone
         app.state.store.fail_stale_runs()
         ImportRepo(app.state.settings.db_path).fail_stale()
+        app.state.recordings.store.fail_stale()
     yield
+    await app.state.recordings.shutdown()  # kills every running recording; each keeps what it had
     await app.state.runs.shutdown()
     app.state.store.close()
     lock.release()
@@ -45,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.store = Store(settings.db_path)
     app.state.runs = RunManager(app.state.store, settings)
+    app.state.recordings = RecordingManager(RecordingStore(settings.db_path, settings.recordings_dir))
     token = load_or_create_token(settings.token_path)
     app.add_middleware(SecurityMiddleware, token=token, ui_origins=settings.ui_origins)
     app.include_router(health_router, prefix="/api")
@@ -55,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ws_router, prefix="/api")
     app.include_router(collections_router, prefix="/api")
     app.include_router(imports_router, prefix="/api")
+    app.include_router(recordings_router, prefix="/api")
     app.include_router(examples_router, prefix="/api")
     return app
 
