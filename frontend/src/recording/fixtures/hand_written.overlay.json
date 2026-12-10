@@ -1,0 +1,70 @@
+{
+  "recording_id": "rec_0123456789ab",
+  "used_edges": {
+    "c_2": 1,
+    "c_3": 1,
+    "c_4": 1,
+    "c_5": 1,
+    "c_9": 1,
+    "c_12": 1
+  },
+  "unused_edges": [
+    "c_1",
+    "c_6",
+    "c_7",
+    "c_8",
+    "c_10",
+    "c_11",
+    "c_13",
+    "c_14"
+  ],
+  "used_nodes": [
+    "s_2",
+    "s_3",
+    "s_4",
+    "s_5",
+    "s_6",
+    "s_8",
+    "s_10",
+    "s_12",
+    "s_13"
+  ],
+  "missed": [
+    {
+      "caller": "fn:support_bot.router.handle_shipping",
+      "caller_name": "handle_shipping",
+      "callee": null,
+      "callee_name": "_helper",
+      "file": "support_bot/router.py",
+      "line": 40,
+      "count": 1,
+      "from_node_id": null,
+      "to_node_id": null,
+      "reason": "not_on_map"
+    },
+    {
+      "caller": null,
+      "caller_name": "_helper",
+      "callee": "fn:support_bot.tools.find_order_id",
+      "callee_name": "find_order_id",
+      "file": "support_bot/tools.py",
+      "line": 10,
+      "count": 1,
+      "from_node_id": null,
+      "to_node_id": null,
+      "reason": "not_on_map"
+    },
+    {
+      "caller": "fn:support_bot.router.handle_shipping",
+      "caller_name": "handle_shipping",
+      "callee": "fn:support_bot.retrieve.load_faq",
+      "callee_name": "load_faq",
+      "file": "support_bot/retrieve.py",
+      "line": 9,
+      "count": 12,
+      "from_node_id": "s_10",
+      "to_node_id": "s_6",
+      "reason": "no_arrow"
+    }
+  ]
+}

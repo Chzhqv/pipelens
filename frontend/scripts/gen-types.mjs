@@ -16,6 +16,8 @@ const files = [
   ["flow-error.schema.json", "FlowError"],
   // TourStart is not referenced by Tour, so its $defs entry must be emitted on its own.
   ["tour.schema.json", "Tour", { unreachableDefinitions: true }],
+  // Recording is the root; RecordedTour, RecordedStop, Overlay and MissedCall ride along in $defs.
+  ["recording.schema.json", "Recording", { unreachableDefinitions: true }],
 ];
 
 export async function generate() {

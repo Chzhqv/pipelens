@@ -1,0 +1,730 @@
+{
+  "_about": "Real answers of the backend (stage 2) for samples/support_bot, recorded with 'python ../support_bot_offline/run.py Where is my order 1234?' on 2026-12-10. The map's step names came from the import and vary between imports.",
+  "flow": {
+    "schema_version": 1,
+    "id": "map_imp_e4682441403e",
+    "name": "support_bot",
+    "description": "Imported map of support_bot. Arrows mean 'calls', not data.",
+    "nodes": [
+      {
+        "id": "s_1",
+        "label": "Draft the answer from the FAQ",
+        "position": {
+          "x": 600,
+          "y": 0
+        },
+        "inputs": [],
+        "outputs": [],
+        "source_refs": [
+          {
+            "file": "support_bot/answer.py",
+            "line": 8,
+            "end_line": 19,
+            "symbol": "support_bot.answer.build_reply"
+          },
+          {
+            "file": "support_bot/retrieve.py",
+            "line": 9,
+            "end_line": 11,
+            "symbol": "support_bot.retrieve.load_faq"
+          },
+          {
+            "file": "support_bot/retrieve.py",
+            "line": 14,
+            "end_line": 23,
+            "symbol": "support_bot.retrieve.search"
+          }
+        ],
+        "notes": "",
+        "type": "step",
+        "settings": {
+          "kind": "llm_call",
+          "summary": "The FAQ is loaded and searched for entries matching the question, and a model call writes the reply using those entries and any extra context.",
+          "fact_ids": [
+            "fn:support_bot.answer.build_reply",
+            "fn:support_bot.retrieve.load_faq",
+            "fn:support_bot.retrieve.search",
+            "call:support_bot.answer.build_reply#1"
+          ],
+          "llm_hint": {
+            "max_tokens": "300",
+            "model": "claude-haiku-5-5",
+            "system": "You are a friendly support agent. Use only the facts given."
+          }
+        }
+      },
+      {
+        "id": "s_2",
+        "label": "Classify the ticket",
+        "position": {
+          "x": 300,
+          "y": 0
+        },
+        "inputs": [],
+        "outputs": [],
+        "source_refs": [
+          {
+            "file": "support_bot/classify.py",
+            "line": 10,
+            "end_line": 20,
+            "symbol": "support_bot.classify.classify_ticket"
+          },
+          {
+            "file": "support_bot/classify.py",
+            "line": 23,
+            "end_line": 26,
+            "symbol": "support_bot.classify._normalise"
+          }
+        ],
+        "notes": "",
+        "type": "step",
+        "settings": {
+          "kind": "llm_call",
+          "summary": "A model call picks a category for the ticket, and a helper maps its free-text answer onto a known category.",
+          "fact_ids": [
+            "fn:support_bot.classify.classify_ticket",
+            "fn:support_bot.classify._normalise",
+            "call:support_bot.classify.classify_ticket#1"
+          ],
+          "llm_hint": {
+            "model": "gpt-4o-mini",
+            "temperature": "0"
+          }
+        }
+      },
+      {
+        "id": "s_3",
+        "label": "Receive the ticket",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "inputs": [],
+        "outputs": [],
+        "source_refs": [
+          {
+            "file": "support_bot/main.py",
+            "line": 9,
+            "end_line": 12,
+            "symbol": "support_bot.main.handle_ticket"
+          },
+          {
+            "file": "support_bot/main.py",
+            "line": 15,
+            "end_line": 18,
+            "symbol": "support_bot.main.main"
+          }
+        ],
+        "notes": "",
+        "type": "step",
+        "settings": {
+          "kind": "entry",
+          "summary": "The command-line entry point reads a ticket and hands it to the handler that classifies and dispatches it.",
+          "fact_ids": [
+            "fn:support_bot.main.handle_ticket",
+            "fn:support_bot.main.main"
+          ],
+          "llm_hint": {}
+        }
+      },
+      {
+        "id": "s_4",
+        "label": "Route to a handler",
+        "position": {
+          "x": 300,
+          "y": 120
+        },
+        "inputs": [],
+        "outputs": [],
+        "source_refs": [
+          {
+            "file": "support_bot/router.py",
+            "line": 19,
+            "end_line": 23,
+            "symbol": "support_bot.router.route"
+          },
+          {
+            "file": "support_bot/router.py",
+            "line": 26,
+            "end_line": 28,
+            "symbol": "support_bot.router.handle_billing"
+          },
+          {
+            "file": "support_bot/router.py",
+            "line": 31,
+            "end_line": 35,
+            "symbol": "support_bot.router.handle_shipping"
+          },
+          {
+            "file": "support_bot/router.py",
+            "line": 38,
+            "end_line": 40,
+            "symbol": "support_bot.router.handle_other"
+          }
+        ],
+        "notes": "",
+        "type": "step",
+        "settings": {
+          "kind": "function",
+          "summary": "The router runs the handler for the chosen category: billing, shipping, or other.",
+          "fact_ids": [
+            "fn:support_bot.router.route",
+            "fn:support_bot.router.handle_billing",
+            "fn:support_bot.router.handle_shipping",
+            "fn:support_bot.router.handle_other"
+          ],
+          "llm_hint": {}
+        }
+      },
+      {
+        "id": "s_5",
+        "label": "Look up the order",
+        "position": {
+          "x": 600,
+          "y": 120
+        },
+        "inputs": [],
+        "outputs": [],
+        "source_refs": [
+          {
+            "file": "support_bot/tools.py",
+            "line": 10,
+            "end_line": 13,
+            "symbol": "support_bot.tools.find_order_id"
+          },
+          {
+            "file": "support_bot/tools.py",
+            "line": 16,
+            "end_line": 20,
+            "symbol": "support_bot.tools.fetch_order_status"
+          }
+        ],
+        "notes": "",
+        "type": "step",
+        "settings": {
+          "kind": "http_call",
+          "summary": "For shipping tickets, the bot pulls an order number from the text and asks the order service for its live status.",
+          "fact_ids": [
+            "fn:support_bot.tools.find_order_id",
+            "fn:support_bot.tools.fetch_order_status",
+            "call:support_bot.tools.fetch_order_status#1"
+          ],
+          "llm_hint": {
+            "method": "GET",
+            "timeout": "10"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c_1",
+        "kind": "calls",
+        "source": "s_3",
+        "sourceHandle": null,
+        "target": "s_2",
+        "targetHandle": null,
+        "confidence": "exact"
+      },
+      {
+        "id": "c_2",
+        "kind": "calls",
+        "source": "s_3",
+        "sourceHandle": null,
+        "target": "s_4",
+        "targetHandle": null,
+        "confidence": "exact"
+      },
+      {
+        "id": "c_3",
+        "kind": "calls",
+        "source": "s_4",
+        "sourceHandle": null,
+        "target": "s_1",
+        "targetHandle": null,
+        "confidence": "exact"
+      },
+      {
+        "id": "c_4",
+        "kind": "calls",
+        "source": "s_4",
+        "sourceHandle": null,
+        "target": "s_5",
+        "targetHandle": null,
+        "confidence": "exact"
+      }
+    ],
+    "meta": {
+      "mode": "map",
+      "origin": "import",
+      "import_id": "imp_e4682441403e",
+      "best_guess": true
+    },
+    "settings": {
+      "cost_cap_usd": 0.5,
+      "max_parallel": 4
+    }
+  },
+  "list": [
+    {
+      "id": "rec_e15d8fe04e74",
+      "import_id": "imp_e4682441403e",
+      "language": "python",
+      "command": "python ../support_bot_offline/run.py Where is my order 1234?",
+      "env_names": [],
+      "previews": false,
+      "status": "finished",
+      "exit_code": 0,
+      "started_at": "2026-12-10T04:07:37.800Z",
+      "duration_ms": 47,
+      "event_count": 22,
+      "dropped": 0,
+      "note": "Finished in 47 ms; kept 22 events.",
+      "stderr_tail": null,
+      "events": []
+    }
+  ],
+  "recording": {
+    "id": "rec_e15d8fe04e74",
+    "import_id": "imp_e4682441403e",
+    "language": "python",
+    "command": "python ../support_bot_offline/run.py Where is my order 1234?",
+    "env_names": [],
+    "previews": false,
+    "status": "finished",
+    "exit_code": 0,
+    "started_at": "2026-12-10T04:07:37.800Z",
+    "duration_ms": 47,
+    "event_count": 22,
+    "dropped": 0,
+    "note": "Finished in 47 ms; kept 22 events.",
+    "stderr_tail": null,
+    "events": []
+  },
+  "tour": {
+    "import_id": "imp_e4682441403e",
+    "recording_id": "rec_e15d8fe04e74",
+    "start": "fn:support_bot.main.main",
+    "source": "trace",
+    "stops": [
+      {
+        "n": 1,
+        "kind": "enter",
+        "function": "fn:support_bot.main.main",
+        "node_id": "s_3",
+        "from_node_id": null,
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/main.py",
+        "line": 15,
+        "depth": 0,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Start: `main`. Took 426 µs.",
+        "duration_us": 426,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 2,
+        "kind": "enter",
+        "function": "fn:support_bot.main.handle_ticket",
+        "node_id": "s_3",
+        "from_node_id": "s_3",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/main.py",
+        "line": 18,
+        "depth": 1,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`main` called `handle_ticket`. Took 399 µs.",
+        "duration_us": 399,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 3,
+        "kind": "enter",
+        "function": "fn:support_bot.classify.classify_ticket",
+        "node_id": "s_2",
+        "from_node_id": "s_3",
+        "edge_id": "c_1",
+        "backwards": false,
+        "file": "support_bot/main.py",
+        "line": 11,
+        "depth": 2,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`handle_ticket` called `classify_ticket`. Took 50 µs.",
+        "duration_us": 50,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 4,
+        "kind": "enter",
+        "function": "fn:support_bot.classify._normalise",
+        "node_id": "s_2",
+        "from_node_id": "s_2",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/classify.py",
+        "line": 20,
+        "depth": 3,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`classify_ticket` called `_normalise`. Took 18 µs.",
+        "duration_us": 18,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 5,
+        "kind": "return",
+        "function": "fn:support_bot.classify.classify_ticket",
+        "node_id": "s_2",
+        "from_node_id": "s_2",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/classify.py",
+        "line": 20,
+        "depth": 2,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `classify_ticket`.",
+        "duration_us": 18,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 6,
+        "kind": "return",
+        "function": "fn:support_bot.main.handle_ticket",
+        "node_id": "s_3",
+        "from_node_id": "s_2",
+        "edge_id": "c_1",
+        "backwards": true,
+        "file": "support_bot/main.py",
+        "line": 11,
+        "depth": 1,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `handle_ticket`.",
+        "duration_us": 50,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 7,
+        "kind": "enter",
+        "function": "fn:support_bot.router.route",
+        "node_id": "s_4",
+        "from_node_id": "s_3",
+        "edge_id": "c_2",
+        "backwards": false,
+        "file": "support_bot/main.py",
+        "line": 12,
+        "depth": 2,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`handle_ticket` called `route`. Took 324 µs.",
+        "duration_us": 324,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 8,
+        "kind": "enter",
+        "function": "fn:support_bot.router.handle_shipping",
+        "node_id": "s_4",
+        "from_node_id": "s_4",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/router.py",
+        "line": 22,
+        "depth": 3,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`route` called `handle_shipping`. Took 309 µs.",
+        "duration_us": 309,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 9,
+        "kind": "enter",
+        "function": "fn:support_bot.tools.find_order_id",
+        "node_id": "s_5",
+        "from_node_id": "s_4",
+        "edge_id": "c_4",
+        "backwards": false,
+        "file": "support_bot/router.py",
+        "line": 33,
+        "depth": 4,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`handle_shipping` called `find_order_id`. Took 86 µs.",
+        "duration_us": 86,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 10,
+        "kind": "return",
+        "function": "fn:support_bot.router.handle_shipping",
+        "node_id": "s_4",
+        "from_node_id": "s_5",
+        "edge_id": "c_4",
+        "backwards": true,
+        "file": "support_bot/router.py",
+        "line": 33,
+        "depth": 3,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `handle_shipping`.",
+        "duration_us": 86,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 11,
+        "kind": "enter",
+        "function": "fn:support_bot.tools.fetch_order_status",
+        "node_id": "s_5",
+        "from_node_id": "s_4",
+        "edge_id": "c_4",
+        "backwards": false,
+        "file": "support_bot/router.py",
+        "line": 34,
+        "depth": 4,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`handle_shipping` called `fetch_order_status`. Took 21 µs.",
+        "duration_us": 21,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 12,
+        "kind": "return",
+        "function": "fn:support_bot.router.handle_shipping",
+        "node_id": "s_4",
+        "from_node_id": "s_5",
+        "edge_id": "c_4",
+        "backwards": true,
+        "file": "support_bot/router.py",
+        "line": 34,
+        "depth": 3,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `handle_shipping`.",
+        "duration_us": 21,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 13,
+        "kind": "enter",
+        "function": "fn:support_bot.answer.build_reply",
+        "node_id": "s_1",
+        "from_node_id": "s_4",
+        "edge_id": "c_3",
+        "backwards": false,
+        "file": "support_bot/router.py",
+        "line": 35,
+        "depth": 4,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`handle_shipping` called `build_reply`. Took 171 µs.",
+        "duration_us": 171,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 14,
+        "kind": "enter",
+        "function": "fn:support_bot.retrieve.search",
+        "node_id": "s_1",
+        "from_node_id": "s_1",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/answer.py",
+        "line": 10,
+        "depth": 5,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`build_reply` called `search`. Took 144 µs.",
+        "duration_us": 144,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 15,
+        "kind": "enter",
+        "function": "fn:support_bot.retrieve.load_faq",
+        "node_id": "s_1",
+        "from_node_id": "s_1",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/retrieve.py",
+        "line": 18,
+        "depth": 6,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "`search` called `load_faq`. Took 115 µs.",
+        "duration_us": 115,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 16,
+        "kind": "return",
+        "function": "fn:support_bot.retrieve.search",
+        "node_id": "s_1",
+        "from_node_id": "s_1",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/retrieve.py",
+        "line": 18,
+        "depth": 5,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `search`.",
+        "duration_us": 115,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 17,
+        "kind": "return",
+        "function": "fn:support_bot.answer.build_reply",
+        "node_id": "s_1",
+        "from_node_id": "s_1",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/answer.py",
+        "line": 10,
+        "depth": 4,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `build_reply`.",
+        "duration_us": 144,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 18,
+        "kind": "return",
+        "function": "fn:support_bot.router.handle_shipping",
+        "node_id": "s_4",
+        "from_node_id": "s_1",
+        "edge_id": "c_3",
+        "backwards": true,
+        "file": "support_bot/router.py",
+        "line": 35,
+        "depth": 3,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `handle_shipping`.",
+        "duration_us": 171,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 19,
+        "kind": "return",
+        "function": "fn:support_bot.router.route",
+        "node_id": "s_4",
+        "from_node_id": "s_4",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/router.py",
+        "line": 22,
+        "depth": 2,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `route`.",
+        "duration_us": 309,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 20,
+        "kind": "return",
+        "function": "fn:support_bot.main.handle_ticket",
+        "node_id": "s_3",
+        "from_node_id": "s_4",
+        "edge_id": "c_2",
+        "backwards": true,
+        "file": "support_bot/main.py",
+        "line": 12,
+        "depth": 1,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `handle_ticket`.",
+        "duration_us": 324,
+        "repeats": 1,
+        "preview": null
+      },
+      {
+        "n": 21,
+        "kind": "return",
+        "function": "fn:support_bot.main.main",
+        "node_id": "s_3",
+        "from_node_id": "s_3",
+        "edge_id": null,
+        "backwards": false,
+        "file": "support_bot/main.py",
+        "line": 18,
+        "depth": 0,
+        "confidence": "exact",
+        "option": null,
+        "seen_at": null,
+        "text": "Back in `main`.",
+        "duration_us": 399,
+        "repeats": 1,
+        "preview": null
+      }
+    ],
+    "cut": null
+  },
+  "overlay": {
+    "recording_id": "rec_e15d8fe04e74",
+    "used_edges": {
+      "c_1": 1,
+      "c_2": 1,
+      "c_3": 1,
+      "c_4": 2
+    },
+    "unused_edges": [],
+    "used_nodes": [
+      "s_1",
+      "s_2",
+      "s_3",
+      "s_4",
+      "s_5"
+    ],
+    "missed": []
+  }
+}

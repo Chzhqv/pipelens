@@ -1,0 +1,618 @@
+{
+  "$defs": {
+    "MissedCall": {
+      "description": "A real call that the map does not have.",
+      "properties": {
+        "caller": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fact id, or None when the caller is not in the FactGraph.",
+          "title": "Caller"
+        },
+        "caller_name": {
+          "title": "Caller Name",
+          "type": "string"
+        },
+        "callee": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Callee"
+        },
+        "callee_name": {
+          "title": "Callee Name",
+          "type": "string"
+        },
+        "file": {
+          "description": "File of the callee.",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "description": "First line of the callee.",
+          "title": "Line",
+          "type": "integer"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "from_node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when both ends have a box: the UI draws a dashed arrow.",
+          "title": "From Node Id"
+        },
+        "to_node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "To Node Id"
+        },
+        "reason": {
+          "enum": [
+            "no_arrow",
+            "not_on_map"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "caller",
+        "caller_name",
+        "callee",
+        "callee_name",
+        "file",
+        "line",
+        "count",
+        "from_node_id",
+        "to_node_id",
+        "reason"
+      ],
+      "title": "MissedCall",
+      "type": "object"
+    },
+    "Overlay": {
+      "description": "What a recording says about the map's arrows.",
+      "properties": {
+        "recording_id": {
+          "title": "Recording Id",
+          "type": "string"
+        },
+        "used_edges": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Map edge id -> how many calls went over it.",
+          "title": "Used Edges",
+          "type": "object"
+        },
+        "unused_edges": {
+          "description": "'calls' edges of the map no call went over.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Unused Edges",
+          "type": "array"
+        },
+        "used_nodes": {
+          "description": "Boxes with at least one recorded call.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Nodes",
+          "type": "array"
+        },
+        "missed": {
+          "description": "Real calls the map does not have.",
+          "items": {
+            "$ref": "#/$defs/MissedCall"
+          },
+          "title": "Missed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "recording_id",
+        "used_edges",
+        "unused_edges",
+        "used_nodes",
+        "missed"
+      ],
+      "title": "Overlay",
+      "type": "object"
+    },
+    "RecordedEvent": {
+      "description": "One call of a project function, or its end.",
+      "properties": {
+        "n": {
+          "description": "1, 2, 3... order of arrival.",
+          "title": "N",
+          "type": "integer"
+        },
+        "kind": {
+          "description": "'error' = an exception left the function.",
+          "enum": [
+            "call",
+            "return",
+            "error"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "description": "Qualified name as the language reports it, e.g. 'route'.",
+          "title": "Name",
+          "type": "string"
+        },
+        "file": {
+          "description": "Path relative to the project root, with '/'.",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "description": "First line of the function (call), or the line where it ended (return, error).",
+          "title": "Line",
+          "type": "integer"
+        },
+        "t_us": {
+          "description": "Microseconds since the recording started.",
+          "title": "T Us",
+          "type": "integer"
+        },
+        "depth": {
+          "description": "Call depth among recorded functions, 0 for the first.",
+          "title": "Depth",
+          "type": "integer"
+        },
+        "thread": {
+          "default": 0,
+          "description": "0 = main thread; others are numbered in order of first use.",
+          "title": "Thread",
+          "type": "integer"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fact id, when the function is in the FactGraph.",
+          "title": "Function"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For 'error': the exception type only, never its message.",
+          "title": "Error"
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when previews are on: cut text of the arguments or the result.",
+          "title": "Preview"
+        },
+        "repeats": {
+          "default": 1,
+          "description": "This call (and its whole subtree) happened this many times in a row.",
+          "title": "Repeats",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n",
+        "kind",
+        "name",
+        "file",
+        "line",
+        "t_us",
+        "depth"
+      ],
+      "title": "RecordedEvent",
+      "type": "object"
+    },
+    "RecordedStop": {
+      "description": "A stage 1 tour stop, plus what only a recording knows.",
+      "properties": {
+        "n": {
+          "description": "1, 2, 3...",
+          "title": "N",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "enter",
+            "external",
+            "return"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "function": {
+          "description": "Fact id of the function we are in after this stop.",
+          "title": "Function",
+          "type": "string"
+        },
+        "node_id": {
+          "description": "The map box (step) that holds that function.",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "from_node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Box we came from; None for the first stop.",
+          "title": "From Node Id"
+        },
+        "edge_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Map edge the dot travels on; None when both functions share a box.",
+          "title": "Edge Id"
+        },
+        "backwards": {
+          "description": "True for 'return': the dot travels the edge target -> source.",
+          "title": "Backwards",
+          "type": "boolean"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "description": "Line to mark: the call site, or the function's first line for stop 1.",
+          "title": "Line",
+          "type": "integer"
+        },
+        "depth": {
+          "description": "Call depth, 0 for the start.",
+          "title": "Depth",
+          "type": "integer"
+        },
+        "confidence": {
+          "description": "From the call edge.",
+          "enum": [
+            "exact",
+            "likely",
+            "unknown"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "option": {
+          "anyOf": [
+            {
+              "items": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "(2, 3) = second of three possible targets of one call.",
+          "title": "Option"
+        },
+        "seen_at": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This function was already walked (or is still running) from stop N, so it is not walked again.",
+          "title": "Seen At"
+        },
+        "text": {
+          "description": "One plain sentence.",
+          "title": "Text",
+          "type": "string"
+        },
+        "duration_us": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How long the call took (on its enter and return stops).",
+          "title": "Duration Us"
+        },
+        "repeats": {
+          "description": "1, or how many times in a row.",
+          "title": "Repeats",
+          "type": "integer"
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Preview"
+        }
+      },
+      "required": [
+        "n",
+        "kind",
+        "function",
+        "node_id",
+        "from_node_id",
+        "edge_id",
+        "backwards",
+        "file",
+        "line",
+        "depth",
+        "confidence",
+        "option",
+        "seen_at",
+        "text",
+        "duration_us",
+        "repeats",
+        "preview"
+      ],
+      "title": "RecordedStop",
+      "type": "object"
+    },
+    "RecordedTour": {
+      "description": "The tour of a recording: same shape as Tour, with source 'trace'.",
+      "properties": {
+        "import_id": {
+          "title": "Import Id",
+          "type": "string"
+        },
+        "recording_id": {
+          "title": "Recording Id",
+          "type": "string"
+        },
+        "start": {
+          "description": "Function id of the first stop; empty when nothing on the map was called.",
+          "title": "Start",
+          "type": "string"
+        },
+        "source": {
+          "const": "trace",
+          "description": "'trace' = recorded from one real run.",
+          "title": "Source",
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/RecordedStop"
+          },
+          "title": "Stops",
+          "type": "array"
+        },
+        "cut": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the tour does not show, if anything.",
+          "title": "Cut"
+        }
+      },
+      "required": [
+        "import_id",
+        "recording_id",
+        "start",
+        "source",
+        "stops",
+        "cut"
+      ],
+      "title": "RecordedTour",
+      "type": "object"
+    }
+  },
+  "description": "One recorded run of an imported project.",
+  "properties": {
+    "id": {
+      "description": "rec_<12 hex>",
+      "title": "Id",
+      "type": "string"
+    },
+    "import_id": {
+      "title": "Import Id",
+      "type": "string"
+    },
+    "language": {
+      "enum": [
+        "python",
+        "typescript",
+        "javascript",
+        "rust"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "command": {
+      "description": "As the user typed it.",
+      "title": "Command",
+      "type": "string"
+    },
+    "env_names": {
+      "description": "Names of the variables passed to the run. Values are never stored.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Env Names",
+      "type": "array"
+    },
+    "previews": {
+      "title": "Previews",
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "running",
+        "finished",
+        "timeout",
+        "stopped",
+        "failed",
+        "limit"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "exit_code": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Exit Code"
+    },
+    "started_at": {
+      "description": "ISO time, UTC.",
+      "title": "Started At",
+      "type": "string"
+    },
+    "duration_ms": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duration Ms"
+    },
+    "event_count": {
+      "title": "Event Count",
+      "type": "integer"
+    },
+    "dropped": {
+      "description": "Events not kept because a limit was hit.",
+      "title": "Dropped",
+      "type": "integer"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "One line for the user, e.g. 'Stopped after 60 s; kept 412 events.'",
+      "title": "Note"
+    },
+    "stderr_tail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Last lines of the program's error output, keys masked.",
+      "title": "Stderr Tail"
+    },
+    "events": {
+      "description": "Left empty in list answers.",
+      "items": {
+        "$ref": "#/$defs/RecordedEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "import_id",
+    "language",
+    "command",
+    "env_names",
+    "previews",
+    "status",
+    "exit_code",
+    "started_at",
+    "duration_ms",
+    "event_count",
+    "dropped",
+    "note",
+    "stderr_tail",
+    "events"
+  ],
+  "title": "Recording",
+  "type": "object",
+  "$id": "https://pipelens.local/schema/recording.json"
+}

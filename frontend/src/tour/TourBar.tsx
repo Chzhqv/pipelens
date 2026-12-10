@@ -1,6 +1,7 @@
-/** Under the map banner while a walkthrough is open: start point, play controls, speed, follow. */
+/** Under the map banner while a walkthrough is open: what is shown, start point, play controls, speed, follow. */
+import { RecordingList } from '../recording/RecordingList'
 import { useTourStore } from './tourStore'
-import { SPEEDS, type Speed } from './player'
+import { sourceLabel, SPEEDS, type Speed } from './player'
 import type { TourStart } from './types'
 
 function StartPicker() {
@@ -79,14 +80,23 @@ function Controls() {
   )
 }
 
+/** "Guess" or "Recorded run", each in its own colour. */
+function SourceLabel({ recorded }: { recorded: boolean }) {
+  return <span className={`tour-source ${recorded ? 'tour-source-trace' : 'tour-source-guess'}`}>{sourceLabel(recorded)}</span>
+}
+
 export function TourBar() {
   const open = useTourStore((s) => s.open)
   const cut = useTourStore((s) => s.tour?.cut)
   const close = useTourStore((s) => s.close)
+  const importId = useTourStore((s) => s.importId)
+  const recorded = useTourStore((s) => s.recordingId !== null)
   if (!open) return null
   return (
-    <div className="tour-bar" role="toolbar" aria-label="Walkthrough">
-      <StartPicker />
+    <div className={`tour-bar${recorded ? ' tour-bar-trace' : ''}`} role="toolbar" aria-label="Walkthrough">
+      <SourceLabel recorded={recorded} />
+      {importId && <RecordingList importId={importId} />}
+      {!recorded && <StartPicker />}
       <Controls />
       <span className="spacer" />
       <button type="button" onClick={close}>
