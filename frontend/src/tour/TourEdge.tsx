@@ -17,8 +17,9 @@ interface Dot {
   ms: number
 }
 
-function useDot(edgeId: string): Dot | null {
-  const at = useTourStore((s) => (s.place?.activeEdge === edgeId ? s.at : -1))
+/** `edgeIds`: the map edges this arrow draws (more than one for a merged arrow of the group view). */
+function useDot(edgeIds: readonly string[]): Dot | null {
+  const at = useTourStore((s) => (s.place?.activeEdge && edgeIds.includes(s.place.activeEdge) ? s.at : -1))
   const backwards = useTourStore((s) => s.place?.backwards ?? false)
   const speed = useTourStore((s) => s.speed)
   const stop = useTourStore((s) => s.place?.stop)
@@ -57,9 +58,9 @@ function TravellingDot({ path, from, to, dot }: { path: string; from: [number, n
 }
 
 export function TourEdge(props: EdgeProps) {
-  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, style, interactionWidth, label } = props
+  const { id, data, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, style, interactionWidth, label } = props
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
-  const dot = useDot(id)
+  const dot = useDot((data as { tourEdges?: string[] } | undefined)?.tourEdges ?? [id])
   const reduced = prefersLessMotion()
   return (
     <>
