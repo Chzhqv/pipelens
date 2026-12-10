@@ -23,6 +23,8 @@ export interface ImportView {
   /** Left out for Python-only maps (and in answers from before other languages). Else 'mixed' (Python and
    * others), 'typescript' (also with some JavaScript), 'javascript', 'rust', ... or several joined by '+'. */
   language?: string
+  /** Stage 4: the languages of this map that "Record a run" can run. Left out by older backends. */
+  recordable?: string[]
 }
 
 export interface SourceLines {

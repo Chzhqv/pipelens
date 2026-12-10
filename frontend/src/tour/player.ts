@@ -94,12 +94,19 @@ export function breadcrumb(tour: Tour, at: number): string[] {
   return stack.filter((name) => name !== undefined)
 }
 
-/** Badges for a stop: "uncertain", "1 of 3", "shown before". */
+/**
+ * A recorded stop that ran off the main thread. Node and Rust tours play every thread, and the
+ * backend says so at the end of the stop's text: "… (on thread 2)".
+ */
+const ranOffMainThread = (stop: TourStop) => /\(on thread \d+\)/.test(stop.text)
+
+/** Badges for a stop: "uncertain", "1 of 3", "shown before", "other thread". */
 export function badges(stop: TourStop): string[] {
   const result: string[] = []
   if (stop.confidence !== 'exact' && stop.kind !== 'return') result.push('uncertain')
   if (stop.option) result.push(`${stop.option[0]} of ${stop.option[1]}`)
   if (stop.seen_at !== null) result.push('shown before')
+  if (ranOffMainThread(stop)) result.push('other thread')
   return result
 }
 
