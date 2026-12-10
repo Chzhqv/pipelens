@@ -78,7 +78,7 @@ class RecordingStore:
 
     def fail_stale(self) -> None:
         """Recordings still running at startup died with the old server."""
-        for row in self._run("SELECT id, import_id FROM recordings WHERE status = 'running'"):
+        for row in self._run("SELECT id, import_id FROM recordings WHERE status IN ('running', 'building')"):
             recording = self.get(row["import_id"], row["id"], events=True)
             if recording is None:
                 self._run("UPDATE recordings SET status = 'failed' WHERE id = ?", row["id"])

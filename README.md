@@ -213,7 +213,7 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
 2. Click **Record a run**. The dialog asks for a **Command** that starts with `node`. Type:
 
    ```
-   TODO(stage4): node ../support_bot_ts_offline/offline.mjs Where is my order 1234?
+   node --import ../support_bot_ts_offline/offline.mjs src/cli.ts Where is my order 1234?
    ```
 
    `samples/support_bot_ts_offline/` holds stand-ins for `openai`, `ai`, `@ai-sdk/openai` and
@@ -221,7 +221,7 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
    key and no network.
 3. Tick the box, click **Start**, then **Play it**. The stops point at the `.ts` lines:
    `main → handleTicket → classifyTicket → normalise → route → handleShipping → findOrderId →
-   fetchOrderStatus → buildReply → search …`. Only the `route → handleShipping` arrow of the three
+   fetchOrderStatus → buildReply → search → overlap` (3 times in a row). Only the `route → handleShipping` arrow of the three
    handlers is marked as used.
 
 #### Record the Rust sample
@@ -238,18 +238,18 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
    from crates.io:
 
    ```
-   TODO(stage4): the exact cargo arguments for samples/support_bot_rs_offline
+   --config ../support_bot_rs_offline/offline.toml
    ```
 
-   Leave **Build time limit** at 300 s and **Let cargo download dependencies** off. TODO(stage4): say
-   which environment variable the sample needs, if any (the stand-ins never read a key).
+   Leave **Build time limit** at 300 s and **Let cargo download dependencies** off. The sample needs
+   no environment variable (the stand-ins never read a key).
 4. Read the warning, which for Rust adds: **Recording builds the project first. Building runs its
    build scripts and macros.** Tick the box and click **Start**. The dialog says **Building… N s**,
    then **Recording… N s**. If the build fails, it says **Build failed** and shows the end of
    cargo's output; nothing is recorded.
 5. Click **Play it**: `main → Bot::new → Bot::handle_ticket → classify_ticket →
-   Category::from_reply → route → run → Shipping::handle → find_order_id → fetch_order_status →
-   build_reply → search …`. The dispatch arrow to `Shipping::handle` is used and the other two are
+   Category::from_reply → Bot::log → route → run → Shipping::handle → find_order_id →
+   fetch_order_status → build_reply → search → score` (3 times in a row). The dispatch arrow to `Shipping::handle` is used and the other two are
    not. `Bot::log → Category::label` is listed under **Calls the map missed**.
 
 #### What recording needs

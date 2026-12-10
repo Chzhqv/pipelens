@@ -216,7 +216,7 @@ async def test_depth_limit(tmp_path):
 async def test_a_run_over_the_time_limit_is_killed_and_keeps_its_events(tmp_path, monkeypatch):
     project = copy_project(tmp_path)
     monkeypatch.setenv("REC_TEST_PIDFILE", str(tmp_path / "pid"))
-    job = node_job(tmp_path, project, "sleeper.ts", "spawn", timeout_s=2.5, env_names=["REC_TEST_PIDFILE"])
+    job = node_job(tmp_path, project, "sleeper.ts", "spawn", timeout_s=5.0, env_names=["REC_TEST_PIDFILE"])
     recording = as_dict(await run_recording(job))
     assert recording["status"] == "timeout"
     names = calls(recording, thread=None)

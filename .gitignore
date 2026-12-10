@@ -8,5 +8,10 @@ dist/
 *.db
 data/
 
+# Rust build output (recording builds live in data/recording-builds/)
+target/
+*.profraw
+backend/tests/recording/rust_project/Cargo.lock
+
 # Local planning notes, not part of the repository
 plans/
