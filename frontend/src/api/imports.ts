@@ -20,7 +20,8 @@ export interface ImportView {
   no_entry_points: boolean
   flow: Flow | null
   error: string | null
-  /** The project's language; older answers have none, and every import was Python then. */
+  /** Left out for Python-only maps (and in answers from before other languages). Else 'mixed' (Python and
+   * others), 'typescript' (also with some JavaScript), 'javascript', 'rust', ... or several joined by '+'. */
   language?: string
 }
 

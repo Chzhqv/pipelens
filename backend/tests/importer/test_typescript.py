@@ -294,7 +294,7 @@ def test_llm_and_http_libraries(tmp_path):
                 "const OpenAI = require('openai');\n"
                 "const api = axios.create({ baseURL: 'https://x.test' });\n"
                 "export async function all(client: Anthropic) {\n"
-                "  await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 10, apiKey: 'sk-no' });\n"
+                "  await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 10, apiKey: 'not-a-real-value' });\n"
                 "  await axios.post('https://x.test/a', {});\n"
                 "  await api.get('/b');\n"
                 "  await new ChatOpenAI({ model: 'gpt-4o' }).invoke('hi');\n"
@@ -536,15 +536,57 @@ def test_make_runnable_api_refuses_with_422_and_import_view_says_the_language(cl
     allowed = client.post(url, json={"step_ids": [steps["src/classify.ts:classifyTicket"]]})
     assert allowed.status_code == 201
     mixed = result_of(client, start(client, path=str(MIXED_APP)))
-    assert mixed["language"] == "mixed"
+    assert mixed["language"] == "mixed"  # Python and TypeScript
     python = result_of(client, start(client, path=str(SUPPORT_BOT)))
     assert "language" not in python
+
+
+def test_a_map_without_python_cannot_be_recorded(client):
+    from tests.importer.test_api import result_of, start
+
+    done = result_of(client, start(client, path=str(SUPPORT_BOT_TS)))
+    body = {"command": "npm start", "confirm_runs_code": True}
+    refused = client.post(f"/api/imports/{done['id']}/recordings", json=body)
+    assert (refused.status_code, refused.json()["detail"]) == (422, "Only Python projects can be recorded.")
+
+
+def test_import_view_language_values():
+    from pipelens.api.imports import map_language
+
+    def flow_of(*languages):
+        graph, flow = map_of(SUPPORT_BOT)
+        for node, language in zip([n for n in flow.nodes if isinstance(n, StepNode)], languages):
+            node.settings.language = language
+        return flow
+
+    assert map_language(None) is None
+    assert map_language(map_of(SUPPORT_BOT)[1]) is None
+    assert map_language(map_of(SUPPORT_BOT_TS)[1]) == "typescript"  # with one JavaScript file
+    assert map_language(flow_of(*["javascript"] * 20)) == "javascript"
+    assert map_language(flow_of("rust", *["typescript"] * 20)) == "rust+typescript"
+    assert map_language(flow_of("rust")) == "mixed"  # the other steps stay Python
 
 
 # --------------------------------------------------------------------------- snapshots
 
 
+FRONTEND_MAP = REPO_ROOT / "frontend" / "src" / "importer" / "fixtures" / "support_bot_ts.map.json"
+
+
+def frontend_map_json() -> str:
+    graph = facts_of(SUPPORT_BOT_TS)
+    flow = to_flow(graph, asyncio.run(name_steps(graph, llm=_no_model)).steps, "imp_ts")
+    return flow.model_dump_json(indent=2) + "\n"
+
+
+def test_the_frontend_fixture_is_this_map():
+    """The frontend tests show the badge and the count on this map."""
+    assert FRONTEND_MAP.read_text() == frontend_map_json()
+
+
 def write_snapshots() -> None:
+    FRONTEND_MAP.parent.mkdir(parents=True, exist_ok=True)
+    FRONTEND_MAP.write_text(frontend_map_json())
     for folder in (SUPPORT_BOT_TS, MIXED_APP):
         (HERE / f"{folder.name}.facts.json").write_text(facts_of(folder).to_json())
     for name, (folder, start) in TOURS.items():

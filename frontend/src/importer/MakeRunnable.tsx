@@ -5,6 +5,7 @@ import { makeRunnable } from '../api/imports'
 import { attempt } from '../notify/report'
 import { openLoadedFlow, validateCurrent } from '../store/flowActions'
 import { useFlowStore } from '../store/flowStore'
+import { whyNotRunnable } from './languages'
 
 async function convert(importId: string, stepIds: string[]) {
   const flow = await makeRunnable(importId, stepIds)
@@ -36,6 +37,14 @@ export function MakeRunnable({ importId, project }: { importId: string; project:
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const selected = useFlowStore(useShallow((s) => s.nodes.filter((n) => n.selected).map((n) => n.id)))
+  // The first reason a selected step cannot become runnable (a function of a language that cannot run here).
+  const refused = useFlowStore((s) => {
+    for (const n of s.nodes) if (n.selected) {
+      const reason = whyNotRunnable(n.data.node)
+      if (reason) return reason
+    }
+    return null
+  })
 
   const confirm = () => {
     setAsking(false)
@@ -45,11 +54,17 @@ export function MakeRunnable({ importId, project }: { importId: string; project:
 
   return (
     <>
-      <button type="button" disabled={busy || selected.length === 0} onClick={() => setAsking(true)}>
+      <button
+        type="button"
+        disabled={busy || selected.length === 0 || refused !== null}
+        title={refused ?? undefined}
+        onClick={() => setAsking(true)}
+      >
         {busy ? 'Creating…' : 'Make runnable'}
       </button>
       <span className="hint">
-        {selected.length === 0 ? 'Select steps first (Ctrl/⌘-click or Shift-drag for several).' : `${selected.length} selected`}
+        {refused ??
+          (selected.length === 0 ? 'Select steps first (Ctrl/⌘-click or Shift-drag for several).' : `${selected.length} selected`)}
       </span>
       {asking && <ConfirmDialog project={project} onConfirm={confirm} onClose={() => setAsking(false)} />}
     </>

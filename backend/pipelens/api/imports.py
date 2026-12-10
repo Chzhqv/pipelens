@@ -61,8 +61,8 @@ class ImportView(BaseModel):
     error: str | None
     language: str | None = Field(
         default=None,
-        description="The map's language when it is not only Python: 'typescript' (also with some JavaScript), "
-        "'javascript', 'rust', ..., or 'mixed' for several. Left out for Python maps (as in answers from before other languages) and unfinished imports.",
+        description="The map's language when it is not only Python: 'mixed' (Python and others), 'typescript' "
+        "(also with some JavaScript), 'javascript', 'rust', ..., or several joined by '+' (e.g. 'rust+typescript'). Left out for Python maps (as in answers from before other languages) and unfinished imports.",
     )
 
     @model_serializer(mode="wrap")
@@ -74,17 +74,18 @@ class ImportView(BaseModel):
 
 
 def map_language(flow: Flow | None) -> str | None:
-    """None for a Python-only map (steps of older imports count as Python); else its language, or 'mixed'."""
+    """None for a Python-only map (steps of older imports count as Python). Else: 'mixed' for Python with
+    other languages; the one language ('typescript' also with some JavaScript); or several joined by '+'."""
     if flow is None:
         return None
     found = {node.settings.language for node in flow.nodes if isinstance(node, StepNode)}
     if found <= {"python"}:
         return None
-    if found == {"javascript"}:
-        return "javascript"
-    if found <= {"typescript", "javascript"}:  # JavaScript files in a TypeScript project
+    if "python" in found:
+        return "mixed"
+    if found == {"typescript", "javascript"}:  # JavaScript files in a TypeScript project
         return "typescript"
-    return found.pop() if len(found) == 1 else "mixed"
+    return "+".join(sorted(found))
 
 
 class SourceView(BaseModel):

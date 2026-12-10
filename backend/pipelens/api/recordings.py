@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from pipelens.api.imports import _find, _finished_map
+from pipelens.flow.schema import StepNode
 from pipelens.importer.repo import ImportRepo
 from pipelens.recording.format import (
     DEFAULT_TIMEOUT_S,
@@ -79,8 +80,10 @@ async def start_recording(import_id: str, body: RecordingRequest, request: Reque
     except BadCommand as exc:
         raise HTTPException(422, str(exc)) from None
     record = _find(request, import_id)
-    language = "python"  # every import is Python in this stage
-    if language != "python":
+    language = "python"  # only Python is recorded in this stage: the map needs a Python step
+    if record.flow is not None and not any(
+        isinstance(n, StepNode) and n.settings.language == "python" for n in record.flow.nodes
+    ):
         raise HTTPException(422, "Only Python projects can be recorded.")
     _finished_map(request, import_id)
     graph = ImportRepo(request.app.state.settings.db_path).get_facts(import_id)

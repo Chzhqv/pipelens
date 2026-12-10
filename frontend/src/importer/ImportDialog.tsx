@@ -2,6 +2,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { ImportRequest, ImportStatus } from '../api/imports'
 import { describeError } from '../notify/describeError'
+import { SUPPORTED_LANGUAGES_TEXT } from './languages'
 import { runImport } from './runImport'
 
 const STATUS_TEXT: Record<ImportStatus, string> = {
@@ -44,9 +45,10 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay">
-      <form role="dialog" aria-label="Import a Python project" className="dialog" onSubmit={submit}>
-        <h2>Import a Python project</h2>
+      <form role="dialog" aria-label="Import a project" className="dialog" onSubmit={submit}>
+        <h2>Import a project</h2>
         <p className="hint">The code is only read, never run.</p>
+        <p className="hint">{SUPPORTED_LANGUAGES_TEXT}</p>
         <fieldset disabled={busy}>
         <label className="checkbox">
           <input type="radio" name="kind" checked={kind === 'path'} onChange={() => setKind('path')} />
