@@ -1231,6 +1231,27 @@
           "description": "Literal args found by parsing, e.g. {\"model\": \"gpt-4o-mini\"}.",
           "title": "Llm Hint",
           "type": "object"
+        },
+        "language": {
+          "default": "python",
+          "description": "The language of the step's code (by file extension).",
+          "enum": [
+            "python",
+            "typescript",
+            "javascript",
+            "go",
+            "java",
+            "rust"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "unresolved_calls": {
+          "default": 0,
+          "description": "Calls in the step's code that parsing could not follow (no arrow is drawn).",
+          "minimum": 0,
+          "title": "Unresolved Calls",
+          "type": "integer"
         }
       },
       "required": [

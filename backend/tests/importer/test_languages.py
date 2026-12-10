@@ -66,11 +66,11 @@ def test_lookup_by_extension():
     assert isinstance(python, PythonAdapter)
     assert isinstance(python, LanguageAdapter)  # the class meets the protocol
     assert languages.language_of("src/a/b.py") == "python"
-    assert languages.extensions() == [".py"]
-    assert languages.files_word() == "Python"
+    assert languages.extensions() == [".cjs", ".js", ".jsx", ".mjs", ".py", ".ts", ".tsx"]
+    assert languages.files_word() == "source"
 
 
-@pytest.mark.parametrize("file", ["notes.txt", "Makefile", "app.ts", "a.pyc", "py"])
+@pytest.mark.parametrize("file", ["notes.txt", "Makefile", "a.pyc", "py"])
 def test_unknown_extension_has_no_adapter(file):
     assert languages.adapter_for(file) is None
     assert languages.language_of(file) == ""

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 SCHEMA_VERSION = 1
 DEFAULT_MODEL = "claude-haiku-5-5"
@@ -150,6 +150,7 @@ class OutputSettings(Model):
 
 
 StepKind = Literal["entry", "function", "llm_call", "http_call"]
+StepLanguage = Literal["python", "typescript", "javascript", "go", "java", "rust"]
 
 
 class StepSettings(Model):
@@ -161,6 +162,21 @@ class StepSettings(Model):
     llm_hint: dict[str, str] = Field(
         default_factory=dict, description='Literal args found by parsing, e.g. {"model": "gpt-4o-mini"}.'
     )
+    language: StepLanguage = Field(default="python", description="The language of the step's code (by file extension).")
+    unresolved_calls: int = Field(
+        default=0, ge=0, description="Calls in the step's code that parsing could not follow (no arrow is drawn)."
+    )
+
+    @model_serializer(mode="wrap")
+    def _leave_out_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """`language` and `unresolved_calls` are written only when they say something, so maps of
+        Python code keep the same bytes as before these fields existed."""
+        data = handler(self)
+        if data.get("language") == "python":
+            data.pop("language")
+        if data.get("unresolved_calls") == 0:
+            data.pop("unresolved_calls")
+        return data
 
 
 # --------------------------------------------------------------------------- nodes

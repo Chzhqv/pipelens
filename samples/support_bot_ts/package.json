@@ -1,0 +1,22 @@
+{
+  "name": "support-bot-ts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tiny customer-support bot in TypeScript. Sample project for the pipelens importer.",
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "serve": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^1.0.0",
+    "ai": "^4.0.0",
+    "express": "^4.21.0",
+    "openai": "^4.70.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -53,7 +53,7 @@ def test_failed_import_says_why(client, tmp_path):
     (tmp_path / "empty").mkdir()
     done = result_of(client, start(client, path=str(tmp_path / "empty")))
     assert (done["status"], done["flow"]) == ("failed", None)
-    assert "No Python files" in done["error"]
+    assert "No source files" in done["error"]
 
 
 @pytest.mark.parametrize(
@@ -224,7 +224,7 @@ def test_folder_without_python_files_says_so(client, tmp_path):
     write_project(tmp_path / "docs", {"readme.md": "hi"})
     done = result_of(client, start(client, path=str(tmp_path / "docs")))
     assert done["status"] == "failed"
-    assert done["error"].startswith(f"No Python files found in {tmp_path / 'docs'}.")
+    assert done["error"].startswith(f"No source files found in {tmp_path / 'docs'}.")
 
 
 def test_model_error_during_naming_shows_as_a_warning(client):

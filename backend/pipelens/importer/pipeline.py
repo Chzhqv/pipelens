@@ -19,6 +19,17 @@ from pipelens.importer.parse import parse_project
 from pipelens.importer.to_flow import to_flow
 
 
+LANGUAGE_NAMES = {"python": "Python", "typescript": "TypeScript", "javascript": "JavaScript"}
+
+
+def _files_word(files: list[str]) -> str:
+    """'Python' when every file is Python (and so on for one language), else 'source'."""
+    found = sorted({languages.language_of(file) for file in files})
+    if len(found) != 1:
+        return "source"
+    return LANGUAGE_NAMES.get(found[0], found[0].capitalize())
+
+
 @dataclass
 class ImportResult:
     graph: FactGraph
@@ -77,7 +88,7 @@ async def import_project(
         raise RuntimeError(f"The importer made an invalid map: {errors[0].message}")
     warnings = graph.warnings + naming.warnings
     if not graph.functions:
-        count, word = len(project.files), languages.files_word()  # tests pin "Python" for Python-only
+        count, word = len(project.files), _files_word(project.files)
         message = f"Nothing to show: no functions or API calls were found in {count} {word} file(s)."
         warnings.append(ImportNote(code="empty", message=message))
     return ImportResult(graph=graph, flow=flow, warnings=warnings)
