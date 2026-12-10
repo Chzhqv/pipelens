@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pipelens.flow.schema import SCHEMA_VERSION, Flow
 from pipelens.flow.validate import FlowError
+from pipelens.importer.tour import Tour, TourStart
 from pipelens.runner.events import RunEventMessage
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -35,10 +36,17 @@ def build_schemas() -> dict[str, str]:
     errors = FlowError.model_json_schema()
     errors["$id"] = "https://pipelens.local/schema/flow-error.json"
 
+    # One file for the walkthrough: Tour is the root, TourStart rides along in $defs.
+    tour = Tour.model_json_schema()
+    tour["$defs"]["TourStart"] = TourStart.model_json_schema()
+    tour["$id"] = "https://pipelens.local/schema/tour.json"
+    tour["title"] = "Tour"
+
     return {
         "flow.schema.json": _dump(flow),
         "run-events.schema.json": _dump(events),
         "flow-error.schema.json": _dump(errors),
+        "tour.schema.json": _dump(tour),
     }
 
 
