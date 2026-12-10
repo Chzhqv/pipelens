@@ -7,6 +7,7 @@
 4. Rust: `self.method()` inside a macro's arguments (`try_join!(self.a(), self.b())`) is followed.
 5. Rust: the enum or struct a pattern names (`Some` in `if let Some(x)`) is not a bound name, and
    `S { x }` binds `x`.
+6. A project function handed to a call by name gets a likely arrow ("is handed to").
 
 Nothing is installed or run: the importer only reads files.
 """
@@ -187,3 +188,65 @@ def test_rust_pattern_names_do_not_hide_variants(tmp_path):
     sites = _rust_calls(graph, "wrap")
     assert ("Some", "name", []) in sites  # the variant, not a bound name
     assert ("left", "unresolved", []) in sites  # `left` is bound by the struct pattern: not the function
+
+
+# --------------------------------------------------------------------------- TS: functions handed over by name
+
+
+def test_functions_handed_over_by_name_get_a_likely_arrow(tmp_path):
+    project = write_project(
+        tmp_path / "p",
+        {
+            "weather.ts": "export async function getWeather(city: string) {\n  return fetch('https://w.example.com/' + city);\n}\n",
+            "chat.ts": (
+                'import { streamText } from "ai";\n'
+                'import { getWeather } from "./weather";\n'
+                'import { helper } from "some-package";\n'
+                "class Store {}\n"
+                "function onMessage(data: string) {\n  return data;\n}\n"
+                "function onClose() {\n  return 0;\n}\n"
+                "let swap = () => 1;\n"
+                "swap = () => 2;\n"
+                "export function start(socket: any, cb: () => void, tools: any) {\n"
+                '  socket.on("message", onMessage);\n'
+                '  socket.on("close", { handler: onClose });\n'
+                '  streamText({ model: "m", prompt: "p", tools: { getWeather } });\n'
+                "  [1].map(cb);\n"
+                "  [2].map(tools.run);\n"
+                "  [3].map(swap);\n"
+                "  [4].map(helper);\n"
+                "  [5].map(Store);\n"
+                "}\n"
+            ),
+            "server.ts": (
+                'import express from "express";\n'
+                'import { start } from "./chat";\n'
+                "const app = express();\n"
+                "function home(req: any, res: any) {\n  res.send('ok');\n}\n"
+                'app.get("/", home);\n'
+                'process.on("message", start);\n'
+            ),
+            "package.json": '{"main": "server.ts"}',
+        },
+    )
+    graph = facts_of(project)
+    start = next(f for f in graph.functions if f.qualname == "start")
+    handed = [(s.text, s.via, s.targets) for s in start.calls if s.via == "typed"]
+    assert handed == [
+        ("onMessage", "typed", ["ts:chat.ts:onMessage"]),
+        ("onClose", "typed", ["ts:chat.ts:onClose"]),
+        ("getWeather", "typed", ["ts:weather.ts:getWeather"]),
+    ]
+    # A parameter, a member, a reassigned name, a package value and a class are not handed-over
+    # project functions: no site at all (not even an unresolved one).
+    assert not {"cb", "tools.run", "swap", "helper", "Store"} & {s.text for s in start.calls}
+    edges = edge_set(graph)
+    assert ("ts:chat.ts:start", "ts:weather.ts:getWeather", "likely") in edges
+    assert ("ts:chat.ts:start", "ts:chat.ts:onMessage", "likely") in edges
+    roots = {r.function: r.reasons for r in graph.roots}
+    assert roots["fn:ts:chat.ts:start"] == ["package.json main"]  # handed over in the run file's top-level code
+    assert roots["fn:ts:server.ts:home"] == ["web route GET /"]
+    server = next(m for m in graph.modules if m.file == "server.ts")
+    assert "home" not in [s.text for s in server.entry_calls]  # a route handler is an entry point, not "handed to"
+    assert any(e.callee.endswith("getWeather") for e in graph.edges)
+    assert any(c.function == "fn:ts:weather.ts:getWeather" for c in graph.external_calls)

@@ -302,10 +302,12 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 - A TypeScript or JavaScript call it cannot follow (a method on a value whose type it does not
   know, a callback, a computed name) gets no arrow; the step shows how many such calls it has.
   `obj[key]()` on an object of known functions shows each of them as an uncertain arrow.
-- A function handed over by name is not a call: `socket.on("message", handleMessage)` or
-  `tools: { getWeather }` draws no arrow, and if nothing else calls that function it is not on the
-  map, with the LLM and HTTP calls inside it. Functions written inline in such a call are kept: in a
-  function they belong to that function, at the top of a file to the file's top-level code.
+- A project function handed to a call by name (`socket.on("message", handleMessage)`,
+  `tools: { search }`) gets an uncertain arrow from the function that hands it over. Such an arrow
+  means "is handed to", not "is called here": the function may run later, or not at all. Only a
+  name that is exactly one project function counts (not a parameter, `obj.method`, or a reassigned
+  name), and the walkthrough still says "calls". Functions written inline in a call are part of the
+  code around them: in a function, that function; at the top of a file, the file's top-level code.
 - React components and hooks are not entry points, so `fetch` calls made in the browser show only
   when server code reaches them. Next.js route handlers, `pages/api` and server actions are.
 - A value made in one file and used in another loses its type: a client exported from a helper file

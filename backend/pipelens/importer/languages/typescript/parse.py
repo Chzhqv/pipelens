@@ -6,7 +6,9 @@ to `const`/`let`/`var`, `export default`, `module.exports` or `exports.x`; class
 written inline in `app.get("/path", (req, res) => ...)`, named like "GET /path". Inline
 callbacks belong to the function they are written in; a function written inline in a
 top-level call (`tool({ execute })`, `server.on("connection", cb)`) belongs to the top-level
-code. Top-level code that calls an LLM or HTTP API becomes a `<module>` fact, as in Python.
+code. A project function handed to a call by name (`socket.on("message", onMessage)`,
+`{ tools: { search } }`) gets a likely arrow, "is handed to"; see `_handed_site`.
+Top-level code that calls an LLM or HTTP API becomes a `<module>` fact, as in Python.
 
 A call's target is worked out in two steps. Here: what the name at its start means in this
 file (a local function, an import, `this`, a typed variable, a package). In `link.py`,
@@ -58,6 +60,7 @@ FUNCTION_NODES = frozenset(
 )
 CLASS_NODES = frozenset({"class_declaration", "abstract_class_declaration", "class"})
 SKIP_IN_TOP_LEVEL = FUNCTION_NODES | CLASS_NODES | {"decorator"}
+CALL_NODES = frozenset({"call_expression", "new_expression"})
 WRAPPERS = frozenset({"parenthesized_expression", "await_expression", "non_null_expression", "as_expression",
                       "satisfies_expression", "type_assertion"})
 LITERALS = frozenset({"string", "template_string", "number", "array", "object", "regex", "true", "false", "null"})
@@ -253,6 +256,12 @@ class _FileParser:
         self.module_types: dict[str, Callee | str] = {}
         self.top_nodes: set[int] = set()  # ids of nodes that became facts (not top-level code)
         self.inline_functions: list[Node] = []  # functions written inline in top-level calls
+        self.route_args: set[int] = set()  # ids of route handlers given by name
+        self.reassigned = {
+            text_of(n.child_by_field_name("left"))
+            for n in walk(root)
+            if n.type in ("assignment_expression", "augmented_assignment_expression")
+        }
 
     # ---- the file
 
@@ -271,7 +280,10 @@ class _FileParser:
         top_calls = self._top_level_calls()
         if self.file in self.manifests.run_files:
             scope = self._top_level_scope()
-            sites = [self._call_site(call, scope)[0] for call in top_calls]
+            sites = [
+                self._call_site(call, scope)[0] if call.type in CALL_NODES else self._handed_site(call, scope)
+                for call in top_calls
+            ]
             module.entry_calls = [site for site in sites if site is not None]
         self._add_module_code(top_calls)
 
@@ -676,6 +688,7 @@ class _FileParser:
                 fact = self._add_function(handler, label, handler, scope=_Scope(), line_node=call)
                 self.info.routes.append((fact.id, reason))
             elif handler.type in ("identifier", "member_expression"):
+                self.route_args.add(handler.id)  # an entry point already: not also "handed to"
                 callee = self._static_callee(handler)
                 if callee is not None:
                     self.info.routes.append((callee, reason))
@@ -844,7 +857,7 @@ class _FileParser:
         body_parts = [c for c in (node.child_by_field_name("parameters"), node.child_by_field_name("body")) if c]
         if not body_parts:
             body_parts = [node]
-        calls = [n for part in body_parts for n in walk(part) if n.type in ("call_expression", "new_expression")]
+        calls = [n for part in body_parts for n in walk(part) if n.type in CALL_NODES or _handed_to_call(n)]
         self._add_calls(fact, sorted(calls, key=lambda c: c.start_byte), scope)
         return fact
 
@@ -875,6 +888,11 @@ class _FileParser:
     def _add_calls(self, fact: FunctionFact, calls: list[Node], scope: _Scope) -> None:
         count = 0
         for call in calls:
+            if call.type not in CALL_NODES:  # a function handed over by name
+                handed = self._handed_site(call, scope)
+                if handed is not None:
+                    fact.calls.append(handed)
+                continue
             site, dotted = self._call_site(call, scope)
             if site is None:
                 continue
@@ -907,6 +925,22 @@ class _FileParser:
         self.out.functions.append(fact)
 
     # ---- what a call points to
+
+    def _handed_site(self, node: Node, scope: _Scope) -> CallSite | None:
+        """`server.on("message", handleMessage)`, `streamText({ tools: { getWeather } })`: a project
+        function handed to a call by name. Kept only if `link` finds exactly that one project function
+        (an arrow "is handed to", likely); never for a parameter, a local, or a reassigned name."""
+        name = text_of(node)
+        if name in scope.shadowed or name in scope.inner or name in scope.types or name in self.reassigned:
+            return None
+        local = self.info.locals.get(name)
+        if local is None or local.kind not in ("function", "import"):
+            return None
+        if local.kind == "import" and (local.target is None or local.target[0] != "file"):
+            return None
+        site = CallSite(text=name, line=line_of(node), via="unresolved", targets=[])
+        self.info.pending.append((site, Callee("name", name), "handed"))
+        return site
 
     def _call_site(self, call: Node, scope: _Scope) -> tuple[CallSite | None, str | None]:
         """The call as a CallSite (finished later by link), and its package dotted name if it has one."""
@@ -1081,7 +1115,7 @@ class _FileParser:
                     if not _written_in_call(node):
                         continue
                     self.inline_functions.append(node)
-                if node.type in ("call_expression", "new_expression"):
+                if node.type in CALL_NODES or (_handed_to_call(node) and node.id not in self.route_args):
                     calls.append(node)
                 stack.extend(reversed(node.named_children))
         return sorted(calls, key=lambda c: c.start_byte)
@@ -1137,6 +1171,20 @@ class _FileParser:
 def _package_name(spec: str, imported: str) -> str:
     """The dotted start of a package import: 'openai.default', 'ai.generateText', 'axios' (require / `* as`)."""
     return spec if imported == "*" else f"{spec}.{imported}"
+
+
+def _handed_to_call(node: Node) -> bool:
+    """A plain name given as a call argument, or as a property value of an object or array
+    literal (nested too) that is a call argument: `f(handler)`, `f({ tools: { getWeather } })`."""
+    if node.type not in ("identifier", "shorthand_property_identifier"):
+        return False
+    child, parent = node, node.parent
+    while parent is not None and (parent.type in ("parenthesized_expression", "as_expression", "satisfies_expression",
+                                                   "non_null_expression", "pair", "object", "array")):
+        if parent.type == "pair" and parent.child_by_field_name("value") != child:
+            return False
+        child, parent = parent, parent.parent
+    return parent is not None and parent.type == "arguments" and parent.parent is not None and parent.parent.type in CALL_NODES
 
 
 def _written_in_call(node: Node) -> bool:
