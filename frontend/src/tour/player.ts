@@ -73,8 +73,16 @@ export function placeAt(tour: Tour, at: number): Place | null {
   }
 }
 
-/** "fn:support_bot.main.handle_ticket" → "handle_ticket". */
-export const functionName = (id: string) => id.replace(/^fn:/, '').split('.').at(-1) ?? id
+/**
+ * "fn:support_bot.main.handle_ticket" → "handle_ticket". Ids of other languages carry a tag and the
+ * file: "fn:ts:src/bot.ts:handleTicket" → "handleTicket", "fn:rs:src/bot.rs:Bot::handle_ticket" →
+ * "Bot::handle_ticket".
+ */
+export const functionName = (id: string) => {
+  const tagged = /^fn:[a-z]+:[^:]+:(.+)$/.exec(id)
+  if (tagged) return tagged[1]
+  return id.replace(/^fn:/, '').split('.').at(-1) ?? id
+}
 
 /** The call stack at stop `at`, outermost first: ["main", "handle_ticket", "route"]. */
 export function breadcrumb(tour: Tour, at: number): string[] {
