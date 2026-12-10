@@ -270,6 +270,14 @@ export interface StepSettings {
   llm_hint?: {
     [k: string]: string;
   };
+  /**
+   * The language of the step's code (by file extension).
+   */
+  language?: "python" | "typescript" | "javascript" | "go" | "java" | "rust";
+  /**
+   * Calls in the step's code that parsing could not follow (no arrow is drawn).
+   */
+  unresolved_calls?: number;
 }
 export interface Edge {
   id: string;

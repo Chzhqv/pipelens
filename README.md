@@ -3,7 +3,7 @@
 pipelens is a local web app for LLM pipelines. It has two halves that share one flow format:
 
 - **Builder**: put nodes on a canvas, connect them, run the pipeline and watch each node as it runs.
-- **Importer**: point it at a Python project (a folder or a git URL) and get a read-only map of
+- **Importer**: point it at a Python, TypeScript or JavaScript project (a folder or a git URL) and get a read-only map of
   who calls whom, with the LLM and HTTP calls marked. Chosen steps can be turned into a pipeline
   ("Make runnable").
 
@@ -150,6 +150,12 @@ model's text streams in, and the answer appears on the right. This step needs th
 With a working LLM provider the steps get readable names such as "Classify the ticket" (the exact names
 vary). Without one, each step is one function, named after it.
 
+**Optional: a TypeScript project.** Import `samples/support_bot_ts` the same way: the same bot in
+TypeScript (an Express route, a command-line entry, openai, the AI SDK and `fetch`). Each step has a
+small language badge, and a step whose calls parsing could not follow says so ("4 calls could not
+be traced"). The walkthrough works the same; **Record a run** is offered for Python only.
+`samples/mixed_app` has Python and TypeScript in one folder and gives one map with both.
+
 ### 4. Walk through it
 
 1. On the map, click **Walkthrough**. A bar opens under the banner.
@@ -263,8 +269,8 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 - **What is sent to the model during an import:** function names, parameter names, docstrings,
   which function calls which, and the names of the models the code calls. Source code is sent only
   if you tick **Include code snippets**.
-- **The map is a best guess.** Python is dynamic, so some calls may be missing or wrong. Dashed
-  arrows are uncertain.
+- **The map is a best guess.** Code can call things in ways parsing cannot see (dynamic calls,
+  reflection, macros), so some calls may be missing or wrong. Dashed arrows are uncertain.
 - **Cost:** a run stops when its LLM cost passes $0.50 (with Claude Code: its cost estimate). The limit is `settings.cost_cap_usd` in the
   flow file.
 - The backend listens only on `127.0.0.1`, and checks a token and where each request comes from,
@@ -272,14 +278,29 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 
 ## What the importer can and cannot see
 
-- It reads up to 2,000 `.py` files and 20 MB. It skips `tests/`, `.venv`, `node_modules`, `build`
-  and `dist`. For a bigger project, import a sub-folder.
+- It reads Python (`.py`), TypeScript (`.ts`, `.tsx`) and JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`):
+  up to 2,000 source files and 20 MB in total. For a bigger project, import a sub-folder.
+- It skips tests (`tests/`, `__tests__/`, `*.test.*`, `*.spec.*`), tool and build folders (`.venv`,
+  `node_modules`, `build`, `dist`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `coverage`, `.turbo`),
+  `.d.ts` files, minified files (`*.min.js`, very long lines) and files marked as generated. Each
+  skipped file is listed under the banner's warnings. Symlinks are not followed.
 - It starts from entry points (a `main()`, `if __name__ == "__main__"`, project scripts, web
   routes, command line commands) and shows what they reach. If there is none, it shows every
   public function.
-- It recognises calls to openai, anthropic, litellm, LangChain chat models, requests and httpx. It
-  misses a client that a helper function returns, or that arrives in a parameter without a type
-  hint.
+- In TypeScript and JavaScript the entry points are files that `package.json` runs (`bin`, `main`,
+  scripts such as `tsx src/cli.ts`; built `dist/` paths are mapped back through `tsconfig.json`),
+  Express, Fastify and Hono routes, NestJS controllers, Next.js route handlers, `pages/api` and
+  `'use server'` functions. Imports are followed inside the project only: relative paths, tsconfig
+  `paths`/`baseUrl`, `require`, re-exports and workspace packages. Nothing is installed or run.
+- It recognises calls to openai, anthropic, litellm, LangChain chat models, requests and httpx
+  (Python), and openai, `@anthropic-ai/sdk`, the AI SDK (`generateText`, `streamText`, ...),
+  LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). It misses a client that a
+  helper function returns, or that arrives in a parameter without a type.
+- A TypeScript or JavaScript call it cannot follow (a method on a value whose type it does not
+  know, a callback, a computed name) gets no arrow; the step shows how many such calls it has.
+  `obj[key]()` on an object of known functions shows each of them as an uncertain arrow.
+- **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
+  can become code nodes. **Record a run** is for maps with Python code only, for now.
 - To run an imported function that needs its own packages, install them into `.venv`, or give the
   import a **Python path** (the full path of that project's `python`).
 
@@ -310,7 +331,7 @@ Commit the generated files with your change. Tests on both sides fail if one is 
 | `backend/pipelens/api/` | HTTP and WebSocket routes |
 | `backend/pipelens/flow/` | the flow format and its checks |
 | `backend/pipelens/runner/` | runs a flow, one executor per node type |
-| `backend/pipelens/importer/` | turns Python code into a map |
+| `backend/pipelens/importer/` | turns Python, TypeScript and JavaScript code into a map (`languages/` has one adapter per language) |
 | `backend/pipelens/store/` | SQLite |
 | `frontend/src/` | the React app |
 | `samples/` | example flows and projects |

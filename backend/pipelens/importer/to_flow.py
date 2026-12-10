@@ -9,7 +9,8 @@ from __future__ import annotations
 from collections import deque
 
 from pipelens.flow.schema import Edge, Flow, FlowMeta, Position, SourceRef, StepKind, StepNode, StepSettings
-from pipelens.importer.facts import Confidence, ExternalCall, FactGraph
+from pipelens.importer import languages
+from pipelens.importer.facts import Confidence, ExternalCall, FactGraph, FunctionFact
 from pipelens.importer.name import Step
 
 STRENGTH: dict[Confidence, int] = {"unknown": 0, "likely": 1, "exact": 2}
@@ -51,22 +52,31 @@ def _node(index: _Index, step: Step, node_id: str, position: Position) -> StepNo
     calls = [c for i in step.fact_ids for c in index.calls.get(i, [])]
     kind = _kind(index, step, calls)
     hint = next((c.kwargs for c in calls if c.kind == kind), {})
+    language = languages.language_of(members[0].file) or "python"
     return StepNode(
         id=node_id,
         type="step",
         label=step.title[:200],
         position=position,
         source_refs=[
-            SourceRef(file=f.file, line=f.line, end_line=f.end_line, symbol=f"{f.module}.{f.qualname}")
-            for f in members
+            SourceRef(file=f.file, line=f.line, end_line=f.end_line, symbol=_symbol(f, language)) for f in members
         ],
         settings=StepSettings(
             kind=kind,
             summary=step.description,
             fact_ids=step.fact_ids + [c.id for c in calls],
             llm_hint=hint,
+            language=language,
+            unresolved_calls=sum(1 for f in members for site in f.calls if site.via == "unresolved"),
         ),
     )
+
+
+def _symbol(function: FunctionFact, language: str) -> str:
+    """'support_bot.classify.classify_ticket' for Python; 'src/bot.ts:handleTicket' for the others."""
+    if language == "python":
+        return f"{function.module}.{function.qualname}"
+    return f"{function.file}:{function.qualname}"
 
 
 def _kind(index: _Index, step: Step, calls: list[ExternalCall]) -> StepKind:

@@ -109,6 +109,8 @@
 .banner p { margin: 0 0 4px; }
 .banner button { margin-right: 8px; }
 .step-kind { font-weight: 600; }
+.lang-badge { font-size: 0.75em; font-weight: 500; padding: 0 4px; margin-left: 4px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.7; }
+.step-unresolved { font-size: 0.85em; opacity: 0.75; font-style: italic; }
 .edge-calls .react-flow__edge-path { stroke-width: 1.5; }
 .edge-uncertain .react-flow__edge-path { stroke-dasharray: 6 4; }
 .source { font-size: 11px; overflow: auto; margin: 0 0 8px; }

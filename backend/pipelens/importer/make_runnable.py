@@ -53,13 +53,29 @@ HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 PORT_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 
+LANGUAGE_NAMES = {"typescript": "TypeScript", "javascript": "JavaScript", "go": "Go", "java": "Java", "rust": "Rust"}
+
+
 class UnknownSteps(ValueError):
     """Some chosen ids are not steps of this map."""
+
+
+class NotRunnable(ValueError):
+    """A chosen step is code that pipelens cannot run (only Python code can become a code node)."""
+
+
+def not_runnable_text(language: str) -> str:
+    """The same words as the UI: 'TypeScript code cannot run in pipelens yet. ...'"""
+    name = LANGUAGE_NAMES.get(language, language.capitalize())
+    return f"{name} code cannot run in pipelens yet. Only its LLM and HTTP calls can be made runnable."
 
 
 def make_runnable(map_flow: Flow, graph: FactGraph, step_ids: list[str]) -> Flow:
     """A new pipeline from the chosen steps, in the map's left-to-right order."""
     steps = _chosen_steps(map_flow, step_ids)
+    for step in steps:  # check all before building anything
+        if step.settings.kind in ("function", "entry") and step.settings.language != "python":
+            raise NotRunnable(not_runnable_text(step.settings.language))
     builder = _Builder(graph, map_flow.meta.import_id)
     nodes: list[Node] = [_input_node()]
     edges: list[Edge] = []
@@ -266,7 +282,7 @@ def _llm_settings(kwargs: dict[str, str]) -> LlmSettings:
     temperature = _number(kwargs.get("temperature"), float)
     if temperature is not None and 0 <= temperature <= 2:
         values["temperature"] = temperature
-    max_tokens = _number(kwargs.get("max_tokens"), int)
+    max_tokens = _number(kwargs.get("max_tokens", kwargs.get("maxTokens")), int)  # maxTokens: the JS spelling
     if max_tokens is not None and max_tokens >= 1:
         values["max_tokens"] = max_tokens
     return LlmSettings(**values)

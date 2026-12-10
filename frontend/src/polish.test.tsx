@@ -91,8 +91,8 @@ describe('empty states', () => {
 
   it('opens the import dialog from the empty canvas', async () => {
     await openApp()
-    fireEvent.click(screen.getByRole('button', { name: 'Import a Python project' }))
-    expect(screen.getByRole('dialog', { name: 'Import a Python project' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Import a project' }))
+    expect(screen.getByRole('dialog', { name: 'Import a project' })).toBeInTheDocument()
   })
 })
 

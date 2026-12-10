@@ -1,0 +1,302 @@
+{
+  "project": "mixed_app",
+  "modules": [
+    {
+      "id": "mod:ts:bot.ts",
+      "name": "bot.ts",
+      "file": "bot.ts",
+      "docstring": "",
+      "imports": {
+        "OpenAI": "openai:default"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:orders_api",
+      "name": "orders_api",
+      "file": "orders_api.py",
+      "docstring": "A small FastAPI service that knows where orders are.",
+      "imports": {
+        "FastAPI": "fastapi.FastAPI"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:server.ts",
+      "name": "server.ts",
+      "file": "server.ts",
+      "docstring": "The bot's web server: one route for new tickets.",
+      "imports": {
+        "express": "express:default",
+        "handleTicket": "bot.ts:handleTicket"
+      },
+      "entry_calls": [
+        {
+          "text": "express",
+          "line": 7,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.use",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "express.json",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.post",
+          "line": 10,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.listen",
+          "line": 15,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "id": "fn:ts:bot.ts:handleTicket",
+      "module": "bot.ts",
+      "qualname": "handleTicket",
+      "name": "handleTicket",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Answer one ticket, with the order status from the Python service when the ticket names an order.",
+      "decorators": [],
+      "is_async": true,
+      "file": "bot.ts",
+      "line": 7,
+      "end_line": 18,
+      "calls": [
+        {
+          "text": "/\\d+/.exec",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "orderStatus",
+          "line": 9,
+          "targets": [
+            "ts:bot.ts:orderStatus"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "client.chat.completions.create",
+          "line": 10,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:bot.ts:orderStatus",
+      "module": "bot.ts",
+      "qualname": "orderStatus",
+      "name": "orderStatus",
+      "kind": "function",
+      "args": [
+        "orderId"
+      ],
+      "optional_args": [],
+      "docstring": "Ask the Python orders service.",
+      "decorators": [],
+      "is_async": true,
+      "file": "bot.ts",
+      "line": 21,
+      "end_line": 25,
+      "calls": [
+        {
+          "text": "fetch",
+          "line": 22,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response.json",
+          "line": 23,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:orders_api.get_order",
+      "module": "orders_api",
+      "qualname": "get_order",
+      "name": "get_order",
+      "kind": "function",
+      "args": [
+        "order_id"
+      ],
+      "optional_args": [],
+      "docstring": "Where one order is.",
+      "decorators": [
+        "app.get('/orders/{order_id}')"
+      ],
+      "is_async": false,
+      "file": "orders_api.py",
+      "line": 11,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "lookup",
+          "line": 13,
+          "targets": [
+            "orders_api.lookup"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:orders_api.lookup",
+      "module": "orders_api",
+      "qualname": "lookup",
+      "name": "lookup",
+      "kind": "function",
+      "args": [
+        "order_id"
+      ],
+      "optional_args": [],
+      "docstring": "The status of an order, or 'unknown'.",
+      "decorators": [],
+      "is_async": false,
+      "file": "orders_api.py",
+      "line": 16,
+      "end_line": 18,
+      "calls": [
+        {
+          "text": "ORDERS.get",
+          "line": 18,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:server.ts:POST /tickets",
+      "module": "server.ts",
+      "qualname": "POST /tickets",
+      "name": "POST /tickets",
+      "kind": "function",
+      "args": [
+        "req",
+        "res"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "server.ts",
+      "line": 10,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "handleTicket",
+          "line": 11,
+          "targets": [
+            "ts:bot.ts:handleTicket"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "String",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "res.json",
+          "line": 12,
+          "targets": [],
+          "via": "unresolved"
+        }
+      ]
+    }
+  ],
+  "external_calls": [
+    {
+      "id": "call:ts:bot.ts:handleTicket#1",
+      "kind": "llm_call",
+      "library": "openai",
+      "api": "chat.completions.create",
+      "function": "fn:ts:bot.ts:handleTicket",
+      "file": "bot.ts",
+      "line": 10,
+      "end_line": 16,
+      "kwargs": {
+        "model": "gpt-4o-mini",
+        "system": "You are a friendly support agent."
+      }
+    },
+    {
+      "id": "call:ts:bot.ts:orderStatus#1",
+      "kind": "http_call",
+      "library": "fetch",
+      "api": "fetch",
+      "function": "fn:ts:bot.ts:orderStatus",
+      "file": "bot.ts",
+      "line": 22,
+      "end_line": 22,
+      "kwargs": {
+        "method": "GET"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "caller": "fn:ts:bot.ts:handleTicket",
+      "callee": "fn:ts:bot.ts:orderStatus",
+      "line": 9,
+      "text": "orderStatus",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:orders_api.get_order",
+      "callee": "fn:orders_api.lookup",
+      "line": 13,
+      "text": "lookup",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:server.ts:POST /tickets",
+      "callee": "fn:ts:bot.ts:handleTicket",
+      "line": 11,
+      "text": "handleTicket",
+      "confidence": "exact"
+    }
+  ],
+  "roots": [
+    {
+      "function": "fn:orders_api.get_order",
+      "reasons": [
+        "web route"
+      ]
+    },
+    {
+      "function": "fn:ts:server.ts:POST /tickets",
+      "reasons": [
+        "web route POST /tickets"
+      ]
+    }
+  ],
+  "no_entry_points": false,
+  "warnings": []
+}

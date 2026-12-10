@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from pipelens.config import Settings
-from pipelens.flow.schema import Flow
+from pipelens.flow.schema import Flow, StepNode
 from pipelens.importer.facts import FactGraph
 from pipelens.importer.fetch import FetchError, check_folder, is_git_url
-from pipelens.importer.make_runnable import UnknownSteps, make_runnable
+from pipelens.importer.make_runnable import NotRunnable, UnknownSteps, make_runnable
 from pipelens.importer.name import LlmComplete
 from pipelens.importer.pipeline import import_project, new_import_id
 from pipelens.importer.repo import ImportRecord, ImportRepo, ImportStatus
@@ -58,6 +59,33 @@ class ImportView(BaseModel):
     no_entry_points: bool
     flow: Flow | None
     error: str | None
+    language: str | None = Field(
+        default=None,
+        description="The map's language when it is not only Python: 'mixed' (Python and others), 'typescript' "
+        "(also with some JavaScript), 'javascript', 'rust', ..., or several joined by '+' (e.g. 'rust+typescript'). Left out for Python maps (as in answers from before other languages) and unfinished imports.",
+    )
+
+    @model_serializer(mode="wrap")
+    def _leave_out_python(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if data.get("language") is None:
+            data.pop("language", None)
+        return data
+
+
+def map_language(flow: Flow | None) -> str | None:
+    """None for a Python-only map (steps of older imports count as Python). Else: 'mixed' for Python with
+    other languages; the one language ('typescript' also with some JavaScript); or several joined by '+'."""
+    if flow is None:
+        return None
+    found = {node.settings.language for node in flow.nodes if isinstance(node, StepNode)}
+    if found <= {"python"}:
+        return None
+    if "python" in found:
+        return "mixed"
+    if found == {"typescript", "javascript"}:  # JavaScript files in a TypeScript project
+        return "typescript"
+    return "+".join(sorted(found))
 
 
 class SourceView(BaseModel):
@@ -150,7 +178,8 @@ def _find(request: Request, import_id: str) -> ImportRecord:
 @router.get("/imports/{import_id}", response_model=ImportView)
 def get_import(import_id: str, request: Request) -> ImportView:
     record = _find(request, import_id)
-    return ImportView(**record.model_dump(include=set(ImportView.model_fields)))
+    fields = set(ImportView.model_fields) - {"language"}
+    return ImportView(**record.model_dump(include=fields), language=map_language(record.flow))
 
 
 @router.get("/imports/{import_id}/source", response_model=SourceView)
@@ -211,7 +240,7 @@ def make_runnable_flow(import_id: str, body: MakeRunnableRequest, request: Reque
         raise HTTPException(409, "This import has no finished map.")
     try:
         flow = make_runnable(record.flow, graph, body.step_ids)
-    except UnknownSteps as exc:
+    except (UnknownSteps, NotRunnable) as exc:
         raise HTTPException(422, str(exc)) from None
     request.app.state.store.create_flow(flow.model_dump(mode="json"))
     return flow

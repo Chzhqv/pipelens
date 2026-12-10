@@ -4,7 +4,7 @@ import { useFlowStore } from '../store/flowStore'
 import { confirmDiscard } from '../store/flowActions'
 import { useUiStore } from '../store/uiStore'
 
-export const EMPTY_CANVAS_TEXT = 'Drag a node from the left, or Import a Python project'
+export const EMPTY_CANVAS_TEXT = 'Drag a node from the left, or Import a project'
 
 export function EmptyHint() {
   const empty = useFlowStore((s) => s.nodes.length === 0)
@@ -15,7 +15,7 @@ export function EmptyHint() {
       <p>{EMPTY_CANVAS_TEXT}</p>
       <div>
         <button type="button" onClick={() => confirmDiscard() && openImport()}>
-          Import a Python project
+          Import a project
         </button>
         <ExamplesMenu />
       </div>

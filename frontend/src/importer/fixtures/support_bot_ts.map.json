@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "id": "map_imp_ts",
+  "name": "support_bot_ts",
+  "description": "Imported map of support_bot_ts. Arrows mean 'calls', not data.",
+  "nodes": [
+    {
+      "id": "s_1",
+      "label": "handleTicket",
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/bot.ts",
+          "line": 5,
+          "end_line": 8,
+          "symbol": "src/bot.ts:handleTicket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Classify one ticket and send it to the right handler.",
+        "fact_ids": [
+          "fn:ts:src/bot.ts:handleTicket"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_2",
+      "label": "classifyTicket",
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/classify.ts",
+          "line": 11,
+          "end_line": 21,
+          "symbol": "src/classify.ts:classifyTicket"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Ask a model which category a ticket belongs to.",
+        "fact_ids": [
+          "fn:ts:src/classify.ts:classifyTicket",
+          "call:ts:src/classify.ts:classifyTicket#1"
+        ],
+        "llm_hint": {
+          "model": "gpt-4o-mini",
+          "system": "Reply with one word: billing, shipping or other.",
+          "temperature": "0"
+        },
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_3",
+      "label": "normalise",
+      "position": {
+        "x": 900.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/classify.ts",
+          "line": 24,
+          "end_line": 27,
+          "symbol": "src/classify.ts:normalise"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Turn the model's reply into a known category.",
+        "fact_ids": [
+          "fn:ts:src/classify.ts:normalise"
+        ],
+        "llm_hint": {},
+        "language": "typescript",
+        "unresolved_calls": 4
+      }
+    },
+    {
+      "id": "s_4",
+      "label": "main",
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/cli.ts",
+          "line": 5,
+          "end_line": 8,
+          "symbol": "src/cli.ts:main"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "entry",
+        "summary": "",
+        "fact_ids": [
+          "fn:ts:src/cli.ts:main"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_5",
+      "label": "handleBilling",
+      "position": {
+        "x": 900.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers.ts",
+          "line": 8,
+          "end_line": 10,
+          "symbol": "src/handlers.ts:handleBilling"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer a billing question.",
+        "fact_ids": [
+          "fn:ts:src/handlers.ts:handleBilling"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_6",
+      "label": "handleShipping",
+      "position": {
+        "x": 900.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers.ts",
+          "line": 13,
+          "end_line": 17,
+          "symbol": "src/handlers.ts:handleShipping"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer a shipping question, with the live order status.",
+        "fact_ids": [
+          "fn:ts:src/handlers.ts:handleShipping"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_7",
+      "label": "handleOther",
+      "position": {
+        "x": 900.0,
+        "y": 360.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/handlers.ts",
+          "line": 20,
+          "end_line": 22,
+          "symbol": "src/handlers.ts:handleOther"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Answer anything else.",
+        "fact_ids": [
+          "fn:ts:src/handlers.ts:handleOther"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_8",
+      "label": "buildReply",
+      "position": {
+        "x": 1200.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/lib/answer.ts",
+          "line": 9,
+          "end_line": 20,
+          "symbol": "src/lib/answer.ts:buildReply"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "llm_call",
+        "summary": "Answer a question using the FAQ and any extra context.",
+        "fact_ids": [
+          "fn:ts:src/lib/answer.ts:buildReply",
+          "call:ts:src/lib/answer.ts:buildReply#1"
+        ],
+        "llm_hint": {
+          "maxTokens": "300",
+          "model": "gpt-4o-mini",
+          "system": "You are a friendly support agent. Use only the facts given."
+        },
+        "language": "typescript",
+        "unresolved_calls": 2
+      }
+    },
+    {
+      "id": "s_9",
+      "label": "search",
+      "position": {
+        "x": 1500.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/lib/retrieve.ts",
+          "line": 15,
+          "end_line": 22,
+          "symbol": "src/lib/retrieve.ts:search"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Return the FAQ entries that share the most words with the question.",
+        "fact_ids": [
+          "fn:ts:src/lib/retrieve.ts:search"
+        ],
+        "llm_hint": {},
+        "language": "typescript",
+        "unresolved_calls": 7
+      }
+    },
+    {
+      "id": "s_10",
+      "label": "overlap",
+      "position": {
+        "x": 1800.0,
+        "y": 0.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/lib/retrieve.ts",
+          "line": 24,
+          "end_line": 29,
+          "symbol": "src/lib/retrieve.ts:overlap"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "",
+        "fact_ids": [
+          "fn:ts:src/lib/retrieve.ts:overlap"
+        ],
+        "llm_hint": {},
+        "language": "typescript",
+        "unresolved_calls": 4
+      }
+    },
+    {
+      "id": "s_11",
+      "label": "findOrderId",
+      "position": {
+        "x": 1200.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/orderId.cjs",
+          "line": 3,
+          "end_line": 6,
+          "symbol": "src/orderId.cjs:findOrderId"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "",
+        "fact_ids": [
+          "fn:ts:src/orderId.cjs:findOrderId"
+        ],
+        "llm_hint": {},
+        "language": "javascript"
+      }
+    },
+    {
+      "id": "s_12",
+      "label": "route",
+      "position": {
+        "x": 600.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/router.ts",
+          "line": 18,
+          "end_line": 20,
+          "symbol": "src/router.ts:route"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "function",
+        "summary": "Run the handler that belongs to the category.",
+        "fact_ids": [
+          "fn:ts:src/router.ts:route"
+        ],
+        "llm_hint": {},
+        "language": "typescript"
+      }
+    },
+    {
+      "id": "s_13",
+      "label": "POST /tickets",
+      "position": {
+        "x": 0.0,
+        "y": 120.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/server.ts",
+          "line": 10,
+          "end_line": 13,
+          "symbol": "src/server.ts:POST /tickets"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "entry",
+        "summary": "",
+        "fact_ids": [
+          "fn:ts:src/server.ts:POST /tickets"
+        ],
+        "llm_hint": {},
+        "language": "typescript",
+        "unresolved_calls": 1
+      }
+    },
+    {
+      "id": "s_14",
+      "label": "fetchOrderStatus",
+      "position": {
+        "x": 1200.0,
+        "y": 240.0
+      },
+      "inputs": [],
+      "outputs": [],
+      "source_refs": [
+        {
+          "file": "src/tools.ts",
+          "line": 6,
+          "end_line": 13,
+          "symbol": "src/tools.ts:fetchOrderStatus"
+        }
+      ],
+      "notes": "",
+      "type": "step",
+      "settings": {
+        "kind": "http_call",
+        "summary": "Ask the order service where an order is.",
+        "fact_ids": [
+          "fn:ts:src/tools.ts:fetchOrderStatus",
+          "call:ts:src/tools.ts:fetchOrderStatus#1"
+        ],
+        "llm_hint": {
+          "method": "GET"
+        },
+        "language": "typescript"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "c_1",
+      "kind": "calls",
+      "source": "s_1",
+      "sourceHandle": null,
+      "target": "s_2",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_2",
+      "kind": "calls",
+      "source": "s_1",
+      "sourceHandle": null,
+      "target": "s_12",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_3",
+      "kind": "calls",
+      "source": "s_2",
+      "sourceHandle": null,
+      "target": "s_3",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_4",
+      "kind": "calls",
+      "source": "s_4",
+      "sourceHandle": null,
+      "target": "s_1",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_5",
+      "kind": "calls",
+      "source": "s_5",
+      "sourceHandle": null,
+      "target": "s_8",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_6",
+      "kind": "calls",
+      "source": "s_6",
+      "sourceHandle": null,
+      "target": "s_11",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_7",
+      "kind": "calls",
+      "source": "s_6",
+      "sourceHandle": null,
+      "target": "s_14",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_8",
+      "kind": "calls",
+      "source": "s_6",
+      "sourceHandle": null,
+      "target": "s_8",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_9",
+      "kind": "calls",
+      "source": "s_7",
+      "sourceHandle": null,
+      "target": "s_8",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_10",
+      "kind": "calls",
+      "source": "s_8",
+      "sourceHandle": null,
+      "target": "s_9",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_11",
+      "kind": "calls",
+      "source": "s_9",
+      "sourceHandle": null,
+      "target": "s_10",
+      "targetHandle": null,
+      "confidence": "exact"
+    },
+    {
+      "id": "c_12",
+      "kind": "calls",
+      "source": "s_12",
+      "sourceHandle": null,
+      "target": "s_5",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_13",
+      "kind": "calls",
+      "source": "s_12",
+      "sourceHandle": null,
+      "target": "s_6",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_14",
+      "kind": "calls",
+      "source": "s_12",
+      "sourceHandle": null,
+      "target": "s_7",
+      "targetHandle": null,
+      "confidence": "unknown"
+    },
+    {
+      "id": "c_15",
+      "kind": "calls",
+      "source": "s_13",
+      "sourceHandle": null,
+      "target": "s_1",
+      "targetHandle": null,
+      "confidence": "exact"
+    }
+  ],
+  "meta": {
+    "mode": "map",
+    "origin": "import",
+    "import_id": "imp_ts",
+    "best_guess": true
+  },
+  "settings": {
+    "cost_cap_usd": 0.5,
+    "max_parallel": 4
+  }
+}

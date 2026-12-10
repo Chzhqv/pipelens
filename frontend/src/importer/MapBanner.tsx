@@ -4,10 +4,11 @@ import { RecordButton } from '../recording/RecordDialog'
 import { useFlowStore } from '../store/flowStore'
 import { useTourStore } from '../tour/tourStore'
 import { projectName, useImportStore } from './importStore'
+import { canRecord } from './languages'
 import { MakeRunnable } from './MakeRunnable'
 
 export const BEST_GUESS_TEXT =
-  "This map is a best guess. Python is dynamic, so some calls may be missing or wrong. Dashed edges are uncertain. Arrows mean 'calls', not data."
+  "This map is a best guess. Code can call things in ways parsing cannot see (dynamic calls, reflection, macros), so some calls may be missing or wrong. Dashed edges are uncertain. Arrows mean 'calls', not data."
 
 export const NO_ENTRY_TEXT = 'No entry points found — showing all public functions'
 
@@ -52,7 +53,7 @@ export function MapBanner() {
       )}
       {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
       {importId && <WalkthroughButton importId={importId} />}
-      {importId && (view?.language ?? 'python') === 'python' && <RecordButton importId={importId} />}
+      {importId && canRecord(view?.language) && <RecordButton importId={importId} />}
     </div>
   )
 }

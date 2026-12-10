@@ -2,6 +2,7 @@
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { CanvasNode } from '../flow/convert'
 import type { FlowNode, NodeType } from '../flow/model'
+import { languageName, stepLanguage, unresolvedText } from '../importer/languages'
 import { CODE_WARNING } from '../panels/warnings'
 import { NodeShell } from './NodeShell'
 
@@ -67,12 +68,24 @@ const STEP_KINDS = { entry: 'Entry point', function: 'Function', llm_call: 'LLM 
 /** Map-only node. It has no ports; the two bare handles only anchor "calls" arrows. */
 export function StepView(props: Props) {
   const node = nodeOf<'step'>(props)
+  const language = languageName(stepLanguage(node))
+  const unresolved = node.settings.unresolved_calls ?? 0
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <NodeShell node={node}>
-        <div className="step-kind">{STEP_KINDS[node.settings.kind]}</div>
+        <div className="step-kind">
+          {STEP_KINDS[node.settings.kind]}{' '}
+          <span className="lang-badge" title={`Written in ${language}`}>
+            {language}
+          </span>
+        </div>
         {node.settings.summary}
+        {unresolved > 0 && (
+          <div className="step-unresolved" title="Parsing could not tell where these calls go, so they have no arrows.">
+            {unresolvedText(unresolved)}
+          </div>
+        )}
       </NodeShell>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </>

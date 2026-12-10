@@ -1,0 +1,13 @@
+{
+  "name": "mixed-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample for the pipelens importer: TypeScript and Python in one folder.",
+  "scripts": {
+    "serve": "tsx server.ts"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "openai": "^4.70.0"
+  }
+}

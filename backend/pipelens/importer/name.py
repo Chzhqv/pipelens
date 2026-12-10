@@ -46,6 +46,11 @@ Rules:
 Reply with JSON only:
 {"steps": [{"title": "...", "description": "...", "fact_ids": ["fn:..."]}]}"""
 
+# The same prompt for a project with code in other languages (Python-only prompts stay as above).
+SYSTEM_PROMPT_ANY_LANGUAGE = SYSTEM_PROMPT.replace("a map of a Python program", "a map of a program", 1).replace(
+    "a JSON list of functions with", "a JSON list of functions (each with its language when there are several) with", 1
+)
+
 
 class Step(BaseModel):
     """A box on the map: one or more functions."""
@@ -125,7 +130,7 @@ async def name_steps(
     prompt = build_prompt(graph, source_root)
     if len(prompt) > MAX_PROMPT_CHARS:
         return _fallback(graph, "the project is too large to send to the model")
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
+    messages = [{"role": "system", "content": system_prompt(graph)}, {"role": "user", "content": prompt}]
     try:
         reply = await (llm or default_complete)(messages, model)
         proposed = parse_reply(reply)
@@ -133,6 +138,13 @@ async def name_steps(
         return _fallback(graph, explain_model_error(exc))
     steps = check_steps(proposed, graph)
     return Naming(steps, [])
+
+
+def system_prompt(graph: FactGraph) -> str:
+    """SYSTEM_PROMPT for Python-only projects (unchanged); the language-neutral one otherwise."""
+    if all(languages.language_of(function.file) == "python" for function in graph.functions):
+        return SYSTEM_PROMPT
+    return SYSTEM_PROMPT_ANY_LANGUAGE
 
 
 def build_prompt(graph: FactGraph, source_root: Path | None = None) -> str:
