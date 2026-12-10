@@ -130,6 +130,7 @@ export function Canvas({ readOnly }: { readOnly: boolean }) {
         deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
         fitView
         fitViewOptions={{ maxZoom: 1 }}
+        minZoom={0.1}
       >
         <Background />
         <Controls showInteractive={false} />

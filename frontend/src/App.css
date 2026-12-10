@@ -149,14 +149,17 @@
 .tour-bar-trace { border-bottom: 2px solid #1a7f37; }
 .tour-note-trace { background: color-mix(in srgb, #1a7f37 18%, Canvas); border-left-color: #1a7f37; }
 .tour-sources { position: relative; }
-.tour-source-list { position: absolute; z-index: 5; top: 100%; left: 0; margin: 2px 0 0; padding: 6px; list-style: none; background: Canvas; color: CanvasText; border: 1px solid #8886; border-radius: 6px; min-width: 320px; max-height: 50vh; overflow: auto; box-shadow: 0 4px 12px #0003; }
+.tour-source-list { position: absolute; z-index: 5; top: 100%; left: 0; margin: 2px 0 0; padding: 6px; list-style: none; background: Canvas; color: CanvasText; border: 1px solid #8886; border-radius: 6px; min-width: 320px; max-width: min(640px, calc(100vw - 260px)); max-height: 50vh; overflow: auto; box-shadow: 0 4px 12px #0003; }
 .tour-source-list li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-.tour-source-list li > button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-source-list li > button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-source-list button[aria-pressed='true'] { font-weight: 600; }
 .tour-facts { margin: 4px 0; font-variant-numeric: tabular-nums; color: #1a7f37; }
 .tour-preview { margin: 4px 0; padding: 4px 6px; background: #8881; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .tour-missed h3 { margin: 12px 0 4px; font-size: 13px; }
 .tour-missed ul { margin: 0; padding-left: 18px; }
+/* Edge labels (the call counts of a recording): readable in light and dark. */
+.react-flow__edge-textbg { fill: Canvas; stroke: GrayText; stroke-width: 0.5; }
+.react-flow__edge-text { fill: CanvasText; font-size: 11px; }
 .edge-rec-used .react-flow__edge-path { stroke: #1a7f37; stroke-width: 2.5; stroke-dasharray: none; }
 .edge-rec-unused .react-flow__edge-path { opacity: 0.25; }
 .edge-rec-missed .react-flow__edge-path { stroke: #8250df; stroke-width: 2; stroke-dasharray: 6 4; }
