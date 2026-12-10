@@ -111,24 +111,38 @@ export function outsideView(box: Rect, viewport: { x: number; y: number; zoom: n
   return left < 0 || top < 0 || right > screen.width || bottom > screen.height
 }
 
-/** 850 → "850 µs", 3_000 → "3 ms", 1_500 → "1.5 ms", 2_400_000 → "2.4 s", 125_000_000 → "2 min 5 s". */
+/** One decimal, ties to even, as Python's format does: 1.25 → "1.2", 1.35 → "1.4". */
+function oneDecimal(value: number): string {
+  const tenths = value * 10
+  const floor = Math.floor(tenths)
+  const tie = Math.abs(tenths - floor - 0.5) < 1e-9
+  return ((tie ? (floor % 2 === 0 ? floor : floor + 1) : Math.round(tenths)) / 10).toFixed(1)
+}
+
+/**
+ * The same wording as the backend's stop texts (recording/to_tour.py `took`):
+ * 850 → "850 µs", 3_000 → "3 ms", 1_500 → "1.5 ms", 12_345 → "12 ms", 2_400_000 → "2.4 s".
+ */
 export function formatDuration(us: number): string {
-  const short = (value: number) => (value < 10 ? String(Math.round(value * 10) / 10) : String(Math.round(value)))
   if (us < 1000) return `${Math.round(us)} µs`
-  if (us < 1_000_000) return `${short(us / 1000)} ms`
-  if (us < 60_000_000) return `${short(us / 1_000_000)} s`
-  const seconds = Math.round(us / 1_000_000)
-  return `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+  if (us < 10_000) return `${oneDecimal(us / 1000).replace(/\.0$/, '')} ms`
+  if (us < 1_000_000) return `${Math.floor(us / 1000)} ms`
+  return `${oneDecimal(us / 1_000_000)} s`
 }
 
 const isRecordedStop = (stop: PlayableStop): stop is RecordedStop => 'repeats' in stop
 
-/** What a recorded stop adds: "Took 3 ms", "12 times in a row". Empty for a guessed stop. */
+/**
+ * What a recorded stop adds beyond its sentence: "Took 3 ms", "The call took 3 ms" (on a return),
+ * "12 times in a row". A fact the sentence already says is left out. Empty for a guessed stop.
+ */
 export function stopFacts(stop: PlayableStop): string[] {
   if (!isRecordedStop(stop)) return []
   const facts: string[] = []
-  if (stop.duration_us !== null && stop.duration_us !== undefined) facts.push(`Took ${formatDuration(stop.duration_us)}`)
-  if (stop.repeats > 1) facts.push(`${stop.repeats} times in a row`)
+  if (stop.duration_us !== null && stop.duration_us !== undefined && !/\btook\b/i.test(stop.text)) {
+    facts.push(`${stop.kind === 'return' ? 'The call took' : 'Took'} ${formatDuration(stop.duration_us)}`)
+  }
+  if (stop.repeats > 1 && !/times in a row/i.test(stop.text)) facts.push(`${stop.repeats} times in a row`)
   return facts
 }
 

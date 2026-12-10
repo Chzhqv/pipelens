@@ -1,4 +1,6 @@
 // Recording a run and replaying it (plan "walkthrough stage 2", R2), with a fake backend.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -11,7 +13,8 @@ import realStarts from '../tour/fixtures/support_bot.starts.json'
 import { FIXED_NOTE, formatDuration, noteFor, placeAt, RECORDED_NOTE, sourceLabel, stopFacts, stopPreview } from '../tour/player'
 import { useTourStore } from '../tour/tourStore'
 import type { TourStart } from '../tour/types'
-import fixture from './fixtures/support_bot.recording.json'
+import api from './fixtures/support_bot.api.json'
+import handOverlay from './fixtures/hand_written.overlay.json'
 import { isMissedEdge } from './overlay'
 import { RUN_WARNING } from './RecordDialog'
 import { resetRecordings, useRecordingStore } from './recordingStore'
@@ -19,9 +22,13 @@ import type { Overlay, RecordedTour, Recording } from './types'
 
 const map = realMap as Flow
 const starts = realStarts as TourStart[]
-const saved = fixture.recording as Recording
-const recordedTour = fixture.tour as RecordedTour
-const overlay = fixture.overlay as Overlay
+// The backend's hand-written recording (an unmapped helper, an error, repeats 12, another thread),
+// its tour snapshot, and the overlay the backend builds for it on the same map
+// (backend/tests/recording/test_to_tour.py; written with pipelens.recording.overlay.build_overlay).
+const backendFile = (name: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../backend/tests/recording/${name}`), 'utf8'))
+const saved = { ...backendFile('hand_written.recording.json'), events: [] } as Recording
+const recordedTour = backendFile('hand_written.tour.json') as RecordedTour
+const overlay = handOverlay as Overlay
 const pipeline: Flow = { ...map, id: 'flow_made', nodes: [], edges: [], meta: { mode: 'pipeline', origin: 'import', import_id: 'imp_test' } }
 const BASE = '/api/imports/imp_test/recordings'
 
@@ -273,7 +280,7 @@ describe('the source picker', () => {
     expect(player().overlay).toEqual(overlay)
     expect(within(bar()).getByText('Recorded run')).toHaveClass('tour-source-trace')
     expect(within(bar()).queryByRole('combobox', { name: /Start at/ })).not.toBeInTheDocument()
-    expect(bar()).toHaveTextContent('Shortened: 1 other thread is not shown')
+    expect(bar()).toHaveTextContent('Shortened: 1 other thread is not shown.')
     expect(screen.getByTestId('node-s_5')).toHaveClass('node-tour-active')
 
     fireEvent.click(within(bar()).getByRole('button', { name: /^Show:/ }))
@@ -314,23 +321,40 @@ describe('the source picker', () => {
 })
 
 describe('replaying a recording', () => {
-  it('shows the recording note, duration, repeats and preview', async () => {
+  it('shows the recording note, and duration and repeats only where the sentence does not say them', async () => {
     await playSaved()
     expect(panel()).toHaveTextContent(RECORDED_NOTE)
     expect(RECORDED_NOTE).toBe('This is a recording of one real run. Another run, with other input, can take another path.')
     expect(panel()).not.toHaveTextContent(FIXED_NOTE)
     expect(panel().querySelector('.tour-note')).toHaveClass('tour-note-trace')
-    expect(panel().querySelector('.tour-facts')).toHaveTextContent('Took 7.4 ms')
+    // "Start: `main`. Took 1.2 s." already says the duration.
+    expect(panel()).toHaveTextContent('Start: main. Took 1.2 s.')
+    expect(panel().querySelector('.tour-facts')).toBeNull()
 
-    const repeated = recordedTour.stops.findIndex((s) => s.repeats > 1)
-    act(() => player().jump(repeated + 1))
-    expect(panel().querySelector('.tour-facts')).toHaveTextContent('Took 300 µs · 3 times in a row')
-    expect(within(panel()).getByRole('navigation', { name: 'Call stack' })).toHaveTextContent('main › handle_ticket › route › handle_shipping › build_reply › search › load_faq')
+    act(() => player().jump(5)) // Back in classify_ticket
+    expect(panel().querySelector('.tour-facts')).toHaveTextContent('The call took 12 µs')
 
-    const withPreview = recordedTour.stops.findIndex((s) => s.preview)
-    act(() => player().jump(withPreview + 1))
+    act(() => player().jump(12))
+    expect(panel()).toHaveTextContent('fetch_order_status raised HTTPError. Back in handle_shipping.')
+
+    act(() => player().jump(13))
+    expect(panel()).toHaveTextContent('handle_shipping called load_faq 12 times in a row. The first call took 120 µs.')
+    expect(panel().querySelector('.tour-facts')).toBeNull()
+    expect(within(panel()).getByRole('navigation', { name: 'Call stack' })).toHaveTextContent('main › handle_ticket › route › handle_shipping › load_faq')
+
+    act(() => player().jump(14)) // Back in handle_shipping, after load_faq
+    expect(panel().querySelector('.tour-facts')).toHaveTextContent('The call took 120 µs · 12 times in a row')
+    expect(within(panel()).queryByLabelText('Preview of values')).not.toBeInTheDocument()
+  })
+
+  it('shows the preview on a stop when the recording has one', () => {
+    render(<App />)
+    act(() => flow().load(map, true))
+    const stops = recordedTour.stops.map((s, i) => (i === 8 ? { ...s, preview: "text='Where is my order 1234?'" } : s))
+    act(() => player().show({ ...recordedTour, stops }, overlay))
+    act(() => player().jump(9))
     expect(within(panel()).getByLabelText('Preview of values')).toHaveTextContent("text='Where is my order 1234?'")
-    act(() => player().jump(withPreview + 2))
+    act(() => player().jump(10))
     expect(within(panel()).queryByLabelText('Preview of values')).not.toBeInTheDocument()
   })
 
@@ -339,9 +363,22 @@ describe('replaying a recording', () => {
     const missed = within(panel()).getByRole('region', { name: 'Calls the map missed' })
     const items = within(missed).getAllByRole('listitem').map((li) => li.textContent)
     expect(items).toEqual([
-      'find_order_id → _normalise (2 times): no arrow on the map support_bot/classify.py:23',
-      'fetch_order_status → _retry: not on the map support_bot/tools.py:30',
+      'handle_shipping → _helper: not on the map support_bot/router.py:40',
+      '_helper → find_order_id: not on the map support_bot/tools.py:10',
+      'handle_shipping → load_faq (12 times): no arrow on the map support_bot/retrieve.py:9',
     ])
+  })
+
+  it('a hand-written recording plays in the Stage 1 player from start to end (D2.2)', async () => {
+    await playSaved()
+    expect(bar().querySelector('.tour-count')).toHaveTextContent(`1 / ${recordedTour.stops.length}`)
+    vi.useFakeTimers()
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Play' }))
+    act(() => vi.advanceTimersByTime(60_000))
+    expect(player()).toMatchObject({ at: recordedTour.stops.length - 1, playing: false })
+    expect(panel()).toHaveTextContent('Back in main.')
+    expect(screen.getByTestId('node-s_5')).toHaveClass('node-tour-active')
+    expect(screen.getByTestId('node-s_10')).toHaveClass('node-tour-visited')
   })
 
   it('plays at the Stage 1 timing', async () => {
@@ -373,15 +410,25 @@ describe('the overlay on the map', () => {
     const edges = styleEdges(flow().edges, [], undefined, undefined, overlay)
     const byId = Object.fromEntries(edges.map((e) => [e.id, e]))
     expect(byId.c_4).toMatchObject({ className: 'edge-calls edge-rec-used', label: '1×' })
-    expect(byId.c_6).toMatchObject({ className: 'edge-calls edge-rec-used', label: '3×' })
     expect(byId.c_9).toMatchObject({ className: 'edge-calls edge-uncertain edge-rec-used', label: '1×' })
-    for (const id of ['c_7', 'c_8', 'c_10', 'c_14']) expect(byId[id].className).toBe(`edge-calls${['c_7', 'c_8'].includes(id) ? ' edge-uncertain' : ''} edge-rec-unused`)
-    expect(byId.c_7.label).toBeUndefined()
-    // Only the missed call with a box at both ends is drawn.
+    for (const id of ['c_1', 'c_6', 'c_7', 'c_8', 'c_10', 'c_11', 'c_13', 'c_14']) {
+      expect(byId[id].className).toBe(`edge-calls${['c_7', 'c_8'].includes(id) ? ' edge-uncertain' : ''} edge-rec-unused`)
+      expect(byId[id].label).toBeUndefined()
+    }
+    // Only the missed call with a box at both ends is drawn: handle_shipping → load_faq.
     const extra = edges.filter((e) => isMissedEdge(e.id))
-    expect(extra).toEqual([expect.objectContaining({ id: 'missed:0', source: 's_12', target: 's_3', type: 'tour', className: 'edge-calls edge-rec-missed', label: '2×', selectable: false, deletable: false })])
+    expect(extra).toEqual([expect.objectContaining({ id: 'missed:2', source: 's_10', target: 's_6', type: 'tour', className: 'edge-calls edge-rec-missed', label: '12×', selectable: false, deletable: false })])
     expect(edges).toHaveLength(flow().edges.length + 1)
     expect(flow().dirty).toBe(false)
+  })
+
+  it('works on the real answers for support_bot: every arrow used, nothing missed', () => {
+    const realFlow = api.flow as Flow
+    flow().load(realFlow, true)
+    const realOverlay = api.overlay as Overlay
+    const edges = styleEdges(flow().edges, [], undefined, undefined, realOverlay)
+    expect(edges.map((e) => [e.id, e.className, e.label])).toEqual(flow().edges.map((e) => [e.id, 'edge-calls edge-rec-used', `${realOverlay.used_edges[e.id]}×`]))
+    expect(realOverlay.missed).toEqual([])
   })
 
   it('combines with the walkthrough marks, and is gone without an overlay', () => {
@@ -410,10 +457,11 @@ describe('player helpers', () => {
   })
 
   it('formats durations and the extra stop fields', () => {
-    expect([850, 3000, 1500, 12_345, 2_400_000, 125_000_000].map(formatDuration)).toEqual(['850 µs', '3 ms', '1.5 ms', '12 ms', '2.4 s', '2 min 5 s'])
+    expect([850, 3000, 1500, 12_345, 15_480, 2_400_000, 1_250_000, 125_000_000].map(formatDuration)).toEqual(['850 µs', '3 ms', '1.5 ms', '12 ms', '15 ms', '2.4 s', '1.2 s', '125.0 s'])
     const stop = recordedTour.stops[0]
-    expect(stopFacts(stop)).toEqual(['Took 7.4 ms'])
-    expect(stopFacts({ ...stop, duration_us: null, repeats: 4 })).toEqual(['4 times in a row'])
+    expect(stopFacts(stop)).toEqual([])
+    expect(stopFacts({ ...stop, text: 'Start: `main`.' })).toEqual(['Took 1.2 s'])
+    expect(stopFacts({ ...stop, text: 'x', duration_us: null, repeats: 4 })).toEqual(['4 times in a row'])
     const { duration_us: _d, repeats: _r, preview: _p, ...guessed } = stop
     expect(stopFacts(guessed)).toEqual([])
     expect(stopPreview(guessed)).toBeNull()
