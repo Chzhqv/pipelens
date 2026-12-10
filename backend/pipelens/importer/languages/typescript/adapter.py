@@ -47,7 +47,7 @@ class TypeScriptAdapter(BaseAdapter):
         first_lines = b"\n".join(head.split(b"\n")[:HEAD_LINES]).lower()
         if any(mark in first_lines for mark in GENERATED_MARKS):
             return "generated file."
-        if head and len(head) / (head.count(b"\n") + 1) > MAX_AVERAGE_LINE:
+        if head and len(head) / (head.rstrip(b"\n").count(b"\n") + 1) > MAX_AVERAGE_LINE:
             return "minified file (very long lines)."
         return None
 

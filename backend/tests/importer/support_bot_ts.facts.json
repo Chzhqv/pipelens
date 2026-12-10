@@ -1,0 +1,884 @@
+{
+  "project": "support_bot_ts",
+  "modules": [
+    {
+      "id": "mod:ts:src/bot.ts",
+      "name": "src/bot.ts",
+      "file": "src/bot.ts",
+      "docstring": "",
+      "imports": {
+        "classifyTicket": "src/classify.ts:classifyTicket",
+        "route": "src/router.ts:route"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/classify.ts",
+      "name": "src/classify.ts",
+      "file": "src/classify.ts",
+      "docstring": "Decide what a ticket is about.",
+      "imports": {
+        "OpenAI": "openai:default"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/cli.ts",
+      "name": "src/cli.ts",
+      "file": "src/cli.ts",
+      "docstring": "Command line entry point: handle one ticket and print the reply.",
+      "imports": {
+        "handleTicket": "src/bot.ts:handleTicket"
+      },
+      "entry_calls": [
+        {
+          "text": "main().catch",
+          "line": 10,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "main",
+          "line": 10,
+          "targets": [
+            "ts:src/cli.ts:main"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "mod:ts:src/handlers.ts",
+      "name": "src/handlers.ts",
+      "file": "src/handlers.ts",
+      "docstring": "",
+      "imports": {
+        "buildReply": "src/lib/answer.ts:buildReply",
+        "fetchOrderStatus": "src/tools.ts:fetchOrderStatus",
+        "findOrderId": "src/orderId.cjs:findOrderId"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/lib/answer.ts",
+      "name": "src/lib/answer.ts",
+      "file": "src/lib/answer.ts",
+      "docstring": "Write the reply to the customer.",
+      "imports": {
+        "generateText": "ai:generateText",
+        "openai": "@ai-sdk/openai:openai",
+        "search": "src/lib/retrieve.ts:search"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/lib/retrieve.ts",
+      "name": "src/lib/retrieve.ts",
+      "file": "src/lib/retrieve.ts",
+      "docstring": "Plain keyword search over the FAQ list.",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/orderId.cjs",
+      "name": "src/orderId.cjs",
+      "file": "src/orderId.cjs",
+      "docstring": "",
+      "imports": {},
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/router.ts",
+      "name": "src/router.ts",
+      "file": "src/router.ts",
+      "docstring": "Pick a handler for each category.\n\nThe handler is looked up in an object at run time, so a parser cannot know for\nsure which function runs. The importer should mark this call as uncertain.",
+      "imports": {
+        "Category": "src/classify.ts:Category",
+        "handleBilling": "src/handlers.ts:handleBilling",
+        "handleOther": "src/handlers.ts:handleOther",
+        "handleShipping": "src/handlers.ts:handleShipping"
+      },
+      "entry_calls": []
+    },
+    {
+      "id": "mod:ts:src/server.ts",
+      "name": "src/server.ts",
+      "file": "src/server.ts",
+      "docstring": "A small web server with one route for new tickets.",
+      "imports": {
+        "express": "express:default",
+        "handleTicket": "src/bot.ts:handleTicket"
+      },
+      "entry_calls": [
+        {
+          "text": "express",
+          "line": 7,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.use",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "express.json",
+          "line": 8,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.post",
+          "line": 10,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "app.listen",
+          "line": 15,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "mod:ts:src/tools.ts",
+      "name": "src/tools.ts",
+      "file": "src/tools.ts",
+      "docstring": "Calls to other services.",
+      "imports": {},
+      "entry_calls": []
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "id": "fn:ts:src/bot.ts:handleTicket",
+      "module": "src/bot.ts",
+      "qualname": "handleTicket",
+      "name": "handleTicket",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Classify one ticket and send it to the right handler.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/bot.ts",
+      "line": 5,
+      "end_line": 8,
+      "calls": [
+        {
+          "text": "classifyTicket",
+          "line": 6,
+          "targets": [
+            "ts:src/classify.ts:classifyTicket"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "route",
+          "line": 7,
+          "targets": [
+            "ts:src/router.ts:route"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/classify.ts:classifyTicket",
+      "module": "src/classify.ts",
+      "qualname": "classifyTicket",
+      "name": "classifyTicket",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Ask a model which category a ticket belongs to.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/classify.ts",
+      "line": 11,
+      "end_line": 21,
+      "calls": [
+        {
+          "text": "client.chat.completions.create",
+          "line": 12,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "normalise",
+          "line": 20,
+          "targets": [
+            "ts:src/classify.ts:normalise"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/classify.ts:normalise",
+      "module": "src/classify.ts",
+      "qualname": "normalise",
+      "name": "normalise",
+      "kind": "function",
+      "args": [
+        "answer"
+      ],
+      "optional_args": [],
+      "docstring": "Turn the model's reply into a known category.",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/classify.ts",
+      "line": 24,
+      "end_line": 27,
+      "calls": [
+        {
+          "text": "answer.trim().toLowerCase().replace",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "answer.trim().toLowerCase",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "answer.trim",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "(CATEGORIES as readonly string[]).includes",
+          "line": 26,
+          "targets": [],
+          "via": "unresolved"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/cli.ts:main",
+      "module": "src/cli.ts",
+      "qualname": "main",
+      "name": "main",
+      "kind": "function",
+      "args": [],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/cli.ts",
+      "line": 5,
+      "end_line": 8,
+      "calls": [
+        {
+          "text": "process.argv.slice(2).join",
+          "line": 6,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "process.argv.slice",
+          "line": 6,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "console.log",
+          "line": 7,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "handleTicket",
+          "line": 7,
+          "targets": [
+            "ts:src/bot.ts:handleTicket"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/handlers.ts:handleBilling",
+      "module": "src/handlers.ts",
+      "qualname": "handleBilling",
+      "name": "handleBilling",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Answer a billing question.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers.ts",
+      "line": 8,
+      "end_line": 10,
+      "calls": [
+        {
+          "text": "buildReply",
+          "line": 9,
+          "targets": [
+            "ts:src/lib/answer.ts:buildReply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/handlers.ts:handleShipping",
+      "module": "src/handlers.ts",
+      "qualname": "handleShipping",
+      "name": "handleShipping",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Answer a shipping question, with the live order status.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers.ts",
+      "line": 13,
+      "end_line": 17,
+      "calls": [
+        {
+          "text": "findOrderId",
+          "line": 14,
+          "targets": [
+            "ts:src/orderId.cjs:findOrderId"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "fetchOrderStatus",
+          "line": 15,
+          "targets": [
+            "ts:src/tools.ts:fetchOrderStatus"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "buildReply",
+          "line": 16,
+          "targets": [
+            "ts:src/lib/answer.ts:buildReply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/handlers.ts:handleOther",
+      "module": "src/handlers.ts",
+      "qualname": "handleOther",
+      "name": "handleOther",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Answer anything else.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/handlers.ts",
+      "line": 20,
+      "end_line": 22,
+      "calls": [
+        {
+          "text": "buildReply",
+          "line": 21,
+          "targets": [
+            "ts:src/lib/answer.ts:buildReply"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/lib/answer.ts:buildReply",
+      "module": "src/lib/answer.ts",
+      "qualname": "buildReply",
+      "name": "buildReply",
+      "kind": "function",
+      "args": [
+        "question",
+        "context"
+      ],
+      "optional_args": [
+        "context"
+      ],
+      "docstring": "Answer a question using the FAQ and any extra context.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/lib/answer.ts",
+      "line": 9,
+      "end_line": 20,
+      "calls": [
+        {
+          "text": "search(question) .map((entry) => entry.answer) .join",
+          "line": 10,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "search(question) .map",
+          "line": 10,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "search",
+          "line": 10,
+          "targets": [
+            "ts:src/lib/retrieve.ts:search"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "generateText",
+          "line": 13,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "openai",
+          "line": 14,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/lib/retrieve.ts:search",
+      "module": "src/lib/retrieve.ts",
+      "qualname": "search",
+      "name": "search",
+      "kind": "function",
+      "args": [
+        "question",
+        "topK"
+      ],
+      "optional_args": [
+        "topK"
+      ],
+      "docstring": "Return the FAQ entries that share the most words with the question.",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/lib/retrieve.ts",
+      "line": 15,
+      "end_line": 22,
+      "calls": [
+        {
+          "text": "new Set",
+          "line": 16,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "question.toLowerCase().split",
+          "line": 16,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "question.toLowerCase",
+          "line": 16,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "FAQ.map((entry) => ({ entry, score: overlap(words, entry.question) })) .filter((item) => item.score > 0) .sort((a, b) =>",
+          "line": 17,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "FAQ.map((entry) => ({ entry, score: overlap(words, entry.question) })) .filter((item) => item.score > 0) .sort((a, b) =>",
+          "line": 17,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "FAQ.map((entry) => ({ entry, score: overlap(words, entry.question) })) .filter((item) => item.score > 0) .sort",
+          "line": 17,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "FAQ.map((entry) => ({ entry, score: overlap(words, entry.question) })) .filter",
+          "line": 17,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "FAQ.map",
+          "line": 17,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "overlap",
+          "line": 17,
+          "targets": [
+            "ts:src/lib/retrieve.ts:overlap"
+          ],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/lib/retrieve.ts:overlap",
+      "module": "src/lib/retrieve.ts",
+      "qualname": "overlap",
+      "name": "overlap",
+      "kind": "function",
+      "args": [
+        "words",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/lib/retrieve.ts",
+      "line": 24,
+      "end_line": 29,
+      "calls": [
+        {
+          "text": "text .toLowerCase() .split(/\\s+/) .filter",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "text .toLowerCase() .split",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "text .toLowerCase",
+          "line": 25,
+          "targets": [],
+          "via": "unresolved"
+        },
+        {
+          "text": "words.has",
+          "line": 28,
+          "targets": [],
+          "via": "unresolved"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/orderId.cjs:findOrderId",
+      "module": "src/orderId.cjs",
+      "qualname": "findOrderId",
+      "name": "findOrderId",
+      "kind": "function",
+      "args": [
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": false,
+      "file": "src/orderId.cjs",
+      "line": 3,
+      "end_line": 6,
+      "calls": [
+        {
+          "text": "/\\d+/.exec",
+          "line": 4,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/router.ts:route",
+      "module": "src/router.ts",
+      "qualname": "route",
+      "name": "route",
+      "kind": "function",
+      "args": [
+        "kind",
+        "text"
+      ],
+      "optional_args": [],
+      "docstring": "Run the handler that belongs to the category.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/router.ts",
+      "line": 18,
+      "end_line": 20,
+      "calls": [
+        {
+          "text": "handlers[kind]",
+          "line": 19,
+          "targets": [
+            "ts:src/handlers.ts:handleBilling",
+            "ts:src/handlers.ts:handleShipping",
+            "ts:src/handlers.ts:handleOther"
+          ],
+          "via": "dynamic"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/server.ts:POST /tickets",
+      "module": "src/server.ts",
+      "qualname": "POST /tickets",
+      "name": "POST /tickets",
+      "kind": "function",
+      "args": [
+        "req",
+        "res"
+      ],
+      "optional_args": [],
+      "docstring": "",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/server.ts",
+      "line": 10,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "handleTicket",
+          "line": 11,
+          "targets": [
+            "ts:src/bot.ts:handleTicket"
+          ],
+          "via": "name"
+        },
+        {
+          "text": "String",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "res.json",
+          "line": 12,
+          "targets": [],
+          "via": "unresolved"
+        }
+      ]
+    },
+    {
+      "id": "fn:ts:src/tools.ts:fetchOrderStatus",
+      "module": "src/tools.ts",
+      "qualname": "fetchOrderStatus",
+      "name": "fetchOrderStatus",
+      "kind": "function",
+      "args": [
+        "orderId"
+      ],
+      "optional_args": [],
+      "docstring": "Ask the order service where an order is.",
+      "decorators": [],
+      "is_async": true,
+      "file": "src/tools.ts",
+      "line": 6,
+      "end_line": 13,
+      "calls": [
+        {
+          "text": "fetch",
+          "line": 7,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "new Error",
+          "line": 9,
+          "targets": [],
+          "via": "name"
+        },
+        {
+          "text": "response.json",
+          "line": 11,
+          "targets": [],
+          "via": "name"
+        }
+      ]
+    }
+  ],
+  "external_calls": [
+    {
+      "id": "call:ts:src/classify.ts:classifyTicket#1",
+      "kind": "llm_call",
+      "library": "openai",
+      "api": "chat.completions.create",
+      "function": "fn:ts:src/classify.ts:classifyTicket",
+      "file": "src/classify.ts",
+      "line": 12,
+      "end_line": 19,
+      "kwargs": {
+        "model": "gpt-4o-mini",
+        "system": "Reply with one word: billing, shipping or other.",
+        "temperature": "0"
+      }
+    },
+    {
+      "id": "call:ts:src/lib/answer.ts:buildReply#1",
+      "kind": "llm_call",
+      "library": "ai",
+      "api": "generateText",
+      "function": "fn:ts:src/lib/answer.ts:buildReply",
+      "file": "src/lib/answer.ts",
+      "line": 13,
+      "end_line": 18,
+      "kwargs": {
+        "maxTokens": "300",
+        "model": "gpt-4o-mini",
+        "system": "You are a friendly support agent. Use only the facts given."
+      }
+    },
+    {
+      "id": "call:ts:src/tools.ts:fetchOrderStatus#1",
+      "kind": "http_call",
+      "library": "fetch",
+      "api": "fetch",
+      "function": "fn:ts:src/tools.ts:fetchOrderStatus",
+      "file": "src/tools.ts",
+      "line": 7,
+      "end_line": 7,
+      "kwargs": {
+        "method": "GET"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "caller": "fn:ts:src/bot.ts:handleTicket",
+      "callee": "fn:ts:src/classify.ts:classifyTicket",
+      "line": 6,
+      "text": "classifyTicket",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/bot.ts:handleTicket",
+      "callee": "fn:ts:src/router.ts:route",
+      "line": 7,
+      "text": "route",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/classify.ts:classifyTicket",
+      "callee": "fn:ts:src/classify.ts:normalise",
+      "line": 20,
+      "text": "normalise",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/cli.ts:main",
+      "callee": "fn:ts:src/bot.ts:handleTicket",
+      "line": 7,
+      "text": "handleTicket",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/handlers.ts:handleBilling",
+      "callee": "fn:ts:src/lib/answer.ts:buildReply",
+      "line": 9,
+      "text": "buildReply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/handlers.ts:handleShipping",
+      "callee": "fn:ts:src/orderId.cjs:findOrderId",
+      "line": 14,
+      "text": "findOrderId",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/handlers.ts:handleShipping",
+      "callee": "fn:ts:src/tools.ts:fetchOrderStatus",
+      "line": 15,
+      "text": "fetchOrderStatus",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/handlers.ts:handleShipping",
+      "callee": "fn:ts:src/lib/answer.ts:buildReply",
+      "line": 16,
+      "text": "buildReply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/handlers.ts:handleOther",
+      "callee": "fn:ts:src/lib/answer.ts:buildReply",
+      "line": 21,
+      "text": "buildReply",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/lib/answer.ts:buildReply",
+      "callee": "fn:ts:src/lib/retrieve.ts:search",
+      "line": 10,
+      "text": "search",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/lib/retrieve.ts:search",
+      "callee": "fn:ts:src/lib/retrieve.ts:overlap",
+      "line": 17,
+      "text": "overlap",
+      "confidence": "exact"
+    },
+    {
+      "caller": "fn:ts:src/router.ts:route",
+      "callee": "fn:ts:src/handlers.ts:handleBilling",
+      "line": 19,
+      "text": "handlers[kind]",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:ts:src/router.ts:route",
+      "callee": "fn:ts:src/handlers.ts:handleShipping",
+      "line": 19,
+      "text": "handlers[kind]",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:ts:src/router.ts:route",
+      "callee": "fn:ts:src/handlers.ts:handleOther",
+      "line": 19,
+      "text": "handlers[kind]",
+      "confidence": "unknown"
+    },
+    {
+      "caller": "fn:ts:src/server.ts:POST /tickets",
+      "callee": "fn:ts:src/bot.ts:handleTicket",
+      "line": 11,
+      "text": "handleTicket",
+      "confidence": "exact"
+    }
+  ],
+  "roots": [
+    {
+      "function": "fn:ts:src/cli.ts:main",
+      "reasons": [
+        "package.json script 'start'"
+      ]
+    },
+    {
+      "function": "fn:ts:src/server.ts:POST /tickets",
+      "reasons": [
+        "web route POST /tickets"
+      ]
+    }
+  ],
+  "no_entry_points": false,
+  "warnings": []
+}

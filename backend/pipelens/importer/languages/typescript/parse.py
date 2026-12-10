@@ -82,7 +82,7 @@ GLOBALS = frozenset(
     "setTimeout setInterval clearTimeout clearInterval setImmediate queueMicrotask structuredClone "
     "encodeURIComponent decodeURIComponent encodeURI decodeURI process Buffer URL URLSearchParams "
     "globalThis window document fetch Response Request Headers AbortController TextEncoder TextDecoder "
-    "atob btoa crypto performance require module exports alert".split()
+    "atob btoa crypto performance require alert".split()
 )
 GRAMMARS = {".ts": "typescript", ".mts": "typescript", ".cts": "typescript", ".tsx": "tsx"}
 
@@ -269,7 +269,8 @@ class _FileParser:
         top_calls = self._top_level_calls()
         if self.file in self.manifests.run_files:
             scope = _Scope(types=dict(self.module_types))
-            module.entry_calls = [self._call_site(call, scope)[0] for call in top_calls]
+            sites = [self._call_site(call, scope)[0] for call in top_calls]
+            module.entry_calls = [site for site in sites if site is not None]
         self._add_module_code(top_calls)
 
     def _module_doc(self) -> str:
@@ -528,6 +529,8 @@ class _FileParser:
             callee = self._static_callee(constructor) if constructor.type in ("identifier", "member_expression") else None
             return Callee(callee.base, callee.name, callee.attrs, new=True) if callee else None
         if value.type == "call_expression":
+            if self._require_target(value) is not None:
+                return None  # an import, not a value
             function = value.child_by_field_name("function")
             return self._package_dotted(function, None) if function is not None else None
         return None
@@ -939,10 +942,16 @@ class _FileParser:
                 exact = False
                 attrs = []
                 current = unwrap(current.child_by_field_name("function"))
-            elif current.type in ("subscript_expression", "new_expression"):
+            elif current.type == "new_expression":  # new OpenAI().chat...: the class is the type
+                constructor = current.child_by_field_name("constructor")
+                head = self._package_dotted(constructor, scope) if constructor is not None else None
+                if head is None or head == "<value>":
+                    return head
+                return ".".join([head, *reversed(attrs)]) if exact else "<value>"
+            elif current.type == "subscript_expression":
                 exact = False
                 attrs = []
-                current = unwrap(current.child_by_field_name("object") or current.child_by_field_name("constructor"))
+                current = unwrap(current.child_by_field_name("object"))
             else:
                 break
         if current is None:
