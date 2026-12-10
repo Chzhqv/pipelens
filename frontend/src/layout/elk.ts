@@ -11,7 +11,7 @@ const LINE_HEIGHT = 18
 const LINE_CHARS = 30
 
 /** The size React Flow measured, or a guess from the number of ports. */
-function sizeOf(node: CanvasNode) {
+export function sizeOf(node: CanvasNode) {
   const flowNode = node.data.node
   const { inputs = [], outputs = [] } = flowNode
   const summary = flowNode.type === 'step' ? (flowNode.settings.summary ?? '') : ''
@@ -26,7 +26,21 @@ export async function layoutPositions(
   nodes: CanvasNode[],
   edges: CanvasEdge[],
 ): Promise<Record<string, { x: number; y: number }>> {
-  const ids = new Set(nodes.map((n) => n.id))
+  return layoutBoxes(nodes.map((n) => ({ id: n.id, ...sizeOf(n) })), edges)
+}
+
+export interface Box {
+  id: string
+  width: number
+  height: number
+}
+
+/** The same layout for boxes of a given size (the zoom levels' group boxes and frames). */
+export async function layoutBoxes(
+  boxes: Box[],
+  edges: { id: string; source: string; target: string }[],
+): Promise<Record<string, { x: number; y: number }>> {
+  const ids = new Set(boxes.map((n) => n.id))
   const graph = await elk.layout({
     id: 'root',
     layoutOptions: {
@@ -35,7 +49,7 @@ export async function layoutPositions(
       'elk.spacing.nodeNode': '40',
       'elk.layered.spacing.nodeNodeBetweenLayers': '80',
     },
-    children: nodes.map((n) => ({ id: n.id, ...sizeOf(n) })),
+    children: boxes,
     edges: edges
       .filter((e) => ids.has(e.source) && ids.has(e.target))
       .map((e) => ({ id: e.id, sources: [e.source], targets: [e.target] })),
