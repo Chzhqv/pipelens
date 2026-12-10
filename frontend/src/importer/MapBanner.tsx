@@ -1,6 +1,7 @@
 /** Shown above an imported map: what it is, what is uncertain, and "Make runnable". */
 import { useEffect } from 'react'
 import { useFlowStore } from '../store/flowStore'
+import { useTourStore } from '../tour/tourStore'
 import { projectName, useImportStore } from './importStore'
 import { MakeRunnable } from './MakeRunnable'
 
@@ -8,6 +9,20 @@ export const BEST_GUESS_TEXT =
   "This map is a best guess. Python is dynamic, so some calls may be missing or wrong. Dashed edges are uncertain. Arrows mean 'calls', not data."
 
 export const NO_ENTRY_TEXT = 'No entry points found — showing all public functions'
+
+/** Opens the walkthrough bar; pressed again, closes it. */
+function WalkthroughButton({ importId }: { importId: string }) {
+  const open = useTourStore((s) => s.open && s.importId === importId)
+  return (
+    <button
+      type="button"
+      aria-pressed={open}
+      onClick={() => (open ? useTourStore.getState().close() : void useTourStore.getState().openBar(importId))}
+    >
+      Walkthrough
+    </button>
+  )
+}
 
 export function MapBanner() {
   const doc = useFlowStore((s) => s.doc)
@@ -35,6 +50,7 @@ export function MapBanner() {
         </details>
       )}
       {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
+      {importId && <WalkthroughButton importId={importId} />}
     </div>
   )
 }
