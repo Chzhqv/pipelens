@@ -93,6 +93,9 @@ def test_overlay_of_the_hand_written_recording(support_bot):
     route = box(flow, "fn:support_bot.router.route")
     assert overlay.used_edges[edge[(route, shipping)]] == 1
     assert edge[(route, box(flow, "fn:support_bot.router.handle_billing"))] in overlay.unused_edges
+    # find_order_id was reached through _helper, which has no box: the player moves the dot over
+    # handle_shipping -> find_order_id, so that arrow counts as used
+    assert edge[(shipping, box(flow, "fn:support_bot.tools.find_order_id"))] in overlay.used_edges
     missed = {(m.caller_name, m.callee_name): m for m in overlay.missed}
     assert set(missed) == {("handle_shipping", "_helper"), ("_helper", "find_order_id"), ("handle_shipping", "load_faq")}
     helper = missed[("handle_shipping", "_helper")]

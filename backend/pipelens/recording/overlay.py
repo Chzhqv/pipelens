@@ -1,7 +1,9 @@
 """What a recording says about the map's arrows (plan "walkthrough, stage 2", section 6).
 
 Every recorded call with a recorded caller is one call over the arrow between their boxes. A call
-whose arrow the map does not have, or whose caller or callee has no box, is a missed call. All
+whose arrow the map does not have, or whose caller or callee has no box, is a missed call (when
+the call came through a function with no box, the arrow from the nearest box above it still counts
+as used, because the player moves the dot over it). All
 threads count. A folded call counts as often as it repeated (times the repeats of its callers).
 """
 
@@ -45,6 +47,12 @@ def build_overlay(recording: Recording, graph: FactGraph, flow: Flow) -> Overlay
             reason = "no_arrow"
         else:
             reason = "not_on_map"
+            # The player hangs this call under the nearest caller that has a box and moves the dot
+            # over that arrow, so the arrow counts as used. The helper in between is still listed.
+            above = next((b for _, b, _ in reversed(stack[:-1]) if b is not None), None)
+            via = index.map_edge(above, box) if above is not None and box is not None else None
+            if via is not None:
+                used[via] = used.get(via, 0) + count
         key = (caller.function or caller.name, caller.file, event.function or event.name, event.file, event.line)
         if key in missed:
             missed[key].count += count
