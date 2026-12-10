@@ -172,9 +172,12 @@ functions (like the handler picked in `route`) shows each of them, marked "1 of 
 
 ### 5. Record a run
 
-The walkthrough above is a guess. A recording shows what really happened in one run.
+The walkthrough above is a guess. A recording shows what really happened in one run. It works for
+Python, TypeScript/JavaScript (run with Node) and Rust (a debug build); see
+[What recording needs](#what-recording-needs) first.
 
-1. On the map, click **Record a run**.
+1. On the map, click **Record a run**. A map with more than one language asks for the
+   **Language** first: Python, Node (TypeScript, JavaScript) or Rust. One run records one language.
 2. In **Command**, type the command you would use to start the project, run from its folder. For
    the sample:
 
@@ -195,7 +198,7 @@ While a recording is open, the map shows which arrows the run used (solid, with 
 went over them), which it did not use (faded), and calls the map missed (dashed purple arrows; all
 missed calls, including ones to functions with no box, are listed under **Calls the map missed**).
 None of this is saved into the map. **Close** removes it. **Show:** in the bar switches between the
-guess and every saved recording.
+guess and every saved recording; on a map with several languages each recording says which one.
 
 Only functions in the project's own files are recorded. **Store short previews of values** is off
 by default; then no argument or return value is stored. **Environment variables to pass** takes
@@ -203,6 +206,80 @@ names only: the run gets their values, and pipelens never stores them; the run s
 variables of yours except a few basic ones such as `PATH` and `HOME`.
 
 Recordings are stored in `data/recordings/`. Delete one with **Delete** next to it under **Show:**.
+
+#### Record the TypeScript sample
+
+1. Import `samples/support_bot_ts` (as in step 3, with that folder).
+2. Click **Record a run**. The dialog asks for a **Command** that starts with `node`. Type:
+
+   ```
+   TODO(stage4): node ../support_bot_ts_offline/offline.mjs Where is my order 1234?
+   ```
+
+   `samples/support_bot_ts_offline/` holds stand-ins for `openai`, `ai`, `@ai-sdk/openai` and
+   `express` and answers the order service's `fetch` itself, so this needs no `npm install`, no
+   key and no network.
+3. Tick the box, click **Start**, then **Play it**. The stops point at the `.ts` lines:
+   `main → handleTicket → classifyTicket → normalise → route → handleShipping → findOrderId →
+   fetchOrderStatus → buildReply → search …`. Only the `route → handleShipping` arrow of the three
+   handlers is marked as used.
+
+#### Record the Rust sample
+
+1. Import `samples/support_bot_rs`.
+2. Click **Record a run**. For Rust the dialog asks for **Program arguments** instead of a
+   command: pipelens builds the program itself and runs it with them. Type:
+
+   ```
+   Where is my order 1234?
+   ```
+
+3. In **Extra cargo build arguments**, give the stand-ins for the sample's crates, so nothing comes
+   from crates.io:
+
+   ```
+   TODO(stage4): the exact cargo arguments for samples/support_bot_rs_offline
+   ```
+
+   Leave **Build time limit** at 300 s and **Let cargo download dependencies** off. TODO(stage4): say
+   which environment variable the sample needs, if any (the stand-ins never read a key).
+4. Read the warning, which for Rust adds: **Recording builds the project first. Building runs its
+   build scripts and macros.** Tick the box and click **Start**. The dialog says **Building… N s**,
+   then **Recording… N s**. If the build fails, it says **Build failed** and shows the end of
+   cargo's output; nothing is recorded.
+5. Click **Play it**: `main → Bot::new → Bot::handle_ticket → classify_ticket →
+   Category::from_reply → route → run → Shipping::handle → find_order_id → fetch_order_status →
+   build_reply → search …`. The dispatch arrow to `Shipping::handle` is used and the other two are
+   not. `Bot::log → Category::label` is listed under **Calls the map missed**.
+
+#### What recording needs
+
+| Language | Needs | How it is recorded |
+|---|---|---|
+| Python | The project's Python (or the import's **Python path**) | A tracer loaded through `PYTHONPATH`; `python app.py`, `uvicorn app:app` or `pytest -k x` work as typed. |
+| TypeScript, JavaScript | **Node 22.15 or newer** (22.18+ runs `.ts` files without a flag; on 22.15–22.17 add `--experimental-strip-types`). Set `PIPELENS_NODE_BIN` to the full path of another `node` to use that one instead of the first word `node`. | pipelens adds its hooks through `NODE_OPTIONS`. **Start it with node directly** (`node src/cli.ts`): a command that starts with `tsx`, `ts-node`, `npx`, `npm`, `yarn`, `pnpm` or `bun` is refused. Lines are the `.ts` lines; fetch and http calls are seen too. |
+| Rust | **cargo** on `PATH` (or `PIPELENS_CARGO_BIN`) | pipelens copies the project to `data/recording-builds/<import id>/`, adds its call markers to the copy, makes a **debug build** of it and runs that program. Your project folder is never written to. The copy and its `target/` stay for faster rebuilds and are removed with the import. |
+
+**What building means for trust:** a Rust recording runs `cargo build` first, and building already
+runs the project's code: its `build.rs` scripts and its procedural macros, before you see anything.
+Only record projects you trust. Cargo runs with `--offline` unless you tick **Let cargo download
+dependencies**, so a project whose crates are not already in your cargo cache fails to build until
+you tick it (then cargo downloads them from crates.io). The build has its own time limit
+(300 s by default, 5 to 1800). If the copy with call markers does not compile, pipelens tries once
+more with simpler markers and says so in a warning.
+
+**What is not recorded:**
+
+- Rust functions made by macros (`macro_rules!` or derive), `const fn`, and in a workspace
+  anything but the root package. Calls to other crates (HTTP, LLM clients) are not recorded either;
+  the map's own LLM and HTTP steps still show under the function that calls them.
+- TypeScript that Node cannot just strip types from: `enum`, `namespace`, constructor parameter
+  properties, old-style decorators. Such a file is left out with a warning; the rest is recorded.
+- A file that changed since the map was made is left out with a warning; import again to record it.
+- Rust recordings have no value previews.
+- Node and Rust recordings play every thread (and async task) in recorded order; a stop that ran
+  off the main thread says so and has an **other thread** badge. Python recordings play the main
+  thread only, as before.
 
 ### 6. Make two steps runnable
 
@@ -266,7 +343,9 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   keys.
 - **Importing only reads code.** The importer parses files; it never imports or runs them.
 - **Record a run runs the project.** It asks each time, with no sandbox, and passes only the
-  environment variables you name. Recordings stay in `data/recordings/`.
+  environment variables you name. Recordings stay in `data/recordings/`. For Rust it builds a
+  copy of the project first (in `data/recording-builds/`), which already runs the project's build
+  scripts and macros; cargo stays offline unless you allow downloads.
 - **What is sent to the model during an import:** function names, parameter names, docstrings,
   which function calls which, and the names of the models the code calls. Source code is sent only
   if you tick **Include code snippets**.
@@ -338,7 +417,8 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   (`.on_constraint(...)` on a sqlx `Result`) counts as a call it could not trace. A model name
   set at run time (`.model(&self.model)` on a request builder) is not shown.
 - **Make runnable** turns LLM and HTTP steps of any language into nodes, but only Python functions
-  can become code nodes. **Record a run** is for maps with Python code only, for now.
+  can become code nodes. **Record a run** works for Python, TypeScript/JavaScript and Rust; see
+  [What recording needs](#what-recording-needs).
 - To run an imported function that needs its own packages, install them into `.venv`, or give the
   import a **Python path** (the full path of that project's `python`).
 

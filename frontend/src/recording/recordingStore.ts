@@ -8,25 +8,27 @@ import { deleteRecording, getRecording, listRecordings, startRecording, stopReco
 import { describeError } from '../notify/describeError'
 import { reportError } from '../notify/report'
 import { useTourStore } from '../tour/tourStore'
-import type { Recording, RecordingRequest } from './types'
+import { isActive, RECORDING_LANGUAGE_NAMES, type RecordLanguage, type Recording, type RecordingRequest, type RecordingStatus } from './types'
 
 /** How often a running recording is asked for its state. */
 export const POLL_MS = 1000
 
-const COMMAND_KEY = (importId: string) => `pipelens.recording.command.${importId}`
+/** Python keeps the Stage 2 key; the other languages have their own, since the field means another thing. */
+const COMMAND_KEY = (importId: string, language: RecordLanguage = 'python') =>
+  `pipelens.recording.command.${importId}${language === 'python' ? '' : `.${language}`}`
 
-/** The command last used to record this import, or "". */
-export function lastCommand(importId: string): string {
+/** The command (Rust: the program arguments) last used to record this import in this language, or "". */
+export function lastCommand(importId: string, language: RecordLanguage = 'python'): string {
   try {
-    return localStorage.getItem(COMMAND_KEY(importId)) ?? ''
+    return localStorage.getItem(COMMAND_KEY(importId, language)) ?? ''
   } catch {
     return ''
   }
 }
 
-function rememberCommand(importId: string, command: string) {
+function rememberCommand(importId: string, command: string, language: RecordLanguage = 'python') {
   try {
-    localStorage.setItem(COMMAND_KEY(importId), command)
+    localStorage.setItem(COMMAND_KEY(importId, language), command)
   } catch {
     // Storage may be off; the field is then just empty next time.
   }
@@ -39,7 +41,7 @@ interface RecordingState {
   list: Recording[]
   /** The recording this screen started: while it runs, and its end until dismissed. */
   current: Recording | null
-  /** `Date.now()` when `current` was started here, for the elapsed time. */
+  /** `Date.now()` when `current` was started here, or when its build ended and the run began: for the elapsed time. */
   startedAt: number | null
   starting: boolean
   /** Why the last start or stop did not work, shown in the dialog. */
@@ -67,13 +69,15 @@ export const useRecordingStore = create<RecordingState>()((set, get) => {
     clearTimeout(timer)
     timer = setTimeout(async () => {
       const current = get().current
-      if (!current || current.status !== 'running') return
+      if (!current || !isActive(current.status)) return
       try {
         const fresh = await getRecording(current.import_id, current.id)
         if (get().current?.id !== fresh.id) return
-        set({ current: fresh })
+        // The build is over and the run begins: its time counts from now.
+        const ranNow = get().current?.status === 'building' && fresh.status === 'running'
+        set(ranNow ? { current: fresh, startedAt: Date.now() } : { current: fresh })
         upsert(fresh)
-        if (fresh.status === 'running') poll()
+        if (isActive(fresh.status)) poll()
       } catch (error) {
         if (get().current?.id !== current.id) return
         reportError('Checking the recording', error)
@@ -101,15 +105,16 @@ export const useRecordingStore = create<RecordingState>()((set, get) => {
     },
 
     start: async (importId, request) => {
-      if (get().starting || get().current?.status === 'running') return false
+      const running = get().current
+      if (get().starting || (running && isActive(running.status))) return false
       set({ starting: true, error: null })
-      rememberCommand(importId, request.command)
+      rememberCommand(importId, request.command, request.language)
       try {
         const recording = await startRecording(importId, request)
         if (get().importId !== importId) set({ importId, list: [] })
         set({ current: recording, startedAt: Date.now(), starting: false })
         upsert(recording)
-        if (recording.status === 'running') poll()
+        if (isActive(recording.status)) poll()
         return true
       } catch (error) {
         set({ starting: false, error: describeError(error) })
@@ -119,7 +124,7 @@ export const useRecordingStore = create<RecordingState>()((set, get) => {
 
     stop: async () => {
       const current = get().current
-      if (!current || current.status !== 'running') return
+      if (!current || !isActive(current.status)) return
       try {
         const stopped = await stopRecording(current.import_id, current.id)
         if (stopped && get().current?.id === stopped.id) {
@@ -147,7 +152,8 @@ export const useRecordingStore = create<RecordingState>()((set, get) => {
     },
 
     dismiss: () => {
-      if (get().current?.status === 'running') return
+      const current = get().current
+      if (current && isActive(current.status)) return
       set({ current: null, startedAt: null, error: null })
     },
   }
@@ -160,7 +166,9 @@ export function resetRecordings() {
   useRecordingStore.setState({ importId: null, list: [], current: null, startedAt: null, starting: false, error: null })
 }
 
-const STATUS_WORDS: Record<Recording['status'], string> = {
+const STATUS_WORDS: Record<RecordingStatus, string> = {
+  building: 'building',
+  build_failed: 'build failed',
   running: 'running',
   finished: 'finished',
   timeout: 'time limit',
@@ -169,7 +177,11 @@ const STATUS_WORDS: Record<Recording['status'], string> = {
   limit: 'event limit',
 }
 
-export const statusWord = (status: Recording['status']) => STATUS_WORDS[status]
+export const statusWord = (status: RecordingStatus) => STATUS_WORDS[status]
+
+/** A recording that can be played: it has ended and kept at least one event. */
+export const isPlayable = (recording: Recording) =>
+  !isActive(recording.status) && recording.status !== 'build_failed' && recording.event_count > 0
 
 /** One line about how a recording ended, for the dialog. */
 export function statusLine(recording: Recording): string {
@@ -177,6 +189,10 @@ export function statusLine(recording: Recording): string {
   const exit = recording.exit_code !== null ? `, exit code ${recording.exit_code}` : ''
   const events = `${recording.event_count} event${recording.event_count === 1 ? '' : 's'} kept`
   switch (recording.status) {
+    case 'building':
+      return 'Building…'
+    case 'build_failed':
+      return `Build failed${took}.`
     case 'running':
       return 'Recording…'
     case 'finished':
@@ -192,11 +208,15 @@ export function statusLine(recording: Recording): string {
   }
 }
 
-/** "9 Dec 2026, 14:03 · python run.py · finished", for the source picker. */
-export function describeRecording(recording: Recording): string {
+/**
+ * "9 Dec 2026, 14:03 · python run.py · finished", for the source picker. With `withLanguage` (a map
+ * with more than one recordable language) the language comes first: "… · Rust · Where is … · finished".
+ */
+export function describeRecording(recording: Recording, withLanguage = false): string {
   const date = new Date(recording.started_at)
   const when = Number.isNaN(date.getTime())
     ? recording.started_at
     : date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  return `${when} · ${recording.command} · ${statusWord(recording.status)}`
+  const language = withLanguage ? `${RECORDING_LANGUAGE_NAMES[recording.language] ?? recording.language} · ` : ''
+  return `${when} · ${language}${recording.command} · ${statusWord(recording.status)}`
 }
