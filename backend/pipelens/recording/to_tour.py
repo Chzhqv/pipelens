@@ -2,7 +2,9 @@
 
 Only what the recording says is shown: one 'enter' stop per recorded call of a function that has a
 box on the map, one 'return' stop when it ended. A recorded function without a box gets no stop;
-the calls it made hang under the nearest caller that has one. Only the main thread is played.
+the calls it made hang under the nearest caller that has one. Only the main thread is played
+(stage 2, Python). Node and Rust recordings (events with `call`/`parent`) play every thread in recorded
+order; a stop that ran off the main thread says so in its text.
 """
 
 from __future__ import annotations
@@ -208,8 +210,69 @@ class _Replay:
                 self._return(frame, None)
 
 
+class _ReplayById(_Replay):
+    """Stage 4 recordings (Node, Rust): every thread in recorded order; the caller is the parent call and a
+    return closes the call it names, so overlapping async calls do not get mixed up."""
+
+    def __init__(self, index: MapIndex, timing):
+        super().__init__(index, timing)
+        self.frames: dict[int, _Frame] = {}
+        self.open: dict[int, _Frame] = {}
+        self.thread = 0
+
+    def chain(self, parent: int | None) -> list[_Frame]:
+        frames = []
+        while parent is not None and parent in self.frames:
+            frames.append(self.frames[parent])
+            parent = self.frames[parent].event.parent
+        return frames[::-1]
+
+    def add(self, **fields) -> RecordedStop:
+        if self.thread:
+            fields["text"] = f"{fields['text']} (on thread {self.thread})"
+        return super().add(**fields)
+
+    def call(self, event: RecordedEvent) -> None:
+        self.stack = self.chain(event.parent)
+        self.thread = event.thread
+        super().call(event)
+        frame = self.stack[-1]
+        self.frames[event.n] = self.open[event.n] = frame
+
+    def end(self, event: RecordedEvent) -> None:
+        frame = self.open.pop(event.call, None) if event.call is not None else None
+        if frame is None:
+            return
+        self.stack = self.chain(frame.event.parent)
+        self.thread = event.thread
+        if frame.box is not None:
+            self._return(frame, event)
+
+    def close_all(self) -> None:
+        for n in sorted(self.open, reverse=True):
+            frame = self.open.pop(n)
+            self.stack = self.chain(frame.event.parent)
+            self.thread = frame.event.thread
+            if frame.box is not None:
+                self._return(frame, None)
+
+    def still_open(self) -> int:
+        return sum(1 for frame in self.open.values() if frame.box is not None)
+
+
+def durations_by_call(events: list[RecordedEvent]) -> dict[int, tuple[int | None, RecordedEvent | None]]:
+    calls = {event.n: event for event in events if event.kind == "call"}
+    result: dict[int, tuple[int | None, RecordedEvent | None]] = {n: (None, None) for n in calls}
+    for event in events:
+        if event.kind != "call" and event.call in calls:
+            result[event.call] = (max(0, event.t_us - calls[event.call].t_us), event)
+    return result
+
+
 def build_recorded_tour(recording: Recording, graph: FactGraph, flow: Flow) -> RecordedTour:
     index = MapIndex(graph, flow)
+    if any(event.call is not None or event.parent is not None for event in recording.events):
+        return _tour_by_id(recording, index)
     main = [event for event in recording.events if event.thread == 0]
     replay = _Replay(index, durations(main))
     cut: list[str] = []
@@ -231,6 +294,34 @@ def build_recorded_tour(recording: Recording, graph: FactGraph, flow: Flow) -> R
         cut.append(f"{others} other thread{' is' if others == 1 else 's are'} not shown.")
     if not replay.stops:
         cut.insert(0, "Nothing on the map was called on the main thread.")
+    return RecordedTour(
+        import_id=recording.import_id,
+        recording_id=recording.id,
+        start=replay.stops[0].function if replay.stops else "",
+        source="trace",
+        stops=replay.stops,
+        cut=" ".join(cut) or None,
+    )
+
+
+def _tour_by_id(recording: Recording, index: MapIndex) -> RecordedTour:
+    replay = _ReplayById(index, durations_by_call(recording.events))
+    cut: list[str] = []
+    try:
+        for event in recording.events:
+            if event.kind == "call":
+                replay.call(event)
+            else:
+                replay.end(event)
+    except _Cut:
+        replay.close_all()
+        cut.append(f"The recorded tour stops after {MAX_STOPS} stops, so it does not show every call.")
+    still_open = replay.still_open()
+    if still_open:
+        calls = "call was" if still_open == 1 else "calls were"
+        cut.append(f"The run ended while {still_open} {calls} still running.")
+    if not replay.stops:
+        cut.insert(0, "Nothing on the map was called.")
     return RecordedTour(
         import_id=recording.import_id,
         recording_id=recording.id,

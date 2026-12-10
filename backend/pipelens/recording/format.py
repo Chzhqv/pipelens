@@ -69,6 +69,15 @@ class RecordedEvent(BaseModel):
         return _leave_out(handler(self), {"call": None, "parent": None})
 
 
+class ExternalCallSeen(BaseModel):
+    """An HTTP request the program made (Node, previews on only): method, host and path, masked."""
+
+    t_us: int
+    text: str = Field(description="e.g. 'GET api.example.com/orders/1234', masked and cut.")
+    caller: int | None = Field(description="The n of the recorded call it was made in, if any.")
+    thread: int = 0
+
+
 class RustBuild(BaseModel):
     """How a Rust recording was built."""
 
@@ -104,10 +113,16 @@ class Recording(BaseModel):
         default=None, description="Rust: last lines of the build's output, keys masked. Left out when null."
     )
     build: RustBuild | None = Field(default=None, description="Rust: how it was built. Left out when null.")
+    external_calls: list[ExternalCallSeen] = Field(
+        default_factory=list,
+        description="Node with previews on: HTTP requests the program made (fetch, http). Left out when empty.",
+    )
 
     @model_serializer(mode="wrap")
     def _optional(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        return _leave_out(handler(self), {"warnings": [], "build_log_tail": None, "build": None})
+        return _leave_out(
+            handler(self), {"warnings": [], "build_log_tail": None, "build": None, "external_calls": []}
+        )
 
 
 class RecordedStop(TourStop):

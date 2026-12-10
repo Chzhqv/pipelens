@@ -6,6 +6,9 @@ Env vars (from the environment or the `.env` file at the repo root):
     PIPELENS_LLM_PROVIDER  who runs LLM calls: `claude_code` (default, the local `claude -p`
                            with the user's Claude plan login) or `openrouter` (LiteLLM)
     PIPELENS_CLAUDE_BIN    the Claude Code program (default: `claude` on PATH)
+    PIPELENS_NODE_BIN      the Node program recorded runs use for a command that starts with `node`
+                           (default: `node` on PATH; needs 22.15 or newer)
+    PIPELENS_CARGO_BIN     the cargo program Rust recordings build with (default: `cargo` on PATH)
 """
 
 from __future__ import annotations
@@ -36,6 +39,16 @@ def llm_provider() -> str:
 def claude_bin() -> str:
     """The Claude Code program to start (a name on PATH or a path)."""
     return os.environ.get("PIPELENS_CLAUDE_BIN", "").strip() or "claude"
+
+
+def node_bin() -> str | None:
+    """The Node program for recorded runs, when set (a name on PATH or a path)."""
+    return os.environ.get("PIPELENS_NODE_BIN", "").strip() or None
+
+
+def cargo_bin() -> str | None:
+    """The cargo program for Rust recordings, when set (a name on PATH or a path)."""
+    return os.environ.get("PIPELENS_CARGO_BIN", "").strip() or None
 
 
 def _origins() -> tuple[str, ...]:

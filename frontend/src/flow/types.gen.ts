@@ -630,6 +630,10 @@ export interface Recording {
    * Rust: how it was built. Left out when null.
    */
   build?: RustBuild | null;
+  /**
+   * Node with previews on: HTTP requests the program made (fetch, http). Left out when empty.
+   */
+  external_calls?: ExternalCallSeen[];
 }
 /**
  * One call of a project function, or its end.
@@ -722,6 +726,24 @@ export interface RustBuild {
    * How long the build took.
    */
   duration_ms?: number | null;
+}
+/**
+ * An HTTP request the program made (Node, previews on only): method, host and path, masked.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "ExternalCallSeen".
+ */
+export interface ExternalCallSeen {
+  t_us: number;
+  /**
+   * e.g. 'GET api.example.com/orders/1234', masked and cut.
+   */
+  text: string;
+  /**
+   * The n of the recorded call it was made in, if any.
+   */
+  caller: number | null;
+  thread?: number;
 }
 /**
  * A real call that the map does not have.

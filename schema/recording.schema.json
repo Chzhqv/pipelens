@@ -1,5 +1,43 @@
 {
   "$defs": {
+    "ExternalCallSeen": {
+      "description": "An HTTP request the program made (Node, previews on only): method, host and path, masked.",
+      "properties": {
+        "t_us": {
+          "title": "T Us",
+          "type": "integer"
+        },
+        "text": {
+          "description": "e.g. 'GET api.example.com/orders/1234', masked and cut.",
+          "title": "Text",
+          "type": "string"
+        },
+        "caller": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The n of the recorded call it was made in, if any.",
+          "title": "Caller"
+        },
+        "thread": {
+          "default": 0,
+          "title": "Thread",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "t_us",
+        "text",
+        "caller"
+      ],
+      "title": "ExternalCallSeen",
+      "type": "object"
+    },
     "MissedCall": {
       "description": "A real call that the map does not have.",
       "properties": {
@@ -708,6 +746,14 @@
       ],
       "default": null,
       "description": "Rust: how it was built. Left out when null."
+    },
+    "external_calls": {
+      "description": "Node with previews on: HTTP requests the program made (fetch, http). Left out when empty.",
+      "items": {
+        "$ref": "#/$defs/ExternalCallSeen"
+      },
+      "title": "External Calls",
+      "type": "array"
     }
   },
   "required": [

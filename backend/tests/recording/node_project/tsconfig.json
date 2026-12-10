@@ -1,0 +1,7 @@
+{
+  // the recorder's resolver reads "paths", as tsx would
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@lib/*": ["lib/*"] }
+  }
+}
