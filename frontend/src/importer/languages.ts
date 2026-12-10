@@ -1,5 +1,6 @@
 /** Languages of imported maps: names, the step badge, and what can be made runnable. */
 import type { FlowNode } from '../flow/model'
+import { RECORD_LANGUAGES, type RecordLanguage } from '../recording/types'
 
 export type StepLanguage = 'python' | 'typescript' | 'javascript' | 'go' | 'java' | 'rust'
 
@@ -42,3 +43,12 @@ export const unresolvedText = (count: number) =>
  * `language` is missing for Python-only maps, and 'mixed' for Python with other languages). */
 export const canRecord = (language: string | undefined) =>
   language === undefined || language === 'python' || language === 'mixed'
+
+/**
+ * What "Record a run" can run for this map, in a fixed order: the import view's `recordable`
+ * list, or, from a backend that does not send one, Python when `canRecord` says so. Empty: no button.
+ */
+export function recordableLanguages(view: { language?: string; recordable?: string[] } | undefined): RecordLanguage[] {
+  if (view?.recordable === undefined) return canRecord(view?.language) ? ['python'] : []
+  return RECORD_LANGUAGES.filter((language) => view.recordable!.includes(language))
+}

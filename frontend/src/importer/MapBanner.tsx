@@ -4,7 +4,7 @@ import { RecordButton } from '../recording/RecordDialog'
 import { useFlowStore } from '../store/flowStore'
 import { useTourStore } from '../tour/tourStore'
 import { projectName, useImportStore } from './importStore'
-import { canRecord } from './languages'
+import { recordableLanguages } from './languages'
 import { MakeRunnable } from './MakeRunnable'
 
 export const BEST_GUESS_TEXT =
@@ -31,6 +31,7 @@ export function MapBanner() {
   const importId = doc.meta?.import_id
   const view = useImportStore((s) => (importId ? s.views[importId] : undefined))
   const isMap = doc.meta?.mode === 'map'
+  const recordable = recordableLanguages(view)
 
   useEffect(() => {
     if (importId) void useImportStore.getState().fetchMissing(importId)
@@ -53,7 +54,7 @@ export function MapBanner() {
       )}
       {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
       {importId && <WalkthroughButton importId={importId} />}
-      {importId && canRecord(view?.language) && <RecordButton importId={importId} />}
+      {importId && recordable.length > 0 && <RecordButton importId={importId} languages={recordable} bins={view?.rust_bins ?? []} />}
     </div>
   )
 }
