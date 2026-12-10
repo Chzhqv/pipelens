@@ -5,17 +5,23 @@
  */
 import { create } from 'zustand'
 import { getTour, getTourStarts } from '../api/imports'
+import { getOverlay, getRecordedTour } from '../api/recordings'
+import type { Overlay } from '../recording/types'
 import { reportError } from '../notify/report'
 import { useFlowStore } from '../store/flowStore'
 import { back, isLast, jump, next, type Place, placeAt, type Speed, stopMs } from './player'
-import type { Tour, TourStart } from './types'
+import type { PlayableTour, TourStart } from './types'
 
 interface TourState {
   /** The tour bar is shown (a start point may not be picked yet). */
   open: boolean
   importId: string | null
   starts: TourStart[] | null
-  tour: Tour | null
+  tour: PlayableTour | null
+  /** The recording being shown (stage 2), or null for the guess. */
+  recordingId: string | null
+  /** What the recording says about the map's arrows, while a recording is shown. */
+  overlay: Overlay | null
   loading: boolean
   /** Index of the current stop (0-based). */
   at: number
@@ -26,8 +32,12 @@ interface TourState {
 
   openBar: (importId: string) => Promise<void>
   choose: (start: string) => Promise<void>
-  /** Show a tour that is already loaded (tests, or a future recorded run). */
-  show: (tour: Tour) => void
+  /** Load and show a saved recording of the open import, with its overlay. */
+  chooseRecording: (recordingId: string) => Promise<void>
+  /** Back to the guess: the start picker, no recording, no overlay. */
+  chooseGuess: () => void
+  /** Show a tour that is already loaded (tests, or a recorded run with its overlay). */
+  show: (tour: PlayableTour, overlay?: Overlay | null) => void
   play: () => void
   pause: () => void
   toggle: () => void
@@ -46,6 +56,8 @@ const CLOSED = {
   importId: null,
   starts: null,
   tour: null,
+  recordingId: null,
+  overlay: null,
   loading: false,
   at: 0,
   place: null,
@@ -97,19 +109,40 @@ export const useTourStore = create<TourState>()((set, get) => {
       const { importId } = get()
       if (!importId) return
       clearTimeout(timer)
-      set({ loading: true, playing: false })
+      set({ loading: true, playing: false, recordingId: null, overlay: null })
       try {
         const tour = await getTour(importId, start)
-        if (get().importId === importId) get().show(tour)
+        if (get().importId === importId && get().recordingId === null) get().show(tour)
       } catch (error) {
         if (get().importId === importId) set({ loading: false })
         reportError('Building the walkthrough', error)
       }
     },
 
-    show: (tour) => {
+    chooseRecording: async (recordingId) => {
+      const { importId } = get()
+      if (!importId) return
       clearTimeout(timer)
-      set({ open: true, importId: tour.import_id, tour, loading: false, at: 0, place: placeAt(tour, 0), playing: false })
+      set({ loading: true, playing: false, recordingId, overlay: null, tour: null, at: 0, place: null })
+      const current = () => get().importId === importId && get().recordingId === recordingId
+      try {
+        const [tour, overlay] = await Promise.all([getRecordedTour(importId, recordingId), getOverlay(importId, recordingId)])
+        if (current()) get().show(tour, overlay)
+      } catch (error) {
+        if (current()) set({ loading: false })
+        reportError('Loading the recording', error)
+      }
+    },
+
+    chooseGuess: () => {
+      clearTimeout(timer)
+      set({ recordingId: null, overlay: null, tour: null, at: 0, place: null, playing: false, loading: false })
+    },
+
+    show: (tour, overlay = null) => {
+      clearTimeout(timer)
+      const recordingId = tour.source === 'trace' ? tour.recording_id : null
+      set({ open: true, importId: tour.import_id, tour, recordingId, overlay, loading: false, at: 0, place: placeAt(tour, 0), playing: false })
     },
 
     play: () => {

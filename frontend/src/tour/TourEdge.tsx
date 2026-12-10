@@ -57,13 +57,13 @@ function TravellingDot({ path, from, to, dot }: { path: string; from: [number, n
 }
 
 export function TourEdge(props: EdgeProps) {
-  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, style, interactionWidth } = props
-  const [path] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
+  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, style, interactionWidth, label } = props
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
   const dot = useDot(id)
   const reduced = prefersLessMotion()
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart} style={style} interactionWidth={interactionWidth} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart} style={style} interactionWidth={interactionWidth} label={label} labelX={labelX} labelY={labelY} />
       {dot && !reduced && <TravellingDot path={path} from={[sourceX, sourceY]} to={[targetX, targetY]} dot={dot} />}
     </>
   )

@@ -2,7 +2,8 @@
  * The walkthrough player, as pure functions: where we are, where Next and Back go, and
  * which boxes and edges are active or already visited. No React, no timers.
  */
-import type { Tour, TourStop } from './types'
+import type { RecordedStop, RecordedTour } from '../recording/types'
+import type { PlayableTour as Tour, PlayableStop, TourStop } from './types'
 
 export type Speed = 0.5 | 1 | 2
 export const SPEEDS: Speed[] = [0.5, 1, 2]
@@ -12,6 +13,17 @@ export const STOP_SECONDS = { enter: 1.2, external: 1.2, return: 0.5 } as const
 
 export const FIXED_NOTE =
   'This walkthrough is a guess from reading the code. Nothing was run. The real order can differ: branches, loops and dynamic calls are not known.'
+
+/** The note shown instead of FIXED_NOTE while a recorded run is played. */
+export const RECORDED_NOTE = 'This is a recording of one real run. Another run, with other input, can take another path.'
+
+export const isRecorded = (tour: Tour): tour is RecordedTour => tour.source === 'trace'
+
+/** The label in the bar: what kind of walkthrough this is. */
+export const sourceLabel = (recorded: boolean) => (recorded ? 'Recorded run' : 'Guess')
+
+/** The fixed note for a walkthrough of this kind. */
+export const noteFor = (recorded: boolean) => (recorded ? RECORDED_NOTE : FIXED_NOTE)
 
 /** Indexes are 0-based; stop numbers on screen (`TourStop.n`) are 1-based. */
 const clamp = (index: number, tour: Tour) => Math.min(Math.max(index, 0), Math.max(tour.stops.length - 1, 0))
@@ -98,3 +110,27 @@ export function outsideView(box: Rect, viewport: { x: number; y: number; zoom: n
   const bottom = top + box.height * viewport.zoom
   return left < 0 || top < 0 || right > screen.width || bottom > screen.height
 }
+
+/** 850 → "850 µs", 3_000 → "3 ms", 1_500 → "1.5 ms", 2_400_000 → "2.4 s", 125_000_000 → "2 min 5 s". */
+export function formatDuration(us: number): string {
+  const short = (value: number) => (value < 10 ? String(Math.round(value * 10) / 10) : String(Math.round(value)))
+  if (us < 1000) return `${Math.round(us)} µs`
+  if (us < 1_000_000) return `${short(us / 1000)} ms`
+  if (us < 60_000_000) return `${short(us / 1_000_000)} s`
+  const seconds = Math.round(us / 1_000_000)
+  return `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+}
+
+const isRecordedStop = (stop: PlayableStop): stop is RecordedStop => 'repeats' in stop
+
+/** What a recorded stop adds: "Took 3 ms", "12 times in a row". Empty for a guessed stop. */
+export function stopFacts(stop: PlayableStop): string[] {
+  if (!isRecordedStop(stop)) return []
+  const facts: string[] = []
+  if (stop.duration_us !== null && stop.duration_us !== undefined) facts.push(`Took ${formatDuration(stop.duration_us)}`)
+  if (stop.repeats > 1) facts.push(`${stop.repeats} times in a row`)
+  return facts
+}
+
+/** The short preview of values on a recorded stop, when previews were on. */
+export const stopPreview = (stop: PlayableStop): string | null => (isRecordedStop(stop) ? (stop.preview ?? null) : null)

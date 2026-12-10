@@ -164,7 +164,41 @@ The walkthrough is a **guess** from reading the code: nothing is run. It shows e
 function in line order, both sides of an `if` and a loop once. A call that can reach several
 functions (like the handler picked in `route`) shows each of them, marked "1 of 3" and so on.
 
-### 5. Make two steps runnable
+### 5. Record a run
+
+The walkthrough above is a guess. A recording shows what really happened in one run.
+
+1. On the map, click **Record a run**.
+2. In **Command**, type the command you would use to start the project, run from its folder. For
+   the sample:
+
+   ```
+   python ../support_bot_offline/run.py Where is my order 1234?
+   ```
+
+   `samples/support_bot_offline/` holds tiny stand-ins for `openai`, `anthropic` and `requests`,
+   so this runs without a key and without the network. The command is split into words; no shell
+   is used, so pipes and `&&` do not work. pipelens remembers the last command for each import.
+3. Read the warning: **this runs the project's own code on your computer, with your rights and
+   without a sandbox.** Tick the box, then click **Start**. **Stop** ends it early and keeps what
+   was recorded; the time limit (60 s unless you change it) does the same.
+4. When it ends, click **Play it**. The bar says **Recorded run** (in green) instead of **Guess**,
+   and each stop shows how long the call took and how many times in a row it happened.
+
+While a recording is open, the map shows which arrows the run used (solid, with how many calls
+went over them), which it did not use (faded), and calls the map missed (dashed purple arrows; all
+missed calls, including ones to functions with no box, are listed under **Calls the map missed**).
+None of this is saved into the map. **Close** removes it. **Show:** in the bar switches between the
+guess and every saved recording.
+
+Only functions in the project's own files are recorded. **Store short previews of values** is off
+by default; then no argument or return value is stored. **Environment variables to pass** takes
+names only: the run gets their values, and pipelens never stores them; the run sees no other
+variables of yours except a few basic ones such as `PATH` and `HOME`.
+
+Recordings are stored in `data/recordings/`. Delete one with **Delete** next to it under **Show:**.
+
+### 6. Make two steps runnable
 
 1. Select the step that holds `classify_ticket`, then Ctrl-click (⌘-click on a Mac) the step that
    holds `build_reply`. The source panel shows which functions a step holds.
@@ -174,7 +208,7 @@ You get a **new** pipeline. The map stays in the **Open…** list, unchanged. Ea
 Prompt node and an LLM node. The LLM nodes use pipelens' default model; each node's **Notes** say
 which model the code used.
 
-### 6. Wire it and run it
+### 7. Wire it and run it
 
 Nothing is connected between the steps: reading code cannot tell which value goes where. Click
 **Auto layout** if the nodes are crowded. There are two Prompt and LLM pairs; tell them apart by
@@ -225,6 +259,8 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   you list them. This does not stop code from reading files on disk, including files that hold
   keys.
 - **Importing only reads code.** The importer parses files; it never imports or runs them.
+- **Record a run runs the project.** It asks each time, with no sandbox, and passes only the
+  environment variables you name. Recordings stay in `data/recordings/`.
 - **What is sent to the model during an import:** function names, parameter names, docstrings,
   which function calls which, and the names of the models the code calls. Source code is sent only
   if you tick **Include code snippets**.
