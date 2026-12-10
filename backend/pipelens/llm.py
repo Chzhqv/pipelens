@@ -56,7 +56,7 @@ def provider() -> str:
 def openrouter_model(model: str) -> str:
     """A bare Claude Code name (claude-haiku-5-5) becomes its OpenRouter name
     (openrouter/anthropic/claude-haiku-5.5). Other names are left as they are."""
-    match = re.fullmatch(r"(claude-[a-z0-9\-]*?)-(\d+)-(\d+)", model.strip().lower())
+    match = re.fullmatch(r"(claude-[a-z0-9\-]*?)-(\d{1,2})-(\d{1,2})", model.strip().lower())
     if match:
         return f"openrouter/anthropic/{match[1]}-{match[2]}.{match[3]}"
     if re.fullmatch(r"claude-[a-z0-9.\-]+", model.strip().lower()):
