@@ -8,8 +8,7 @@ import { deleteRecording, getRecording, listRecordings, startRecording, stopReco
 import { describeError } from '../notify/describeError'
 import { reportError } from '../notify/report'
 import { useTourStore } from '../tour/tourStore'
-import { languageName } from '../importer/languages'
-import { isActive, type RecordLanguage, type Recording, type RecordingRequest, type RecordingStatus } from './types'
+import { isActive, RECORDING_LANGUAGE_NAMES, type RecordLanguage, type Recording, type RecordingRequest, type RecordingStatus } from './types'
 
 /** How often a running recording is asked for its state. */
 export const POLL_MS = 1000
@@ -218,6 +217,6 @@ export function describeRecording(recording: Recording, withLanguage = false): s
   const when = Number.isNaN(date.getTime())
     ? recording.started_at
     : date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  const language = withLanguage ? `${languageName(recording.language)} · ` : ''
+  const language = withLanguage ? `${RECORDING_LANGUAGE_NAMES[recording.language] ?? recording.language} · ` : ''
   return `${when} · ${language}${recording.command} · ${statusWord(recording.status)}`
 }

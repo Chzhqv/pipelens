@@ -15,7 +15,8 @@ import { badges, RECORDED_NOTE } from '../tour/player'
 import { useTourStore } from '../tour/tourStore'
 import { isMissedEdge } from './overlay'
 import { BUILD_WARNING, NODE_HINT, RUN_WARNING } from './RecordDialog'
-import { describeRecording, resetRecordings, statusLine } from './recordingStore'
+import { describeRecording, resetRecordings, statusLine, useRecordingStore } from './recordingStore'
+import { binsFromRefusal } from './types'
 import type { Overlay, RecordedStop, RecordedTour, Recording } from './types'
 
 const BASE = '/api/imports/imp_test/recordings'
@@ -31,7 +32,7 @@ const view = (map: Flow, extra: Partial<ImportView>): ImportView => ({
 })
 
 const recording = (extra: Partial<Recording>): Recording => ({
-  id: 'rec_000000000001', import_id: 'imp_test', language: 'typescript', command: 'node src/cli.ts Where is my order 1234?',
+  id: 'rec_000000000001', import_id: 'imp_test', language: 'node', command: 'node src/cli.ts Where is my order 1234?',
   env_names: [], previews: false, status: 'finished', exit_code: 0, started_at: '2026-12-10T09:00:00Z', duration_ms: 900,
   event_count: 20, dropped: 0, note: null, stderr_tail: null, events: [], ...extra,
 })
@@ -59,7 +60,7 @@ function fakeBackend() {
     if (url === BASE && method === 'POST') {
       if (startAnswer) return answer(startAnswer.body, startAnswer.status)
       const body = JSON.parse(String(init!.body))
-      const made = recording({ id: 'rec_new000000001', command: body.command, status: 'running', exit_code: null, duration_ms: null, event_count: 0, language: body.language === 'rust' ? 'rust' : body.language === 'python' ? 'python' : 'typescript' })
+      const made = recording({ id: 'rec_new000000001', command: body.command, status: body.language === 'rust' ? 'building' : 'running', exit_code: null, duration_ms: null, event_count: 0, language: body.language ?? 'python' })
       recordings = [made, ...recordings]
       return answer(made, 201)
     }
@@ -101,6 +102,7 @@ function openDialog(map: Flow, extra: Partial<ImportView>) {
   return dialog()
 }
 
+const useRecordingStoreList = () => useRecordingStore.getState().list
 const trust = (box: HTMLElement) => within(box).getByRole('checkbox', { name: /I trust this project/ })
 
 beforeEach(() => {
@@ -179,9 +181,10 @@ describe('the Node dialog', () => {
   })
 
   it.each([
-    [422, 'Node 20.19.2 is too old: recording needs Node 22.15 or newer.'],
-    [422, 'Start it with node directly, for example: node src/cli.ts'],
-    [422, 'This map has no code that can be recorded.'],
+    [422, 'Recording needs Node 22.15 or newer; node is v20.19.2. Install a newer Node or set PIPELENS_NODE_BIN.'],
+    [422, 'pipelens cannot record through tsx. Start it with node directly, for example: node src/cli.ts'],
+    [422, 'Node was not found (node). Install Node 22.15 or newer, or set PIPELENS_NODE_BIN.'],
+    [422, 'This map has no Python, TypeScript/JavaScript or Rust code to record.'],
   ])('shows the backend refusal %s "%s" inline and keeps the dialog open', async (status, detail) => {
     startAnswer = { status, body: { detail } }
     const box = openDialog(tsMap, { language: 'typescript', recordable: ['node'] })
@@ -204,6 +207,9 @@ describe('the Rust dialog', () => {
     expect(within(box).getByRole('spinbutton', { name: 'Build time limit (seconds)' })).toHaveValue(300)
     expect(within(box).getByRole('spinbutton', { name: 'Time limit (seconds)' })).toHaveValue(60)
     expect(within(box).getByRole('checkbox', { name: 'Let cargo download dependencies' })).not.toBeChecked()
+    // Rust recordings have no value previews.
+    expect(within(box).queryByRole('checkbox', { name: 'Store short previews of values' })).not.toBeInTheDocument()
+    expect(within(box).getByRole('textbox', { name: 'Environment variables to pass' })).toBeInTheDocument()
     expect(box.querySelector('p.warning')).toHaveTextContent(`${RUN_WARNING} ${BUILD_WARNING}`)
     expect(BUILD_WARNING).toBe('Recording builds the project first. Building runs its build scripts and macros.')
     // No arguments is a valid run; the box is still needed.
@@ -213,31 +219,51 @@ describe('the Rust dialog', () => {
     expect(start).toBeEnabled()
   })
 
-  it('asks for the binary only when there are several, and sends the Rust body', async () => {
-    const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'], rust_bins: ['support_bot', 'admin'] })
-    const binary = within(box).getByRole('combobox', { name: 'Binary' })
-    expect(binary).toHaveValue('support_bot')
-    fireEvent.change(binary, { target: { value: 'admin' } })
+  it('sends the Rust body; no bin, previews off, network off by default', async () => {
+    const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'] })
+    fireEvent.click(trust(box))
+    fireEvent.click(within(box).getByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0].body).toEqual({ command: '', confirm_runs_code: true, timeout_s: 60, previews: false, env_names: [], language: 'rust', build_args: [], build_time_limit_s: 300, allow_network: false })
+  })
+
+  it('asks for the binary once the backend says there are several, and sends it with the rest', async () => {
+    startAnswer = { status: 422, body: { detail: "The package has several programs (support_bot, admin). Choose one with 'bin'." } }
+    const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'] })
+    expect(within(box).queryByRole('combobox', { name: 'Binary' })).not.toBeInTheDocument()
     fireEvent.change(within(box).getByRole('textbox', { name: 'Program arguments' }), { target: { value: 'Where is my order 1234?' } })
     fireEvent.change(within(box).getByRole('textbox', { name: /Extra cargo build arguments/ }), { target: { value: ' --features  cli ' } })
     fireEvent.change(within(box).getByRole('spinbutton', { name: 'Build time limit (seconds)' }), { target: { value: '120' } })
     fireEvent.click(within(box).getByRole('checkbox', { name: 'Let cargo download dependencies' }))
     fireEvent.click(trust(box))
     fireEvent.click(within(box).getByRole('button', { name: 'Start' }))
-    await waitFor(() => expect(posts()).toHaveLength(1))
-    expect(posts()[0].body).toEqual({
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('The package has several programs (support_bot, admin).')
+    const binary = within(dialog()).getByRole('combobox', { name: 'Binary' })
+    expect([...binary.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose…', 'support_bot', 'admin'])
+    expect(within(dialog()).getByRole('button', { name: 'Start' })).toBeDisabled()
+    fireEvent.change(binary, { target: { value: 'admin' } })
+    startAnswer = null
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[1].body).toEqual({
       command: 'Where is my order 1234?', confirm_runs_code: true, timeout_s: 60, previews: false, env_names: [],
       language: 'rust', build_args: ['--features', 'cli'], build_time_limit_s: 120, allow_network: true, bin: 'admin',
     })
   })
 
-  it('one binary: no bin in the body; network off by default', async () => {
-    const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'], rust_bins: ['support_bot'] })
-    expect(within(box).queryByRole('combobox', { name: 'Binary' })).not.toBeInTheDocument()
-    fireEvent.click(trust(box))
-    fireEvent.click(within(box).getByRole('button', { name: 'Start' }))
-    await waitFor(() => expect(posts()).toHaveLength(1))
-    expect(posts()[0].body).toEqual({ command: '', confirm_runs_code: true, timeout_s: 60, previews: false, env_names: [], language: 'rust', build_args: [], build_time_limit_s: 300, allow_network: false })
+  it('fills the build fields from the last Rust recording, but not the network box or the trust box', async () => {
+    recordings = [recording({ language: 'rust', command: 'hi', build: { args: ['--features', 'cli'], time_limit_s: 600, allow_network: true, bin: 'admin', duration_ms: 900 } })]
+    openMap(rsMap, { language: 'rust', recordable: ['rust'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' })) // loads the list
+    await waitFor(() => expect(requests.some((r) => r.url === BASE)).toBe(true))
+    await waitFor(() => expect(useRecordingStoreList()).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Record a run' }))
+    const box = dialog()
+    expect(within(box).getByRole('textbox', { name: /Extra cargo build arguments/ })).toHaveValue('--features cli')
+    expect(within(box).getByRole('spinbutton', { name: 'Build time limit (seconds)' })).toHaveValue(600)
+    expect(within(box).getByRole('textbox', { name: 'Binary' })).toHaveValue('admin')
+    expect(within(box).getByRole('checkbox', { name: 'Let cargo download dependencies' })).not.toBeChecked()
+    expect(trust(box)).not.toBeChecked()
   })
 
   it('refuses a build time limit out of range before sending anything', () => {
@@ -250,20 +276,10 @@ describe('the Rust dialog', () => {
   })
 
   it('shows "Building… N s" with Stop, then "Recording… N s", then the end', async () => {
-    states = [{ status: 'building' }, { status: 'running' }, { status: 'running' }, { status: 'finished', duration_ms: 800, event_count: 30, exit_code: 0 }]
+    states = [{ status: 'building' }, { status: 'running' }, { status: 'running' }, { status: 'finished', duration_ms: 800, event_count: 30, exit_code: 0, warnings: ['2 const fn are not recorded.'] }]
     startAnswer = null
     const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'] })
     fireEvent.click(trust(box))
-    // The POST answers "running"; make it answer "building" as a Rust start does.
-    vi.stubGlobal('fetch', ((inner) => async (url: string, init?: RequestInit) => {
-      const response: Response = await inner(url, init)
-      if (url === BASE && init?.method === 'POST') {
-        const body = await response.json()
-        recordings[0] = { ...recordings[0], status: 'building' }
-        return new Response(JSON.stringify({ ...body, status: 'building' }), { status: 201 })
-      }
-      return response
-    })(globalThis.fetch as never))
     fireEvent.click(within(box).getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(within(dialog()).getByRole('status')).toHaveTextContent(/^Building… \d+ s$/))
     expect(within(dialog()).getByRole('button', { name: 'Stop' })).toBeEnabled()
@@ -271,6 +287,7 @@ describe('the Rust dialog', () => {
     await waitFor(() => expect(within(dialog()).getByRole('status')).toHaveTextContent(/^Recording… \d+ s$/), { timeout: 4000 })
     await waitFor(() => expect(within(dialog()).getByRole('status')).toHaveTextContent('Finished after 0.8 s, exit code 0. 30 events kept.'), { timeout: 5000 })
     expect(within(dialog()).getByRole('button', { name: 'Play it' })).toBeEnabled()
+    expect(within(dialog()).getByRole('list', { name: 'Warnings' })).toHaveTextContent('2 const fn are not recorded.')
   }, 15000)
 
   it('Stop works while building', async () => {
@@ -301,11 +318,11 @@ describe('the Rust dialog', () => {
   })
 
   it('shows refusals such as a missing cargo inline', async () => {
-    startAnswer = { status: 422, body: { detail: 'cargo was not found. Install Rust or set PIPELENS_CARGO_BIN.' } }
+    startAnswer = { status: 422, body: { detail: 'cargo was not found. Install Rust (https://rustup.rs) or set PIPELENS_CARGO_BIN.' } }
     const box = openDialog(rsMap, { language: 'rust', recordable: ['rust'] })
     fireEvent.click(trust(box))
     fireEvent.click(within(box).getByRole('button', { name: 'Start' }))
-    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('cargo was not found. Install Rust or set PIPELENS_CARGO_BIN.')
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('cargo was not found. Install Rust (https://rustup.rs) or set PIPELENS_CARGO_BIN.')
     expect(dialog()).toBeInTheDocument()
   })
 })
@@ -351,13 +368,14 @@ describe('the recordings list', () => {
     recordings = [
       recording({ id: 'rec_000000000003', language: 'rust', command: 'Where is my order 1234?', status: 'building', event_count: 0, exit_code: null, duration_ms: null }),
       recording({ id: 'rec_000000000002', language: 'rust', command: 'hello', status: 'build_failed', event_count: 0 }),
-      recording({ id: 'rec_000000000001', language: 'typescript', command: 'node src/cli.ts hi' }),
+      recording({ id: 'rec_000000000001', language: 'node', command: 'node src/cli.ts hi' }),
+      recording({ id: 'rec_000000000000', language: 'typescript', command: 'node old.js', started_at: '2026-12-09T09:00:00Z' }),
     ]
     openMap(tsMap, { language: 'mixed', recordable: ['node', 'rust'] })
     const list = await open()
     const rows = within(list).getAllByRole('button', { name: (name) => !name.startsWith('Delete') && name.includes(' · ') })
-    expect(rows.map((b) => b.textContent!.replace(/^.*? · /, ''))).toEqual(['Rust · Where is my order 1234? · building', 'Rust · hello · build failed', 'TypeScript · node src/cli.ts hi · finished'])
-    expect(rows.map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true, false])
+    expect(rows.map((b) => b.textContent!.replace(/^.*? · /, ''))).toEqual(['Rust · Where is my order 1234? · building', 'Rust · hello · build failed', 'Node · node src/cli.ts hi · finished', 'TypeScript · node old.js · finished'])
+    expect(rows.map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true, false, false])
     expect(within(list).getByRole('button', { name: /^Delete .*building$/ })).toBeDisabled()
     expect(within(list).getByRole('button', { name: /^Delete .*build failed$/ })).toBeEnabled()
   })
@@ -367,7 +385,13 @@ describe('the recordings list', () => {
     openMap(tsMap, { language: 'typescript', recordable: ['node'] })
     const list = await open()
     expect(list).toHaveTextContent('node src/cli.ts Where is my order 1234? · finished')
-    expect(list).not.toHaveTextContent('TypeScript ·')
+    expect(list).not.toHaveTextContent('Node ·')
+  })
+
+  it('reads the programs out of the several-programs refusal, and nothing out of other texts', () => {
+    expect(binsFromRefusal("The package has several programs (a, b-c). Choose one with 'bin'.")).toEqual(['a', 'b-c'])
+    expect(binsFromRefusal("The package has no program called 'x'. It has: a, b.")).toBeNull()
+    expect(binsFromRefusal(null)).toBeNull()
   })
 
   it('statusLine and describeRecording know the build statuses', () => {
@@ -382,12 +406,15 @@ describe('the recordings list', () => {
 type Hop = [kind: 'enter' | 'return', fn: string, node: string, from: string | null, edge: string | null, depth: number, thread?: number]
 
 function makeTour(prefix: string, hops: Hop[]): RecordedTour {
-  const stops: RecordedStop[] = hops.map(([kind, fn, node, from, edge, depth, thread], i) => ({
+  const stops: RecordedStop[] = hops.map(([kind, fn, node, from, edge, depth], i) => ({
     n: i + 1, kind, function: `fn:${prefix}:${fn}`, node_id: node, from_node_id: from, edge_id: edge, backwards: kind === 'return',
     file: fn.split(':')[0], line: 1, depth, confidence: 'exact', option: null, seen_at: null,
     text: kind === 'enter' ? `Called \`${fn.split(':')[1]}\`.` : `Back in \`${fn.split(':')[1]}\`.`, duration_us: 100, repeats: 1, preview: null,
-    ...(thread ? { thread } : {}),
   }))
+  // Node and Rust tours say on the stop when it ran off the main thread.
+  hops.forEach(([, , , , , , thread], i) => {
+    if (thread) stops[i].text = `${stops[i].text.slice(0, -1)} (on thread ${thread}).`
+  })
   return { import_id: 'imp_test', recording_id: 'rec_000000000001', start: stops[0].function, source: 'trace', stops, cut: null }
 }
 
@@ -455,7 +482,7 @@ describe.each([
   async function playSaved() {
     tour = makeT()
     overlay = makeO()
-    recordings = [recording({ language: language === 'rust' ? 'rust' : 'typescript' })]
+    recordings = [recording({ language })]
     openMap(map, { language: language === 'rust' ? 'rust' : 'typescript', recordable: [language] })
     fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }))
     fireEvent.click(within(bar()).getByRole('button', { name: /^Show:/ }))
@@ -471,7 +498,7 @@ describe.each([
     const boxes = new Set(map.nodes.map((n) => n.id))
     for (const stop of tour.stops) {
       expect(boxes).toContain(stop.node_id)
-      if (stop.edge_id) expect(map.edges.find((e) => e.id === stop.edge_id)).toMatchObject({ kind: 'calls' })
+      if (stop.edge_id) expect(map.edges!.find((e) => e.id === stop.edge_id)).toMatchObject({ kind: 'calls' })
     }
     expect(screen.getByTestId(`node-${tour.stops[0].node_id}`)).toHaveClass('node-tour-active')
     act(() => player().jump(tour.stops.length))

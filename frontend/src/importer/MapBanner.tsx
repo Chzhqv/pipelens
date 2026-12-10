@@ -54,7 +54,7 @@ export function MapBanner() {
       )}
       {importId && <MakeRunnable importId={importId} project={view ? projectName(view.source) : doc.name} />}
       {importId && <WalkthroughButton importId={importId} />}
-      {importId && recordable.length > 0 && <RecordButton importId={importId} languages={recordable} bins={view?.rust_bins ?? []} />}
+      {importId && recordable.length > 0 && <RecordButton importId={importId} languages={recordable} />}
     </div>
   )
 }

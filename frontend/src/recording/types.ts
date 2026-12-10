@@ -3,9 +3,9 @@
  * generated from schema/recording.schema.json. Every name the Stage 4 API adds is in this file
  * and in api/recordings.ts, so the rest of the UI does not depend on how it is spelled.
  */
-import type { Recording as GeneratedRecording, RecordedStop as GeneratedStop } from '../flow/types.gen'
+import type { Recording } from '../flow/types.gen'
 
-export type { MissedCall, Overlay, RecordedEvent, RecordedTour } from '../flow/types.gen'
+export type { MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording, RustBuild } from '../flow/types.gen'
 
 /** What "Record a run" can run: Python, Node (TypeScript and JavaScript) or Rust (a debug build). */
 export type RecordLanguage = 'python' | 'node' | 'rust'
@@ -18,18 +18,17 @@ export const RECORD_LANGUAGE_NAMES: Record<RecordLanguage, string> = {
   rust: 'Rust',
 }
 
-/** Statuses of a recording; a Rust recording first builds the project. */
-export type RecordingStatus = GeneratedRecording['status'] | 'building' | 'build_failed'
+/** Statuses of a recording; a Rust recording first builds the project (`building`, `build_failed`). */
+export type RecordingStatus = Recording['status']
 
-/** A recording as the API sends it. The Stage 4 fields are optional: an older backend has none. */
-export type Recording = Omit<GeneratedRecording, 'status'> & {
-  status: RecordingStatus
-  /** The end of the masked build output (Rust). */
-  build_log_tail?: string | null
+/** How a recording's language is named in the list ("node" in new recordings, the other two in old files). */
+export const RECORDING_LANGUAGE_NAMES: Record<Recording['language'], string> = {
+  python: 'Python',
+  node: 'Node',
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  rust: 'Rust',
 }
-
-/** A recorded stop; `thread` is set (and not 0) when the call ran off the main thread. */
-export type RecordedStop = GeneratedStop & { thread?: number | null }
 
 /** The body of POST /api/imports/{id}/recordings. */
 export interface RecordingRequest {
@@ -42,7 +41,7 @@ export interface RecordingRequest {
   previews: boolean
   /** Names only; the values are taken from the server's environment and never stored. */
   env_names: string[]
-  /** Which language to record; sent when the map has more than one, or it is not Python. */
+  /** Which language to record: required when the map has more than one; sent for every language but Python. */
   language?: RecordLanguage
   /** Rust: extra `cargo build` arguments, one word each. */
   build_args?: string[]
@@ -52,6 +51,16 @@ export interface RecordingRequest {
   allow_network?: boolean
   /** Rust: which binary, when the package has several. */
   bin?: string
+}
+
+/**
+ * The backend's refusal when a Rust package has several programs and none was chosen:
+ * "The package has several programs (a, b). Choose one with 'bin'." → ["a", "b"]; null for any other text.
+ * The import view does not list them, so this is how the dialog learns there is a choice.
+ */
+export function binsFromRefusal(text: string | null): string[] | null {
+  const found = text && /has several programs \(([^)]*)\)/.exec(text)
+  return found ? found[1].split(',').map((name) => name.trim()).filter(Boolean) : null
 }
 
 /** A recording that is building or running: polled, can be stopped, not playable yet. */

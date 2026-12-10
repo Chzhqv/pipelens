@@ -5,7 +5,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { useTourStore } from '../tour/tourStore'
 import { lastCommand, statusLine, useRecordingStore } from './recordingStore'
-import { isActive, RECORD_LANGUAGE_NAMES, type RecordLanguage, type RecordingRequest } from './types'
+import { binsFromRefusal, isActive, RECORD_LANGUAGE_NAMES, type RecordLanguage, type RecordingRequest, type RustBuild } from './types'
 
 export const RUN_WARNING =
   "This runs the project's own code on your computer, with your user's rights and without a sandbox. It can read and change files and use the network. Only record projects you trust."
@@ -56,22 +56,34 @@ function seconds(text: string, min: number, max: number): number | null {
   return Number.isInteger(value) && value >= min && value <= max ? value : null
 }
 
+/** The build settings of the newest Rust recording of this import, to fill the Rust fields again. */
+function lastBuild(importId: string): RustBuild | null {
+  const { importId: listed, list } = useRecordingStore.getState()
+  if (listed !== importId) return null
+  return list.find((recording) => recording.language === 'rust' && recording.build)?.build ?? null
+}
+
 /** The fields of one language. Mounted again when the language changes, so the trust box starts empty. */
-function Form({ importId, language, languages, bins, onClose }: { importId: string; language: RecordLanguage; languages: RecordLanguage[]; bins: string[]; onClose: () => void }) {
+function Form({ importId, language, languages, onClose }: { importId: string; language: RecordLanguage; languages: RecordLanguage[]; onClose: () => void }) {
   const rust = language === 'rust'
   const field = COMMAND_FIELD[language]
+  const [before] = useState(() => (rust ? lastBuild(importId) : null))
   const [command, setCommand] = useState(() => lastCommand(importId, language))
   const [timeout, setTimeoutS] = useState(String(DEFAULT_TIMEOUT_S))
   const [previews, setPreviews] = useState(false)
   const [envText, setEnvText] = useState('')
-  const [bin, setBin] = useState(bins[0] ?? '')
-  const [buildArgs, setBuildArgs] = useState('')
-  const [buildTimeout, setBuildTimeout] = useState(String(DEFAULT_BUILD_TIMEOUT_S))
+  const [bin, setBin] = useState(before?.bin ?? '')
+  const [buildArgs, setBuildArgs] = useState(before?.args?.join(' ') ?? '')
+  const [buildTimeout, setBuildTimeout] = useState(String(before?.time_limit_s ?? DEFAULT_BUILD_TIMEOUT_S))
+  // Off each time, like the trust box: downloading is a choice made per run.
   const [allowNetwork, setAllowNetwork] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const starting = useRecordingStore((s) => s.starting)
   const error = useRecordingStore((s) => s.error)
+  // The backend says when the package has several programs; until then there is nothing to choose.
+  const bins = rust ? binsFromRefusal(error) : null
+  const showBin = rust && (bins !== null || bin !== '')
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -89,7 +101,8 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
       command: command.trim(),
       confirm_runs_code: confirmed,
       timeout_s: runLimit,
-      previews,
+      // Rust recordings have no value previews; the box is not shown.
+      previews: rust ? false : previews,
       env_names: envNames,
     }
     // A Python-only map sends the Stage 2 body unchanged.
@@ -98,7 +111,7 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
       request.build_args = parseWords(buildArgs)
       request.build_time_limit_s = buildLimit!
       request.allow_network = allowNetwork
-      if (bins.length > 1) request.bin = bin
+      if (showBin && bin) request.bin = bin
     }
     void useRecordingStore.getState().start(importId, request)
   }
@@ -106,16 +119,23 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
   return (
     <form onSubmit={submit}>
       <fieldset disabled={starting}>
-        {rust && bins.length > 1 && (
+        {showBin && bins && (
           <label className="field">
             Binary
             <select value={bin} onChange={(e) => setBin(e.target.value)}>
+              <option value="">Choose…</option>
               {bins.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
               ))}
             </select>
+          </label>
+        )}
+        {showBin && !bins && (
+          <label className="field">
+            Binary
+            <input value={bin} onChange={(e) => setBin(e.target.value)} spellCheck={false} />
           </label>
         )}
         <label className="field">
@@ -148,9 +168,11 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
           Time limit (seconds)
           <input type="number" min={MIN_TIMEOUT_S} max={MAX_TIMEOUT_S} value={timeout} onChange={(e) => setTimeoutS(e.target.value)} />
         </label>
-        <label>
-          <input type="checkbox" checked={previews} onChange={(e) => setPreviews(e.target.checked)} /> Store short previews of values
-        </label>
+        {!rust && (
+          <label>
+            <input type="checkbox" checked={previews} onChange={(e) => setPreviews(e.target.checked)} /> Store short previews of values
+          </label>
+        )}
         <label className="field">
           Environment variables to pass
           <input value={envText} onChange={(e) => setEnvText(e.target.value)} placeholder="e.g. OPENAI_API_KEY" spellCheck={false} />
@@ -167,7 +189,7 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
         </p>
       )}
       <div className="dialog-buttons">
-        <button type="submit" disabled={!confirmed || (!rust && !command.trim()) || starting}>
+        <button type="submit" disabled={!confirmed || (!rust && !command.trim()) || (showBin && !bin) || starting}>
           {starting ? 'Starting…' : 'Start'}
         </button>
         <button type="button" onClick={onClose}>
@@ -179,7 +201,7 @@ function Form({ importId, language, languages, bins, onClose }: { importId: stri
 }
 
 /** "Language" first when the map has more than one recordable language; then that language's form. */
-function LanguageForm({ importId, languages, bins, onClose }: { importId: string; languages: RecordLanguage[]; bins: string[]; onClose: () => void }) {
+function LanguageForm({ importId, languages, onClose }: { importId: string; languages: RecordLanguage[]; onClose: () => void }) {
   const [language, setLanguage] = useState<RecordLanguage>(languages[0] ?? 'python')
   const starting = useRecordingStore((s) => s.starting)
   return (
@@ -204,7 +226,7 @@ function LanguageForm({ importId, languages, bins, onClose }: { importId: string
           ))}
         </fieldset>
       )}
-      <Form key={language} importId={importId} language={language} languages={languages} bins={bins} onClose={onClose} />
+      <Form key={language} importId={importId} language={language} languages={languages} onClose={onClose} />
     </>
   )
 }
@@ -278,6 +300,13 @@ function Ended({ importId, onClose }: { importId: string; onClose: () => void })
         {statusLine(recording)}
       </p>
       {recording.note && <p className="recording-note">{recording.note}</p>}
+      {recording.warnings && recording.warnings.length > 0 && (
+        <ul aria-label="Warnings" className="recording-warnings">
+          {recording.warnings.map((warning, index) => (
+            <li key={index}>{warning}</li>
+          ))}
+        </ul>
+      )}
       {buildFailed && recording.build_log_tail && (
         <pre className="recording-stderr" aria-label="Build output">
           {recording.build_log_tail}
@@ -314,17 +343,15 @@ function Ended({ importId, onClose }: { importId: string; onClose: () => void })
 interface Choices {
   /** What this map can record, in order; more than one shows a "Language" choice. */
   languages?: RecordLanguage[]
-  /** Rust: the package's binaries, when it has several. */
-  bins?: string[]
 }
 
-export function RecordDialog({ importId, onClose, languages = ['python'], bins = [] }: { importId: string; onClose: () => void } & Choices) {
+export function RecordDialog({ importId, onClose, languages = ['python'] }: { importId: string; onClose: () => void } & Choices) {
   const current = useRecordingStore((s) => (s.current?.import_id === importId ? s.current : null))
   return (
     <div className="overlay">
       <div role="dialog" aria-label="Record a run" className="dialog dialog-record">
         <h2>Record a run</h2>
-        {!current && <LanguageForm importId={importId} languages={languages} bins={bins} onClose={onClose} />}
+        {!current && <LanguageForm importId={importId} languages={languages} onClose={onClose} />}
         {current && isActive(current.status) && <Running onClose={onClose} />}
         {current && !isActive(current.status) && <Ended importId={importId} onClose={onClose} />}
       </div>
@@ -333,7 +360,7 @@ export function RecordDialog({ importId, onClose, languages = ['python'], bins =
 }
 
 /** The banner button; it shows "Recording…" while a run of this import is being recorded. */
-export function RecordButton({ importId, languages, bins }: { importId: string } & Choices) {
+export function RecordButton({ importId, languages }: { importId: string } & Choices) {
   const [open, setOpen] = useState(false)
   const status = useRecordingStore((s) => (s.current?.import_id === importId ? s.current.status : null))
   return (
@@ -341,7 +368,7 @@ export function RecordButton({ importId, languages, bins }: { importId: string }
       <button type="button" onClick={() => setOpen(true)}>
         {status === 'building' ? 'Building…' : status === 'running' ? 'Recording…' : 'Record a run'}
       </button>
-      {open && <RecordDialog importId={importId} languages={languages} bins={bins} onClose={() => setOpen(false)} />}
+      {open && <RecordDialog importId={importId} languages={languages} onClose={() => setOpen(false)} />}
     </>
   )
 }

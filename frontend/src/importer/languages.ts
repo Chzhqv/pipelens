@@ -46,7 +46,8 @@ export const canRecord = (language: string | undefined) =>
 
 /**
  * What "Record a run" can run for this map, in a fixed order: the import view's `recordable`
- * list, or, from a backend that does not send one, Python when `canRecord` says so. Empty: no button.
+ * list. The backend leaves it out for Python-only maps, and a backend from before Stage 4 never
+ * sends it: then Python when `canRecord` says so. Empty: no button.
  */
 export function recordableLanguages(view: { language?: string; recordable?: string[] } | undefined): RecordLanguage[] {
   if (view?.recordable === undefined) return canRecord(view?.language) ? ['python'] : []
