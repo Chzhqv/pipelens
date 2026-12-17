@@ -21,6 +21,10 @@ it('goes around the side with room when one window is above the other', () => {
   const atTheEdge = numbers(leadOver({ x: 880, y: 40 }, { x: 840, y: 260 }, rect(790, 0), rect(760, 200), 1000))
   expect([atTheEdge[2], atTheEdge.at(-2)]).toEqual([790, 760])
 })
+it('goes straight over when the windows overlap only a little, at different heights', () => {
+  const path = numbers(leadOver({ x: 80, y: 340 }, { x: 200, y: 60 }, rect(0, 300), rect(180, 0), 1000))
+  expect([path[2], path.at(-2)]).toEqual([200, 180])
+})
 it('goes down the free margin inside one window', () => {
   const path = numbers(leadDown({ x: 120, y: 60 }, { x: 24, y: 100 }))
   expect(Math.min(...path.filter((n) => n >= 0))).toBeLessThanOrEqual(10)
