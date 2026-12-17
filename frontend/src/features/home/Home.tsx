@@ -17,7 +17,7 @@ function Project({ item, onAgain }: { item: ImportSummary; onAgain: (source: str
   const body = (
     <>
       <strong>{item.name}</strong>
-      <span>{item.status === 'failed' ? item.error : RUNNING.includes(item.status) ? 'Still being read…' : item.has_graph ? facts : 'Imported before the map existed. Import it again to see it.'}</span>
+      <span>{item.status === 'failed' ? (item.error ?? 'It could not be read.') : RUNNING.includes(item.status) ? 'Still being read…' : item.has_graph ? facts : 'Imported before the map existed. Import it again to see it.'}</span>
       <small title={item.source}>{item.source}</small>
       <time dateTime={item.created_at ?? undefined}>{ago(item.created_at)}</time>
     </>
@@ -41,6 +41,12 @@ export function Home() {
     }, (problem) => setError(problem instanceof ApiError && problem.status > 0 ? `The server answered ${problem.status}.` : 'The pipelens server does not answer. Is it running?'))
   }, [])
   useEffect(load, [load])
+  // An import goes on when the page is left or loaded again: ask until it has ended.
+  useEffect(() => {
+    if (!projects?.some((p) => RUNNING.includes(p.status))) return
+    const timer = setTimeout(load, 1500)
+    return () => clearTimeout(timer)
+  }, [projects, load])
 
   // One project can be imported many times: show the newest of each source, the older ones on request.
   const [all, setAll] = useState(false)

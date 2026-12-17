@@ -20,6 +20,7 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
   const [source, setSource] = useState(initial)
   const [snippets, setSnippets] = useState(false)
   const [running, setRunning] = useState<{ id: string; status: ImportStatus } | null>(null)
+  const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const id = running?.id
@@ -60,14 +61,16 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     const text = source.trim()
-    if (!text) return
+    if (!text || sending) return
     setError(null)
+    setSending(true)
     try {
       const { import_id } = await createImport({ ...(isGit(text) ? { git_url: text } : { path: text }), include_snippets: snippets })
       setRunning({ id: import_id, status: 'pending' })
     } catch (problem) {
       setError(reason(problem))
     }
+    setSending(false)
   }
 
   const at = STEPS.findIndex((s) => s.status === running?.status)
@@ -75,11 +78,11 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
     <form className="add" onSubmit={submit}>
       <div className="add-line">
         <input className="field" autoFocus spellCheck={false} aria-label="Folder or git address" placeholder="/home/you/project or https://github.com/owner/repo" value={source} disabled={running !== null} onChange={(event) => setSource(event.target.value)} />
-        <Button look="main" type="submit" disabled={!source.trim() || running !== null}>Import</Button>
+        <Button look="main" type="submit" disabled={!source.trim() || sending || running !== null}>Import</Button>
       </div>
       {running ? (
         <ol className="add-steps" role="status" aria-label="Import">
-          {STEPS.map((step, i) => <li key={step.status} className={i < at ? 'is-done' : i === at ? 'is-now' : undefined}>{step.name}</li>)}
+          {STEPS.map((step, i) => <li key={step.status} className={i < at ? 'is-done' : i === at ? 'is-now' : undefined} aria-current={i === at ? 'step' : undefined}>{step.name}</li>)}
         </ol>
       ) : (
         <label className="add-choice">
