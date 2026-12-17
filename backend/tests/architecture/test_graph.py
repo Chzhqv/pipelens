@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 
+from pipelens.architecture.graph import first_sentence
 from pipelens.importer.repo import ImportRepo
 from tests.architecture.test_api import TS, start
 from tests.importer.helpers import write_project
@@ -97,3 +98,10 @@ def test_404_and_409(client, settings, project, tmp_path):
         db.execute("UPDATE imports SET project_facts = NULL WHERE id = ?", (project,))
     response = client.get(f"/api/imports/{project}/graph")
     assert response.status_code == 409 and "Import the project again" in response.json()["detail"]
+
+
+def test_the_description_is_the_whole_first_sentence():
+    assert first_sentence("Runs until it has\n    shut down. Then more.\n\nArgs: x") == "Runs until it has shut down."
+    assert first_sentence("No full stop\n\nSecond paragraph.") == "No full stop"
+    assert first_sentence("") == ""
+    assert len(first_sentence("word " * 200)) <= 240

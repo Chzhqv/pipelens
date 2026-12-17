@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pipelens.importer.facts import FactGraph
+from pipelens.importer.facts import FactGraph, ProjectFacts
 from pipelens.recording.format import LiveEvents, RecordedEvent, Recording
 from pipelens.recording.raw import (
     CallNode,
@@ -86,7 +86,7 @@ class LiveView:
 
     Requests read it in worker threads while the run goes on, hence the lock."""
 
-    def __init__(self, events_dir: Path, graph: FactGraph | None):
+    def __init__(self, events_dir: Path, graph: FactGraph | ProjectFacts | None):
         self.events_dir = events_dir
         self.graph = graph
         self.root_pid: int | None = None  # set when the program has started

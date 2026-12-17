@@ -40,7 +40,7 @@ export default function DiagramView() {
     }
   }, [drawing])
   useEffect(() => (svg.current && at ? lightUp(svg.current, drawing) : undefined), [at, drawing])
-  useKeys({ '+': () => zoom(0.82), '=': () => zoom(0.82), '-': () => zoom(1.22), '0': fit })
+  useKeys({ '+': () => zoom(0.82), '=': () => zoom(0.82), '-': () => zoom(1.22), '0': () => fit() })
 
   // The box that stands for what is looked at: the target itself, or what it is inside of.
   const chosen = useMemo(() => {
@@ -109,7 +109,7 @@ export default function DiagramView() {
       <div className="stage-tools">
         <IconButton icon="plus" name="Zoom in" keys="+" onClick={() => zoom(0.75)} />
         <IconButton icon="minus" name="Zoom out" keys="-" onClick={() => zoom(1.33)} />
-        <IconButton icon="fit" name="Show everything" keys="0" onClick={fit} />
+        <IconButton icon="fit" name="Show everything" keys="0" onClick={() => fit()} />
       </div>
     </div>
   )

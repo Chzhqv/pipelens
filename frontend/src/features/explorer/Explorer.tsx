@@ -9,7 +9,6 @@ import { foundRows, keyOf, type Row, treeRows } from './rows'
 import './explorer.css'
 
 const ROW = 26
-const idOf = (row: Row) => `row-${row.target.kind}${row.target.index}`
 
 export function Explorer() {
   const graph = useWorkspace((s) => s.graph)!
@@ -73,7 +72,7 @@ export function Explorer() {
       </div>
       <VirtualList
         className="explorer-tree" role="tree" aria-label="Parts, files and functions" tabIndex={0} count={rows.length} rowHeight={ROW} reveal={at}
-        aria-activedescendant={at >= 0 ? idOf(rows[at]) : undefined} onKeyDown={onKeyDown}
+        aria-activedescendant={at >= 0 ? `row-${at}` : undefined} onKeyDown={onKeyDown}
       >
         {(i, style) => {
           const row = rows[i]
@@ -82,9 +81,9 @@ export function Explorer() {
           const tint = part >= 0 ? ({ '--tint': cssColor(partTint(part, graph.parts[part].kind)) } as CSSProperties) : undefined
           return (
             <div
-              key={row.key} id={idOf(row)} role="treeitem" aria-level={row.level} aria-posinset={row.seat[0]} aria-setsize={row.seat[1]} aria-selected={chosen} aria-expanded={row.open ?? undefined}
+              key={row.key} id={`row-${i}`} role="treeitem" aria-level={row.level} aria-posinset={row.seat[0]} aria-setsize={row.seat[1]} aria-selected={chosen} aria-expanded={row.open ?? undefined}
               className={`tree-row is-${row.target.kind}${chosen ? ' is-chosen' : ''}${row.key === cursor ? ' is-cursor' : ''}`}
-              style={{ ...style, ...tint, paddingLeft: 8 + (row.level - 1) * 14 }} title={row.target.kind === 'file' ? row.detail + row.name : row.name} onClick={() => choose(row)}
+              style={{ ...style, ...tint, paddingLeft: 8 + (row.level - 1) * 14 }} title={row.target.kind === 'file' ? graph.files[row.target.index].path : row.name} onClick={() => choose(row)}
             >
               <span className={`tree-arrow${row.open ? ' is-open' : ''}`} onClick={(event) => { if (row.open !== null) { event.stopPropagation(); toggle(row) } }}>
                 {row.open !== null && <Icon name="chevron" size={12} />}

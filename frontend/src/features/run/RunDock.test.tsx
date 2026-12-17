@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useRun } from '../../model/run'
 import { useWorkspace } from '../../model/workspace'
 import type { RecordedEvent, Recording } from '../../shared/api/types.gen'
-import { type Asked, fakeServer, linkedProject, overlays, Refusal } from '../../shared/test/server'
+import { type Asked, fakeServer, later, linkedProject, overlays, Refusal } from '../../shared/test/server'
 import { RunDock } from './RunDock'
 
 const BASE = '/imports/imp_test/recordings'
@@ -17,6 +17,9 @@ const event = (n: number, kind: RecordedEvent['kind'], f: number, depth: number,
   n, kind, name: project.functions[f].name, file: '', line: 1, t_us: n * 100, depth, function: id(f), call,
 })
 const EVENTS = [event(0, 'call', 0, 0), event(1, 'call', 1, 1), event(2, 'return', 1, 1, 1), event(3, 'return', 0, 0, 0)]
+/** As the server answers: the events only when they are asked for. */
+const whole = (name: string, events: RecordedEvent[], more: Partial<Recording> = {}) => ({ query }: Asked) =>
+  recording(name, { ...more, events: query.get('events') === 'true' ? events : [] })
 const stop = (kind: string, f: number, depth: number) => ({ kind, function: id(f), depth, line: 1, confidence: 'exact', option: null })
 
 async function open(routes: Record<string, unknown> = {}) {
@@ -76,13 +79,23 @@ it('shows a trace, says that it is not a real run, and goes step by step', async
 })
 
 it('shows a recording with its real times, and why it is shorter than the run', async () => {
-  await open({ [`GET ${BASE}`]: [recording('a', { dropped: 7 })], [`GET ${BASE}/a`]: recording('a', { events: EVENTS, dropped: 7 }) })
+  await open({ [`GET ${BASE}`]: [recording('a', { dropped: 7 })], [`GET ${BASE}/a`]: whole('a', EVENTS, { dropped: 7 }) })
   choose(/^python a.py/)
   expect(await slider()).toHaveAttribute('aria-valuetext', 'Step 0 of 4')
   expect(screen.getByText(/7 events were not kept/)).toBeVisible()
   fireEvent.click(button('Next call'))
   fireEvent.click(button('Next call'))
   expect(screen.getByText(/2 \/ 4 · 100 µs/)).toBeVisible()
+})
+
+it('lists the calls the map does not have, and goes to them', async () => {
+  const events = [event(0, 'call', 0, 0), event(1, 'call', 2, 1), event(2, 'return', 2, 1, 1), event(3, 'return', 0, 0, 0)]
+  await open({ [`GET ${BASE}`]: [recording('a')], [`GET ${BASE}/a`]: whole('a', events) })
+  choose(/^python a.py/)
+  fireEvent.click(await screen.findByRole('button', { name: '1 new call' }))
+  fireEvent.click(button(/p0_f0 → p0_f2/))
+  expect(useWorkspace.getState().target).toEqual({ kind: 'function', index: 2 })
+  expect(openCalls()).toEqual(['p0_f0', 'p0_f2'])
 })
 
 it('shows what the program wrote when nothing of it was recorded', async () => {
@@ -134,6 +147,17 @@ it('goes on following a second program after the first one was left', async () =
   choose(/^python b.py/)
   await waitFor(() => expect(server.asked(`GET ${BASE}/b/events`)).toHaveLength(5))
   expect(await slider()).toHaveAttribute('aria-valuemax', '4')
+})
+
+it('says that a program is being built before it runs', async () => {
+  const built = later<unknown>()
+  const answers = [{ status: 'building', cursor: 'x', events: [], more: false }, built.answer]
+  await open({ [`GET ${BASE}`]: [recording('a', { status: 'building' })], [`GET ${BASE}/a/events`]: () => answers.shift() })
+  choose(/^python a.py/)
+  expect(await screen.findByText('building the program')).toBeVisible()
+  built.give({ status: 'finished', cursor: 'y', events: EVENTS, more: false })
+  expect(await slider()).toBeVisible()
+  await waitFor(() => expect(screen.queryByText('building the program')).toBeNull())
 })
 
 it('a program that ends without a step says so', async () => {

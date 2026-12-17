@@ -7,6 +7,7 @@ import { duration } from '../../shared/format'
 import { isActive } from '../../shared/api/recordingTypes'
 import { Button, IconButton } from '../../ui/Button'
 import { Flame } from './Flame'
+import { MissedCalls } from './MissedCalls'
 import { RecordDialog } from './RecordDialog'
 import { RunPicker } from './RunPicker'
 import './run.css'
@@ -59,7 +60,7 @@ function Present() {
 }
 
 export function RunDock() {
-  const { script, title, loading, live, error, shown, recordings, close, stop } = useRun()
+  const { script, title, loading, live, building, error, shown, recordings, close, stop } = useRun()
   const [recording, setRecording] = useState(false)
   const current = recordings.find((r) => r.id === shown)
   return (
@@ -71,16 +72,17 @@ export function RunDock() {
           <p className="dock-title">
             <strong>{title}</strong>
             <span>
-              {loading ? 'loading…' : live ? <b className="run-live">running</b> : script?.source === 'trace' ? 'worked out by reading the code, not a real run' : current?.note ?? 'a recorded run'}
+              {loading ? 'loading…' : live ? <b className="run-live">{building ? 'building the program' : 'running'}</b> : script?.source === 'trace' ? 'worked out by reading the code, not a real run' : current?.note ?? 'a recorded run'}
               {script?.cut && `. ${script.cut}`}
             </span>
           </p>
         )}
         {!shown && <p className="dock-title"><span>See how a call travels through the code.</span></p>}
+        {script && !live && <MissedCalls />}
         {live && current && isActive(current.status) && <Button look="solid" icon="stop" onClick={() => void stop(current)}>Stop the program</Button>}
         {shown && <IconButton icon="close" name="Close the run" onClick={close} />}
       </div>
-      {error && <p className="dock-error" role="alert">{error}{current?.stderr_tail && <pre>{current.stderr_tail}</pre>}</p>}
+      {error && <div className="dock-error" role="alert">{error}{current?.stderr_tail && <pre>{current.stderr_tail}</pre>}</div>}
       {script && <Flame />}
       {script && <Present />}
       {recording && <RecordDialog onClose={() => setRecording(false)} />}

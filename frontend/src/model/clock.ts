@@ -2,6 +2,10 @@
  * The run's clock. It lives outside React: the stage reads it on every frame, the controls only now and then, so
  * playing never re-renders the page.
  */
+
+/** How far a live view may stay behind the program. A shorter way behind than this is played at normal speed. */
+const LIVE_LAG_MS = 400
+
 type Listener = (time: number, playing: boolean) => void
 
 export class RunClock {
@@ -73,7 +77,7 @@ export class RunClock {
     // A hidden tab stops the frames: do not jump ahead when it comes back.
     const passed = this.last === 0 ? 0 : Math.min(now - this.last, 100)
     this.last = now
-    const hurry = this.live ? Math.min(12, Math.max(1, (this.duration - this.time) / 1200)) : 1
+    const hurry = this.live ? Math.min(40, Math.max(1, (this.duration - this.time) / LIVE_LAG_MS)) : 1
     this.time += passed * this.speed * hurry
     if (this.time >= this.duration) {
       this.time = this.duration

@@ -9,24 +9,28 @@ export interface ViewBox {
 }
 
 const EDGE = 36
+const READABLE = 0.74 // smaller than this, the names cannot be read
 
 export function usePanZoom(svg: RefObject<SVGSVGElement | null>, content: { width: number; height: number } | null) {
   const [view, setView] = useState<ViewBox | null>(null)
 
-  const fit = useCallback(() => {
+  const fit = useCallback((least = 0) => {
     const element = svg.current
     if (!element || !content) return
     const { clientWidth, clientHeight } = element
     // Never larger than life: three boxes should not fill the screen.
-    const scale = Math.min(1.15, clientWidth / (content.width + EDGE * 2), clientHeight / (content.height + EDGE * 2)) || 1
+    const whole = Math.min(1.15, clientWidth / (content.width + EDGE * 2), clientHeight / (content.height + EDGE * 2)) || 1
+    const scale = Math.max(least, whole)
     const [width, height] = [clientWidth / scale, clientHeight / scale]
-    setView({ x: (content.width - width) / 2, y: (content.height - height) / 2, width, height })
+    // When it does not fit, start at the top: that is where the callers are.
+    setView({ x: (content.width - width) / 2, y: content.height + EDGE > height ? -EDGE * 1.6 : (content.height - height) / 2, width, height })
   }, [svg, content])
 
   useEffect(() => {
-    fit()
+    const start = () => fit(READABLE)
+    start()
     if (!svg.current) return
-    const observer = new ResizeObserver(fit)
+    const observer = new ResizeObserver(start)
     observer.observe(svg.current)
     return () => observer.disconnect()
   }, [fit, svg])

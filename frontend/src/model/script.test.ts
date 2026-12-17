@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RecordedEvent, Tour } from '../shared/api/types.gen'
 import { madeUpProject } from '../shared/test/project'
-import { buildGraph } from './graph'
-import { schedule, scriptOfEvents, scriptOfTour, stepsOfEvents } from './script'
+import { buildGraph, findLink } from './graph'
+import { missedCalls, schedule, scriptOfEvents, scriptOfTour, stepsOfEvents } from './script'
 import { SignalPlayer } from './signals'
 
 const graph = buildGraph(madeUpProject([6]))
@@ -41,6 +41,14 @@ describe('a recording as a script', () => {
     const script = scriptOfEvents(graph, events)
     expect(script.duration).toBeLessThan(77_000)
     expect(script.steps.every((s, i) => i === 0 || s.at >= script.steps[i - 1].at)).toBe(true)
+  })
+
+  it('finds the calls that happened and have no line on the map, each once with its count', () => {
+    const to = graph.functions.findIndex((_, f) => f > 0 && findLink(graph, 0, f) < 0)
+    const once = [event('call', to, 1, 1), event('return', to, 2, 1)]
+    const script = scriptOfEvents(graph, [event('call', 0, 0, 0), event('call', 1, 1, 1), event('return', 1, 1, 1), ...once, ...once, event('return', 0, 9, 0)])
+    expect(missedCalls(script)).toEqual([{ from: 0, to, count: 2, step: 3 }])
+    expect(missedCalls({ ...script, source: 'trace' })).toEqual([])
   })
 
   it('closes calls that never ended when the run was stopped', () => {

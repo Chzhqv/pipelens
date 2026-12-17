@@ -29,7 +29,7 @@ it('project: says where to start reading, and goes there', async () => {
   await open()
   render(<Inspector />)
   expect(title()).toHaveTextContent('test')
-  expect(screen.getByText(/100% of the 14 calls are understood/)).toBeVisible()
+  expect(screen.getByText(/All 14 calls found in the code are understood/)).toBeVisible()
   fireEvent.click(section(/Where it starts/).getByRole('button', { name: /p0_f0/ }))
   expect(title()).toHaveTextContent('p0_f0')
 })

@@ -374,7 +374,7 @@
           "type": "boolean"
         },
         "doc": {
-          "description": "First line of the docstring; empty without one.",
+          "description": "First sentence of the docstring; empty without one.",
           "title": "Doc",
           "type": "string"
         }

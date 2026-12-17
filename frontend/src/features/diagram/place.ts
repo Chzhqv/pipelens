@@ -1,7 +1,7 @@
 /** Places the boxes in layers from top to bottom, so that callers stand above what they call, and routes the arrows. */
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { callersFirst } from '../../model/order'
-import type { Drawing } from './boxes'
+import type { Box, Drawing } from './boxes'
 
 export interface Placed {
   width: number
@@ -33,12 +33,12 @@ export function softPath(points: Point[]): string {
 }
 
 export async function place(drawing: Drawing): Promise<Placed> {
-  const size = (name: string, around: boolean) => ({ width: Math.max(around ? 96 : 148, Math.min(230, 44 + name.length * 7.6)), height: around ? 34 : 52 })
+  const size = ({ name, detail, around }: Box) => ({ width: Math.min(250, 34 + Math.max(name.length * 7.7, detail.length * 6.1)), height: around ? 34 : 52 })
   const seat = new Map(drawing.boxes.map((box, i) => [box.id, i]))
   const calls = drawing.boxes.map(() => drawing.boxes.map(() => 0))
   // An import without a call says little about who stands above whom.
   for (const arrow of drawing.arrows) calls[seat.get(arrow.from)!][seat.get(arrow.to)!] = arrow.calls || 0.1
-  const sizes = drawing.boxes.map((box) => size(box.name, box.around))
+  const sizes = drawing.boxes.map(size)
   const children = callersFirst(drawing.boxes.map((_, i) => i), calls).map((i) => ({ id: drawing.boxes[i].id, ...sizes[i] }))
   const graph: ElkNode = await elk.layout({
     id: 'root',

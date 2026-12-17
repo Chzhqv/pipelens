@@ -1,6 +1,5 @@
 /** The explorer's tree as a flat list of rows. Pure, so it is easy to test. */
 import type { Graph } from '../../model/graph'
-import { nameTarget } from '../../model/names'
 import { findByName } from '../../model/search'
 import type { Target } from '../../model/target'
 import { splitPath } from '../../shared/format'
@@ -19,9 +18,19 @@ export interface Row {
   open: boolean | null
 }
 
-export const keyOf = (graph: Graph, target: Target) => nameTarget(graph, target)
+/** Parts by their own key: hiding one gives the others new numbers, and the tree must stay open where it was. */
+export const keyOf = (graph: Graph, target: Target) =>
+  target.kind === 'project' ? 'project' : target.kind === 'part' ? `part ${graph.parts[target.index].key}` : `${target.kind}${target.index}`
 
 const MOST_FOUND = 400
+
+/** "src/daemon/" for files that are all somewhere below it. */
+export function commonFolder(paths: string[]): string {
+  if (!paths.length) return ''
+  let common = splitPath(paths[0])[0]
+  for (const path of paths) while (!path.startsWith(common)) common = common.slice(0, common.lastIndexOf('/', common.length - 2) + 1)
+  return common
+}
 
 export function treeRows(graph: Graph, open: ReadonlySet<string>): Row[] {
   const rows: Row[] = []
@@ -30,13 +39,14 @@ export function treeRows(graph: Graph, open: ReadonlySet<string>): Row[] {
     const key = keyOf(graph, target)
     rows.push({ key, target, level: 1, seat: [p + 1, graph.parts.length], name: part.name, detail: `${part.counts.functions}`, open: open.has(key) })
     if (!open.has(key)) return
+    const common = commonFolder(graph.filesOfPart[p].map((f) => graph.files[f].path))
     graph.filesOfPart[p].forEach((file, i, files) => {
       const inside = graph.functionsOfFile[file]
       const fileTarget = { kind: 'file', index: file } as const
       const fileKey = keyOf(graph, fileTarget)
       const [folder, name] = splitPath(graph.files[file].path)
       const isOpen = open.has(fileKey)
-      rows.push({ key: fileKey, target: fileTarget, level: 2, seat: [i + 1, files.length], name, detail: folder, open: inside.length ? isOpen : null })
+      rows.push({ key: fileKey, target: fileTarget, level: 2, seat: [i + 1, files.length], name, detail: folder.slice(common.length) || `${inside.length}`, open: inside.length ? isOpen : null })
       if (!isOpen) return
       inside.forEach((f, k) => {
         const own = { kind: 'function', index: f } as const

@@ -74,8 +74,8 @@ function ofFiles(graph: Graph, inside: number): Drawing {
   const weight = (file: number) => graph.functionsOfFile[file].reduce((sum, f) => sum + graph.degree[f], 0)
   const files = [...graph.filesOfPart[inside]].sort((a, b) => weight(b) - weight(a)).slice(0, MOST_FILES)
   const boxes = files.map((file): Box => {
-    const [folder, name] = splitPath(graph.files[file].path)
-    return { id: `file${file}`, target: { kind: 'file', index: file }, part: inside, name, detail: `${plural(graph.functionsOfFile[file].length, 'function')}, ${folder || 'top folder'}`, around: false }
+    const name = splitPath(graph.files[file].path)[1]
+    return { id: `file${file}`, target: { kind: 'file', index: file }, part: inside, name, detail: plural(graph.functionsOfFile[file].length, 'function'), around: false }
   })
   const seat = new Map(files.map((file, i) => [file, i]))
   const linked = new Set<number>()

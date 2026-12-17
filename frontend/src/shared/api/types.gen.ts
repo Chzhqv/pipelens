@@ -1111,7 +1111,7 @@ export interface GraphFunction {
    */
   entry: boolean;
   /**
-   * First line of the docstring; empty without one.
+   * First sentence of the docstring; empty without one.
    */
   doc: string;
 }

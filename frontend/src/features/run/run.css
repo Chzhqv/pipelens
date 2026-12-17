@@ -175,6 +175,10 @@
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
+.run-menu.is-single {
+  grid-template-columns: 1fr;
+  width: 380px;
+}
 .run-menu section {
   display: flex;
   flex-direction: column;

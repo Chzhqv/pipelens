@@ -62,8 +62,10 @@ export default function MapView() {
 
   // The view moves when something else is looked at, not when a run starts or grows.
   useEffect(() => {
-    const nodes = target.kind === 'project' ? null : functionsIn(graph, target.kind === 'function' ? parentOf(graph, target) : target)
-    scene.current?.lookAt(nodes)
+    if (target.kind === 'function') {
+      const file = functionsIn(graph, parentOf(graph, target))
+      scene.current?.lookAt(file, { around: target.index })
+    } else scene.current?.lookAt(target.kind === 'project' ? null : functionsIn(graph, target))
   }, [graph, layout, target])
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -73,7 +75,7 @@ export default function MapView() {
     event.preventDefault()
   }
   const zoom = (factor: number) => () => scene.current?.zoom(factor)
-  useKeys({ '+': zoom(0.82), '=': zoom(0.82), '-': zoom(1.22), '0': () => scene.current?.lookAt(null, true) })
+  useKeys({ '+': zoom(0.82), '=': zoom(0.82), '-': zoom(1.22), '0': () => scene.current?.lookAt(null, { reset: true }) })
 
   if (failed) {
     return (
@@ -91,7 +93,7 @@ export default function MapView() {
       <div className="stage-tools">
         <IconButton icon="plus" name="Zoom in" keys="+" onClick={() => scene.current?.zoom(0.75)} />
         <IconButton icon="minus" name="Zoom out" keys="-" onClick={() => scene.current?.zoom(1.33)} />
-        <IconButton icon="fit" name="Show everything" keys="0" onClick={() => scene.current?.lookAt(null, true)} />
+        <IconButton icon="fit" name="Show everything" keys="0" onClick={() => scene.current?.lookAt(null, { reset: true })} />
       </div>
     </div>
   )

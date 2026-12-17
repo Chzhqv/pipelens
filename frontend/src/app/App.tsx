@@ -1,12 +1,12 @@
 /** The application: home, or one open project. Keeps the address bar and the open project in step. */
 import { useEffect } from 'react'
+// The basic styles come first, so that a feature's own styles win over them.
+import '../ui/tokens.css'
+import '../ui/ui.css'
 import { findTarget, nameTarget } from '../model/names'
 import { useRun } from '../model/run'
 import { useWorkspace } from '../model/workspace'
 import { readRoute, writeRoute } from './route'
-// The basic styles come first, so that a feature's own styles win over them.
-import '../ui/tokens.css'
-import '../ui/ui.css'
 import { Home } from '../features/home/Home'
 import { Workspace } from './Workspace'
 import './app.css'

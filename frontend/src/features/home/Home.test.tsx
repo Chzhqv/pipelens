@@ -46,6 +46,15 @@ it('imports a folder, shows how far it is, and goes to it', async () => {
   await waitFor(() => expect(location.hash).toBe('#/imp_1/map'))
 })
 
+it('sends the Python that recordings should use', async () => {
+  const server = fakeServer({ 'GET /imports': [], 'POST /imports': { import_id: 'imp_1' }, 'GET /imports/imp_1': { status: 'done' } })
+  render(<Home />)
+  fireEvent.change(screen.getByLabelText('Path of the Python to use'), { target: { value: ' /code/shop/python ' } })
+  addProject('/code/shop')
+  await waitFor(() => expect(location.hash).toBe('#/imp_1/map'))
+  expect(server.asked('POST /imports')[0].body).toEqual({ path: '/code/shop', include_snippets: false, python_path: '/code/shop/python' })
+})
+
 it('sends a git address as one', async () => {
   const server = fakeServer({ 'GET /imports': [], 'POST /imports': { import_id: 'imp_1' }, 'GET /imports/imp_1': { status: 'done' } })
   render(<Home />)

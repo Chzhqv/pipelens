@@ -19,6 +19,7 @@ const reason = (error: unknown) => {
 export function AddProject({ initial, onChange }: { initial: string; onChange: () => void }) {
   const [source, setSource] = useState(initial)
   const [snippets, setSnippets] = useState(false)
+  const [python, setPython] = useState('')
   const [running, setRunning] = useState<{ id: string; status: ImportStatus } | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +66,7 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
     setError(null)
     setSending(true)
     try {
-      const { import_id } = await createImport({ ...(isGit(text) ? { git_url: text } : { path: text }), include_snippets: snippets })
+      const { import_id } = await createImport({ ...(isGit(text) ? { git_url: text } : { path: text }), include_snippets: snippets, ...(python.trim() && { python_path: python.trim() }) })
       setRunning({ id: import_id, status: 'pending' })
     } catch (problem) {
       setError(reason(problem))
@@ -85,10 +86,19 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
           {STEPS.map((step, i) => <li key={step.status} className={i < at ? 'is-done' : i === at ? 'is-now' : undefined} aria-current={i === at ? 'step' : undefined}>{step.name}</li>)}
         </ol>
       ) : (
+        <>
         <label className="add-choice">
           <input type="checkbox" checked={snippets} onChange={(event) => setSnippets(event.target.checked)} />
           <span>Send code excerpts to the language model, for better names. They are not checked for secrets. Without this, only names and comments are sent.</span>
         </label>
+        <details className="add-more">
+          <summary>Python for recordings</summary>
+          <label>
+            <input className="field" spellCheck={false} aria-label="Path of the Python to use" placeholder="/home/you/project/.venv/bin/python" value={python} onChange={(event) => setPython(event.target.value)} />
+            <small>Only used when you record a run of a Python project. Leave it empty to use the python of your system.</small>
+          </label>
+        </details>
+        </>
       )}
       <p className="add-note">The code is only read. Nothing of it is run and nothing is installed.</p>
       {error && <p className="dock-error" role="alert">{error}</p>}
