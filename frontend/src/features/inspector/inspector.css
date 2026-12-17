@@ -147,11 +147,16 @@ button.inspector-row:hover {
 }
 .inspector-evidence {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 2px 8px;
 }
+.inspector-evidence li {
+  min-width: 0;
+}
 .inspector-evidence button {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   width: 100%;
   padding: 9px 11px;

@@ -27,6 +27,8 @@ export interface RunStep {
   line: number
   /** Why this step is less than sure, an error's type, or the library called. */
   note: string | null
+  /** Cut text of the arguments or the result, when the recording was asked to keep them. */
+  preview: string | null
 }
 
 /** One call from its start to its end, for the flame chart. */
@@ -121,6 +123,7 @@ export function stepsOfEvents(graph: Graph, events: RecordedEvent[]): RunStep[] 
     const from = known.at(-1)?.node ?? -1
     return {
       kind, node, from, link: linkOf(graph, from, node), depth: known.length, at: 0, leaves: 0, us: event.t_us, line: event.line,
+      preview: event.preview ?? null,
       note: kind === 'error' ? (event.error ?? 'error') : (event.repeats ?? 1) > 1 ? `${event.repeats} times in a row` : null,
     }
   }
@@ -156,7 +159,7 @@ export function scriptOfTour(graph: Graph, tour: Tour): RunScript {
   const stack: number[] = []
   for (const stop of tour.stops) {
     const node = graph.functionById.get(stop.function) ?? -1
-    const base = { at: 0, leaves: 0, us: null, line: stop.line }
+    const base = { at: 0, leaves: 0, us: null, line: stop.line, preview: null }
     if (stop.kind === 'enter') {
       stack.length = Math.min(stack.length, stop.depth)
       const note = stop.option ? `one of ${stop.option[1]} possible targets` : stop.confidence === 'exact' ? null : stop.confidence

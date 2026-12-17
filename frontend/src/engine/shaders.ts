@@ -49,7 +49,7 @@ export const bodyFragment = /* glsl */ `
     vec3 color = vTint * (0.42 + 0.66 * light);
     color = mix(color, uSignal * (0.72 + 0.42 * light), smoothstep(0.0, 0.75, vState.r));
     color = mix(color, vec3(0.97), smoothstep(0.78, 1.0, vState.r) * 0.5);
-    float seen = clamp(vState.g * vNear + vState.r, 0.0, 1.0);
+    float seen = clamp(max(vState.g * vNear, 0.16) + vState.r, 0.0, 1.0);
     // Faint bodies mix into the ground instead of turning see-through: that keeps depth order right.
     gl_FragColor = vec4(mix(uGround, color, seen), cover);
   }

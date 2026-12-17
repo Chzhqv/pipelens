@@ -1,0 +1,287 @@
+.dock {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.dock-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.dock-title {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text-3);
+}
+.dock-title strong {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text);
+  font: 12px / 19px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock-title span {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock-error {
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: var(--danger-soft);
+  color: var(--text);
+}
+.dock-error pre {
+  max-height: 90px;
+  overflow: auto;
+  padding-top: 6px;
+  font: 11.5px / 17px var(--mono);
+  white-space: pre-wrap;
+}
+.run-live {
+  color: var(--signal);
+  font-weight: 500;
+}
+.run-transport {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.run-play {
+  background: var(--raised);
+  color: var(--text);
+}
+.run-speed {
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 2px 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.run-speed option {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.flame {
+  position: relative;
+  flex: 1;
+  min-height: 60px;
+}
+.flame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-m);
+}
+.flame canvas:first-child {
+  background: var(--stage);
+}
+.flame canvas + canvas {
+  cursor: pointer;
+  touch-action: none;
+}
+.flame-tip {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% - 12px);
+  display: grid;
+  max-width: 380px;
+  padding: 7px 11px;
+  border-radius: var(--radius-m);
+  background: var(--raised);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  color: var(--text-3);
+  font-size: var(--size-s);
+  pointer-events: none;
+}
+.flame-tip strong {
+  color: var(--text);
+  font: 500 12px / 18px var(--mono);
+}
+
+.run-present {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-height: 28px;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--size-s);
+  white-space: nowrap;
+}
+.run-count {
+  flex: none;
+  min-width: 96px;
+  font-variant-numeric: tabular-nums;
+}
+.run-present ol {
+  display: flex;
+  min-width: 0;
+}
+.run-present li:not(:last-child)::after {
+  content: '›';
+  padding: 0 7px;
+}
+.run-present li button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 12px var(--mono);
+  cursor: pointer;
+}
+.run-present li:last-child button {
+  color: var(--signal);
+}
+.run-present li button:hover {
+  color: var(--text);
+}
+.run-present code {
+  overflow: hidden;
+  margin-left: 8px;
+  color: var(--text-2);
+  font: 12px var(--mono);
+  text-overflow: ellipsis;
+}
+.run-present .is-error {
+  color: var(--danger);
+}
+
+.run-menu {
+  position: fixed;
+  inset: auto;
+  width: 560px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--raised);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+.run-menu:popover-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.run-menu section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 6px 8px;
+}
+.run-menu h3 {
+  padding: 0 8px;
+  font: 500 var(--size-m) / 18px var(--sans);
+}
+.run-menu p {
+  padding: 0 8px 6px;
+  color: var(--text-3);
+  font-size: var(--size-s);
+}
+.run-menu ul {
+  flex: 1;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.run-menu li {
+  display: flex;
+  align-items: center;
+}
+.run-menu li > button:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.run-menu li > button:first-child:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.run-menu li code,
+.run-menu li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-menu li code {
+  font: 12px / 18px var(--mono);
+}
+.run-menu li span,
+.run-menu-none {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.run-menu-none {
+  padding: 4px 8px;
+}
+.run-menu section > .button {
+  align-self: start;
+  margin: 8px 8px 0;
+}
+
+.record form {
+  display: grid;
+  gap: 14px;
+}
+.record h2 {
+  font: 500 16px / 22px var(--sans);
+}
+.record label:not(.record-check) {
+  display: grid;
+  gap: 5px;
+  color: var(--text-2);
+}
+.record small {
+  color: var(--text-3);
+  font-size: var(--size-s);
+}
+.record .is-code {
+  font: 12.5px var(--mono);
+}
+.record-two {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+}
+.record-check {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 9px;
+  align-items: start;
+  color: var(--text-2);
+}
+.record-check input {
+  margin: 2px 0 0;
+  accent-color: var(--text);
+}
+.record-check b {
+  color: var(--text);
+  font-weight: 500;
+}
+.record-check.is-warning {
+  padding: 11px 12px;
+  border-radius: var(--radius-m);
+  background: rgb(255 255 255 / 0.045);
+}
+.record footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

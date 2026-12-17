@@ -102,8 +102,7 @@ export class MapScene {
       for (const i of nodes) radius = Math.max(radius, point.fromArray(this.data.nodes, i * 3).distanceTo(center) + this.data.sizes[i])
       radius = Math.max(radius * 1.12, 26)
     } else {
-      const solid = this.data.balls.filter((b) => !b.quiet)
-      const balls = solid.length ? solid : this.data.balls
+      const { balls } = this.data
       const low = new Vector3(Infinity, Infinity, Infinity)
       const high = low.clone().negate()
       for (const b of balls) {

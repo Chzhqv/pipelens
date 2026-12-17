@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Icon, type IconName } from './Icon'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -6,6 +6,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: IconName
   on?: boolean
   children?: ReactNode
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({ look = 'plain', icon, on, className = '', children, ...rest }: Props) {
