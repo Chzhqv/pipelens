@@ -51,8 +51,9 @@ export const bodyFragment = /* glsl */ `
     color = mix(color, uSignal * (0.72 + 0.42 * light), smoothstep(0.0, 0.75, vState.r));
     color = mix(color, vec3(0.97), smoothstep(0.78, 1.0, vState.r) * 0.5);
     float seen = clamp(max(vState.g * vNear, 0.16) + vState.r, 0.0, 1.0);
-    // Faint bodies mix into the ground instead of turning see-through: that keeps depth order right.
-    gl_FragColor = vec4(mix(uGround, color, seen), cover);
+    // Faint bodies mix into the ground, which keeps the depth order right; the faintest are also see-through, so that
+    // a speck in front of a bright body does not look like a hole in it.
+    gl_FragColor = vec4(mix(uGround, color, seen), cover * smoothstep(0.0, 0.5, seen));
   }
 `
 
@@ -64,9 +65,9 @@ export const haloFragment = /* glsl */ `
     float r = length(gl_PointCoord * 2.0 - 1.0) * uMargin;
     float fade = 1.0 - smoothstep(uMargin * 0.55, uMargin, r);
     float glow = exp(-max(r - 0.7, 0.0) * 1.35) * vState.r * 0.62 * fade;
-    float thick = 1.3 / max(vPixels, 1.0);
+    float thick = 0.85 / max(vPixels, 1.0);
     float ring = smoothstep(thick * 1.6, thick * 0.5, abs(r - 1.42)) * smoothstep(0.3, 0.6, vState.b) * (0.35 + 0.65 * step(0.9, vState.b));
-    vec3 color = uSignal * glow + vec3(0.95) * ring;
+    vec3 color = uSignal * glow + vec3(0.8) * ring;
     if (color.r < 0.004) discard;
     gl_FragColor = vec4(color, 1.0);
   }

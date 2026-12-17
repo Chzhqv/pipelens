@@ -24,7 +24,7 @@ export interface Layout {
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
 /** Pull to the middle, per axis: the whole becomes a flat, wide cloud that fits a screen and hides little behind itself. */
-const SETTLE = [0.006, 0.013, 0.042]
+const SETTLE = [0.005, 0.012, 0.11]
 const ROUNDS = 130
 
 export const partRadius = (functions: number) => 7 + 8.6 * Math.cbrt(functions)

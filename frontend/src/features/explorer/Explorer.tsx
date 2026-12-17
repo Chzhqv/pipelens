@@ -72,7 +72,7 @@ export function Explorer() {
             <div
               key={row.key} id={`row-${row.key}`} role="treeitem" aria-level={row.level} aria-selected={chosen} aria-expanded={row.open ?? undefined}
               className={`tree-row is-${row.target.kind}${chosen ? ' is-chosen' : ''}${row.key === cursor ? ' is-cursor' : ''}`}
-              style={{ ...style, ...tint, paddingLeft: 8 + (row.level - 1) * 14 }} title={row.target.kind === 'file' ? row.detail + row.name : row.name} onClick={() => choose(row)}
+              style={{ ...style, ...tint, paddingLeft: 8 + (row.level - 1) * 14 }} title={row.target.kind === 'file' ? graph.files[row.target.index].path : row.name} onClick={() => choose(row)}
             >
               <span className={`tree-arrow${row.open ? ' is-open' : ''}`} onClick={(event) => { if (row.open !== null) { event.stopPropagation(); toggle(row) } }}>
                 {row.open !== null && <Icon name="chevron" size={12} />}

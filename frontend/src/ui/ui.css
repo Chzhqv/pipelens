@@ -3,14 +3,14 @@
 .pl *::after {
   box-sizing: border-box;
 }
-.pl :where(h1, h2, h3, p, ul, ol, dl, dd, pre, figure) {
+:where(.pl) :where(h1, h2, h3, p, ul, ol, dl, dd, pre, figure) {
   margin: 0;
   padding: 0;
 }
-.pl :where(ul, ol) {
+:where(.pl) :where(ul, ol) {
   list-style: none;
 }
-.pl :where(button, input, select, textarea) {
+:where(.pl) :where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
 }
@@ -253,6 +253,9 @@
 }
 
 .stage-tools {
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: rgb(18 19 20 / 0.82);
   position: absolute;
   right: 10px;
   bottom: 10px;

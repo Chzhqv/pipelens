@@ -91,16 +91,19 @@ export class MapScene {
     this.wake()
   }
 
-  /** Move the view to these nodes, or to everything. */
-  lookAt(nodes: number[] | null, reset = false) {
+  /** Move the view to these nodes, or to everything. With `around`, that node is in the middle. */
+  lookAt(nodes: number[] | null, { reset = false, around = -1 } = {}) {
     const center = new Vector3()
     let radius = 0
     const point = new Vector3()
     if (nodes && nodes.length > 0) {
       for (const i of nodes) center.add(point.fromArray(this.data.nodes, i * 3))
       center.divideScalar(nodes.length)
+      if (around >= 0) center.fromArray(this.data.nodes, around * 3)
       for (const i of nodes) radius = Math.max(radius, point.fromArray(this.data.nodes, i * 3).distanceTo(center) + this.data.sizes[i])
-      radius = Math.max(radius * 1.12, 26)
+      // Never so close that the surroundings are lost.
+      const ball = this.data.balls[this.data.ballOf[nodes[0]]]
+      radius = Math.max(radius * 1.12, (ball?.radius ?? 40) * 0.62)
     } else {
       const { balls } = this.data
       const low = new Vector3(Infinity, Infinity, Infinity)

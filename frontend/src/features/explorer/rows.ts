@@ -19,18 +19,27 @@ export const keyOf = (target: Target) => (target.kind === 'project' ? 'project' 
 
 const MOST_FOUND = 400
 
+/** "src/daemon/" for files that are all somewhere below it. */
+export function commonFolder(paths: string[]): string {
+  if (!paths.length) return ''
+  let common = splitPath(paths[0])[0]
+  for (const path of paths) while (!path.startsWith(common)) common = common.slice(0, common.lastIndexOf('/', common.length - 2) + 1)
+  return common
+}
+
 export function treeRows(graph: Graph, open: ReadonlySet<string>): Row[] {
   const rows: Row[] = []
   graph.parts.forEach((part, p) => {
     const key = `part${p}`
     rows.push({ key, target: { kind: 'part', index: p }, level: 1, name: part.name, detail: `${part.counts.functions}`, open: open.has(key) })
     if (!open.has(key)) return
+    const common = commonFolder(graph.filesOfPart[p].map((file) => graph.files[file].path))
     for (const file of graph.filesOfPart[p]) {
       const inside = graph.functionsOfFile[file]
       const fileKey = `file${file}`
       const [folder, name] = splitPath(graph.files[file].path)
       const isOpen = open.has(fileKey)
-      rows.push({ key: fileKey, target: { kind: 'file', index: file }, level: 2, name, detail: folder, open: inside.length ? isOpen : null })
+      rows.push({ key: fileKey, target: { kind: 'file', index: file }, level: 2, name, detail: folder.slice(common.length) || `${inside.length}`, open: inside.length ? isOpen : null })
       if (!isOpen) continue
       for (const f of inside) rows.push({ key: `function${f}`, target: { kind: 'function', index: f }, level: 3, name: graph.functions[f].name, detail: '', open: null })
     }

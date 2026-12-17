@@ -6,6 +6,7 @@ order of the facts. Things point at each other by their position in a list, neve
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -16,6 +17,7 @@ from pipelens.importer import languages
 from pipelens.importer.facts import CallKind, ProjectFacts
 
 HIDDEN = -1
+DOC_LENGTH = 240
 
 
 class GraphFile(BaseModel):
@@ -33,7 +35,7 @@ class GraphFunction(BaseModel):
     kind: Literal["function", "method", "module"] = Field(description="'module': the top-level code of a file.")
     on_map: bool = Field(description="The flow map shows it.")
     entry: bool = Field(description="The map starts from it.")
-    doc: str = Field(description="First line of the docstring; empty without one.")
+    doc: str = Field(description="First sentence of the docstring; empty without one.")
 
 
 class GraphCalls(BaseModel):
@@ -106,10 +108,17 @@ def _functions(facts: ProjectFacts, file_at: dict[str, int]) -> list[GraphFuncti
             kind=f.kind,
             on_map=f.id in on_map,
             entry=f.id in entries,
-            doc=f.docstring.strip().partition("\n")[0].rstrip(),
+            doc=first_sentence(f.docstring),
         )
         for f in facts.functions
     ]
+
+
+def first_sentence(text: str) -> str:
+    """What a docstring says first, also when the sentence goes over several lines. At most DOC_LENGTH characters."""
+    paragraph = " ".join(text.strip().partition("\n\n")[0].split())
+    sentence = re.split(r"(?<=[.!?])\s", paragraph, maxsplit=1)[0]
+    return sentence if len(sentence) <= DOC_LENGTH else sentence[: DOC_LENGTH - 1].rstrip() + "…"
 
 
 def _calls(facts: ProjectFacts, function_at: dict[str, int]) -> GraphCalls:

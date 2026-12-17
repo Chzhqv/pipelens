@@ -137,6 +137,7 @@
 .matrix thead span {
   display: block;
   max-height: 80px;
+  padding: 4px 2px;
   overflow: hidden;
   margin: 0 auto;
   text-overflow: ellipsis;
@@ -146,6 +147,12 @@
 .matrix tbody th {
   padding-right: 10px;
   text-align: right;
+}
+.matrix tbody th button {
+  text-align: right;
+}
+.matrix tbody th button:hover {
+  color: var(--text);
 }
 .matrix tbody td {
   width: 38px;
@@ -160,6 +167,7 @@
   width: 100%;
   height: 100%;
   padding: 0;
+  text-align: inherit;
   border: 0;
   background: none;
   cursor: pointer;

@@ -7,6 +7,8 @@ interface Label {
   at: Vector3
   /** Pixels the label sits above its point, from the point's size in space. */
   lift: number
+  /** Where it goes when the place above is taken: below the ball, for parts. */
+  below: Vector3 | null
   priority: number
   width: number
   height: number
@@ -38,7 +40,7 @@ export class Labels {
     this.balls = data.balls.map((ball) => {
       const element = this.make(`map-label map-label-part${ball.quiet ? ' is-quiet' : ''}`, ball.label, ball.detail)
       element.style.setProperty('--tint', `rgb(${ball.tint.map((c) => Math.round(c * 255)).join(' ')})`)
-      return this.measure({ element, at: new Vector3(ball.x, ball.y + ball.radius, ball.z), lift: 0, priority: (ball.quiet ? 0 : 1000) + ball.radius, width: 0, height: 0, node: -1 })
+      return this.measure({ element, at: new Vector3(ball.x, ball.y + ball.radius, ball.z), lift: 0, below: new Vector3(ball.x, ball.y - ball.radius, ball.z), priority: (ball.quiet ? 0 : 1000) + ball.radius, width: 0, height: 0, node: -1 })
     })
   }
 
@@ -70,7 +72,7 @@ export class Labels {
       const strong = node === focus.selected
       const element = this.make(`map-label map-label-name${strong ? ' is-selected' : ''}`, this.data.nameOf(node))
       const at = new Vector3().fromArray(this.data.nodes, node * 3)
-      return this.measure({ element, at, lift: this.data.sizes[node], priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node })
+      return this.measure({ element, at, lift: this.data.sizes[node] * (strong ? 1.75 : 1), below: null, priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node })
     })
     this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.balls[i] < 0.4))
   }
@@ -79,18 +81,26 @@ export class Labels {
     const taken: Box[] = []
     const all = [...this.names, ...this.balls].sort((a, b) => b.priority - a.priority)
     for (const label of all) {
-      this.point.copy(label.at).applyMatrix4(camera.matrixWorldInverse)
-      const depth = -this.point.z
-      this.point.applyMatrix4(camera.projectionMatrix)
-      const x = (this.point.x * 0.5 + 0.5) * width
-      const y = (0.5 - this.point.y * 0.5) * height - (label.lift * scale) / Math.max(depth, 1) - 7
-      const box = { left: x - label.width / 2 - 3, right: x + label.width / 2 + 3, top: y - label.height, bottom: y }
-      const shown = depth > 1 && box.right > 0 && box.left < width && box.bottom > 0 && box.top < height && !taken.some((other) => overlaps(box, other))
-      label.element.style.visibility = shown ? 'visible' : 'hidden'
-      if (!shown) continue
-      taken.push(box)
-      label.element.style.transform = `translate(${Math.round(x - label.width / 2)}px, ${Math.round(y - label.height)}px)`
+      const spot = this.spot(label, label.at, camera, width, height, scale, taken) ?? (label.below && this.spot(label, label.below, camera, width, height, scale, taken))
+      label.element.style.visibility = spot ? 'visible' : 'hidden'
+      if (!spot) continue
+      taken.push(spot)
+      label.element.style.transform = `translate(${Math.round(spot.left + 3)}px, ${Math.round(spot.top)}px)`
     }
+  }
+
+  /** The label's box on the screen at that point, or null when it is out of view or the place is taken. */
+  private spot(label: Label, at: Vector3, camera: Camera, width: number, height: number, scale: number, taken: Box[]): Box | null {
+    this.point.copy(at).applyMatrix4(camera.matrixWorldInverse)
+    const depth = -this.point.z
+    if (depth <= 1) return null
+    this.point.applyMatrix4(camera.projectionMatrix)
+    const x = (this.point.x * 0.5 + 0.5) * width
+    const under = at === label.below
+    const bottom = (0.5 - this.point.y * 0.5) * height - (label.lift * scale) / depth + (under ? label.height + 5 : -7)
+    const box = { left: x - label.width / 2 - 3, right: x + label.width / 2 + 3, top: bottom - label.height, bottom }
+    const seen = box.right > 0 && box.left < width && box.bottom > 0 && box.top < height
+    return seen && !taken.some((other) => overlaps(box, other)) ? box : null
   }
 
   dispose() {
