@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from pipelens.flow.schema import Flow
+from pipelens.importer import languages
 from pipelens.importer.facts import FactGraph, ProjectFacts
 
 ImportStatus = Literal["pending", "parsing", "naming", "done", "failed"]
@@ -33,6 +35,11 @@ CREATE TABLE IF NOT EXISTS imports (
 )
 """
 
+# Holds every column `list` reads. Without it SQLite walks through each stored flow and all facts to reach them.
+LIST_INDEX = """
+CREATE INDEX IF NOT EXISTS imports_list ON imports (created_at, id, status, source, error, summary)
+"""
+
 
 class ImportRecord(BaseModel):
     id: str
@@ -47,17 +54,43 @@ class ImportRecord(BaseModel):
     error: str | None = None
 
 
+class ImportSummary(BaseModel):
+    """What the list of imports says about one finished import, stored small so the list never reads the facts."""
+
+    has_graph: bool = False
+    functions: int = 0
+    files: int = 0
+    languages: list[str] = []
+
+
+class ImportListRow(BaseModel):
+    id: str
+    status: ImportStatus
+    source: str
+    error: str | None
+    created_at: str | None
+    summary: ImportSummary
+
+
+def summarise(files: list[str], functions: int) -> ImportSummary:
+    """The summary of a project with whole-project facts."""
+    found = sorted({languages.language_of(file) for file in files} - {""})
+    return ImportSummary(has_graph=True, functions=functions, files=len(files), languages=found)
+
+
 class ImportRepo:
     def __init__(self, db_path: Path):
         self.db_path = db_path
         self._run(SCHEMA)
         self._add_missing_columns()
+        self._run(LIST_INDEX)
 
     def _add_missing_columns(self) -> None:
-        """Databases from before the whole-project facts lack their column; it stays empty for those imports."""
+        """Older databases lack these columns. `project_facts` stays empty for old imports; `list` fills `summary`."""
         columns = {row["name"] for row in self._run("PRAGMA table_info(imports)")}
-        if "project_facts" not in columns:
-            self._run("ALTER TABLE imports ADD COLUMN project_facts TEXT")
+        for name in ("project_facts", "summary"):
+            if name not in columns:
+                self._run(f"ALTER TABLE imports ADD COLUMN {name} TEXT")
 
     def create(self, record: ImportRecord) -> None:
         self._run(
@@ -84,14 +117,17 @@ class ImportRepo:
         project_facts: ProjectFacts | None = None,
     ) -> None:
         """Store the result. The facts are kept for 'Make runnable'; the whole-project facts for the architecture."""
+        facts = project_facts
+        summary = summarise(facts.files, len(facts.functions)) if facts is not None else ImportSummary()
         self._run(
             "UPDATE imports SET status = 'done', flow = ?, facts = ?, warnings = ?, no_entry_points = ?,"
-            " project_facts = ? WHERE id = ?",
+            " project_facts = ?, summary = ? WHERE id = ?",
             flow.model_dump_json(),
             graph.model_dump_json(),
             json.dumps(warnings),
             int(graph.no_entry_points),
             project_facts.model_dump_json() if project_facts is not None else None,
+            summary.model_dump_json(),
             import_id,
         )
 
@@ -113,6 +149,35 @@ class ImportRepo:
         row["warnings"] = json.loads(row["warnings"])
         row["flow"] = json.loads(row["flow"]) if row["flow"] else None
         return ImportRecord.model_validate({k: v for k, v in row.items() if k in ImportRecord.model_fields})
+
+    def list(self) -> list[ImportListRow]:
+        """Every import, newest first. Reads only the small columns."""
+        self._fill_summaries()
+        rows = self._run(
+            "SELECT id, status, source, error, created_at, summary FROM imports ORDER BY created_at DESC, rowid DESC"
+        )
+        return [
+            ImportListRow.model_validate({**dict(row), "summary": json.loads(row["summary"] or "{}")}) for row in rows
+        ]
+
+    def _fill_summaries(self) -> None:
+        """Work out, once, the summary of each import that finished before summaries were stored."""
+        for row in self._run("SELECT id FROM imports WHERE status = 'done' AND summary IS NULL"):
+            found = self._run(
+                "SELECT json_extract(project_facts, '$.files') AS files,"
+                " json_array_length(project_facts, '$.functions') AS functions FROM imports WHERE id = ?",
+                row["id"],
+            )[0]
+            known = found["files"] is not None
+            summary = summarise(json.loads(found["files"]), found["functions"]) if known else ImportSummary()
+            self._run("UPDATE imports SET summary = ? WHERE id = ?", summary.model_dump_json(), row["id"])
+
+    def recording_ids(self) -> dict[str, list[str]]:
+        """Import id -> ids of its recordings, for the counts in the list (the table is `recording/store.py`'s)."""
+        found: dict[str, list[str]] = defaultdict(list)
+        for row in self._run("SELECT import_id, id FROM recordings"):
+            found[row["import_id"]].append(row["id"])
+        return found
 
     def get_facts(self, import_id: str) -> FactGraph | None:
         rows = self._run("SELECT facts FROM imports WHERE id = ?", import_id)

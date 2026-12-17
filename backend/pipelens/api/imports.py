@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,22 @@ class ImportView(BaseModel):
         if data.get("recordable") is None:
             data.pop("recordable", None)
         return data
+
+
+class ImportListItem(BaseModel):
+    """One import in the list of projects."""
+
+    id: str
+    name: str = Field(description="The last part of the folder or the repository's name.")
+    source: str
+    status: ImportStatus
+    created_at: str | None
+    error: str | None
+    has_graph: bool = Field(description="False for an import without whole-project facts: `/graph` answers 409.")
+    functions: int = Field(description="0 when not known.")
+    files: int = Field(description="0 when not known.")
+    languages: list[str]
+    recordings: int
 
 
 def map_language(flow: Flow | None) -> str | None:
@@ -177,6 +194,43 @@ async def run_import_job(
         repo.fail(record.id, message)
 
 
+def shown_source(source: str) -> str:
+    """The source as answers show it: a git URL without the user name and password typed in it.
+
+    `ssh://git@host/...` keeps its user name: it is no secret and the URL does not work without it."""
+    if not is_git_url(source):
+        return source
+    if source.lower().startswith("ssh://"):
+        return re.sub(r"^(ssh://[^/:@]*):[^/]*@", r"\1@", source, flags=re.IGNORECASE)
+    return re.sub(r"://[^/]*@", "://", source, count=1)
+
+
+def source_name(source: str) -> str:
+    """'my_app' for '/code/my_app', 'repo' for 'https://host/owner/repo.git' and 'git@host:repo'."""
+    name = source.rstrip("/").rsplit("/", 1)[-1]
+    if is_git_url(source):
+        name = name.rsplit(":", 1)[-1].removesuffix(".git")
+    return name or source
+
+
+@router.get("/imports", response_model=list[ImportListItem])
+def list_imports(request: Request) -> list[ImportListItem]:
+    """Every import, newest first. Reads only small stored columns, so it stays quick with many large imports."""
+    repo = ImportRepo(request.app.state.settings.db_path)
+    recordings, file_of = repo.recording_ids(), request.app.state.recordings.store.file_of
+    return [
+        ImportListItem(
+            **row.model_dump(exclude={"summary", "source"}),
+            **row.summary.model_dump(),
+            name=source_name(shown_source(row.source)),
+            source=shown_source(row.source),
+            # A recording whose file is gone is not listed, so it is not counted.
+            recordings=sum(file_of(recording_id).is_file() for recording_id in recordings.get(row.id, [])),
+        )
+        for row in repo.list()
+    ]
+
+
 def _find(request: Request, import_id: str) -> ImportRecord:
     record = ImportRepo(request.app.state.settings.db_path).get(import_id)
     if record is None:
@@ -189,10 +243,11 @@ def get_import(import_id: str, request: Request) -> ImportView:
     record = _find(request, import_id)
     from pipelens.api.recordings import recordable
 
-    fields = set(ImportView.model_fields) - {"language", "recordable"}
+    fields = set(ImportView.model_fields) - {"source", "language", "recordable"}
     language = map_language(record.flow)
     return ImportView(
         **record.model_dump(include=fields),
+        source=shown_source(record.source),
         language=language,
         recordable=recordable(record.flow) if record.status == "done" and language is not None else None,
     )

@@ -1,0 +1,282 @@
+.pl *,
+.pl *::before,
+.pl *::after {
+  box-sizing: border-box;
+}
+:where(.pl) :where(h1, h2, h3, p, ul, ol, dl, dd, pre, figure) {
+  margin: 0;
+  padding: 0;
+}
+:where(.pl) :where(ul, ol) {
+  list-style: none;
+}
+:where(.pl) :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+.pl :focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+  border-radius: var(--radius-s);
+}
+.pl ::selection {
+  background: rgb(255 255 255 / 0.2);
+}
+.pl * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+}
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--quick), color var(--quick);
+}
+.button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.button:active {
+  background: var(--pressed);
+}
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
+.button.is-solid {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
+}
+.button.is-solid:hover {
+  background: var(--pressed);
+}
+.button.is-main {
+  background: var(--text);
+  color: #151617;
+  font-weight: 500;
+}
+.button.is-main:hover {
+  background: #fff;
+}
+.button.is-on {
+  background: var(--raised);
+  color: var(--text);
+}
+.button.is-icon {
+  width: 28px;
+  padding: 0;
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--text-2);
+  font: 11px / 17px var(--sans);
+  text-align: center;
+}
+
+.segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: rgb(255 255 255 / 0.04);
+}
+.segments button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background var(--quick), color var(--quick);
+}
+.segments button:hover {
+  color: var(--text);
+}
+.segments button[aria-checked='true'] {
+  background: var(--pressed);
+  color: var(--text);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tint, var(--text-3));
+}
+
+.field {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: rgb(255 255 255 / 0.045);
+  transition: background var(--quick), border-color var(--quick);
+}
+.field::placeholder {
+  color: var(--text-3);
+}
+.field:hover {
+  background: rgb(255 255 255 / 0.065);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--line-strong);
+  background: var(--stage);
+}
+.field:focus-visible {
+  border-color: var(--text-2);
+}
+
+.resizer {
+  position: relative;
+  z-index: 3;
+  touch-action: none;
+}
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--quick) 60ms;
+}
+.resizer:hover::after,
+.resizer:focus-visible::after {
+  opacity: 0.4;
+}
+.resizer.is-column {
+  width: 5px;
+  cursor: col-resize;
+}
+.resizer.is-row {
+  height: 5px;
+  cursor: row-resize;
+}
+
+.virtual {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.virtual > div {
+  position: relative;
+}
+.virtual > div > * {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.code {
+  overflow: auto;
+  padding: 8px 0;
+  font: 12px / 19px var(--mono);
+  font-variant-ligatures: none;
+  tab-size: 4;
+}
+.code ol {
+  min-width: max-content;
+}
+.code li {
+  display: flex;
+  padding-right: 16px;
+  white-space: pre;
+}
+.code li > span:first-child {
+  flex: none;
+  width: 46px;
+  padding-right: 14px;
+  color: var(--text-3);
+  opacity: 0.88;
+  text-align: right;
+  user-select: none;
+}
+.code li.is-marked {
+  background: rgb(255 255 255 / 0.065);
+  box-shadow: 2px 0 0 var(--select) inset;
+}
+.code .w { color: var(--code-word); }
+.code .s { color: var(--code-text); }
+.code .n { color: var(--code-number); }
+.code .c { color: var(--code-note); }
+.code .f { color: var(--code-name); }
+
+.dialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+.dialog::backdrop {
+  background: rgb(8 9 10 / 0.6);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stage-tools {
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: rgb(18 19 20 / 0.82);
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.button.is-asking {
+  background: var(--danger-soft);
+  color: var(--text);
+}
+.guard {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  padding: 20px;
+  color: var(--text-2);
+  text-align: center;
+}

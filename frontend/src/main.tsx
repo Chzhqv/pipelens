@@ -1,10 +1,15 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+
+// The builder from before the new interface is kept, unchanged, at "/?classic".
+const classic = new URLSearchParams(location.search).has('classic')
+const App = lazy(() => (classic ? import('./classic/App') : import('./app/App')))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}>
+      <App />
+    </Suspense>
   </StrictMode>,
 )

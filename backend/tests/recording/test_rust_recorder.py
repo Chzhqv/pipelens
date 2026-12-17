@@ -156,8 +156,8 @@ def test_the_sample_gives_the_real_order(sample):
                                    "      Category::from_reply"]
     assert next(e for e in recording["events"] if e["name"] == "score")["repeats"] == 3
     label = next(e for e in recording["events"] if e["name"] == "Category::label")
-    assert "function" not in sample["file"]["events"][label["n"] - 1]  # not on the map
-    assert all(e["function"].startswith("fn:rs:") for e in recording["events"] if e["name"] != "Category::label")
+    assert label["function"] == "fn:rs:src/llm/classify.rs:Category::label"  # not on the step map, but part of the project
+    assert all(e["function"].startswith("fn:rs:") for e in recording["events"])
     build = recording["build"]
     assert (build["args"], build["allow_network"], build["bin"], build["time_limit_s"]) == (OFFLINE_ARGS, False, "support-bot", 300)
     assert build["duration_ms"] > 0 and "Finished" in recording["build_log_tail"]

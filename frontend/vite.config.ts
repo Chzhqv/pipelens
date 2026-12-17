@@ -16,6 +16,8 @@ function token(): string | undefined {
 
 export default defineConfig({
   plugins: [react()],
+  // The manifest says which files a page loads first: scripts/check-size.mjs reads it.
+  build: { manifest: true, chunkSizeWarningLimit: 1600 },
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -37,6 +39,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./src/shared/test/setup.ts'],
   },
 })

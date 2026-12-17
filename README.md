@@ -1,11 +1,12 @@
 # pipelens
 
-pipelens is a local web app for LLM pipelines. It has two halves that share one flow format:
+pipelens is a local web app that shows how a codebase is built, and lets you watch a call travel through it.
 
-- **Builder**: put nodes on a canvas, connect them, run the pipeline and watch each node as it runs.
-- **Importer**: point it at a Python, TypeScript, JavaScript or Rust project (a folder or a git URL) and get a read-only map of
-  who calls whom, with the LLM and HTTP calls marked. Chosen steps can be turned into a pipeline
-  ("Make runnable").
+- **Map, diagram, overview**: point it at a Python, TypeScript, JavaScript or Rust project (a folder or a git URL) and see
+  its parts, files and functions, and who calls whom: in 3D, as a drawing, and as a table.
+- **Runs**: trace a call by reading the code, or record a real run of the program. The calls travel through the map like
+  a signal through nerves, also live while the program runs.
+- **The old pipeline builder** is still there at `/?classic`. Nothing new is added to it.
 
 It is made for one person on their own machine. There are no accounts.
 
@@ -19,8 +20,8 @@ Read [Safety](#safety) before you run code from a project you do not know.
 - Node.js 22.22.2+, 24.15+ or 26+, with npm
 - git (for the setup below and for importing git URLs)
 - [Claude Code](https://code.claude.com), logged in with your Claude plan (run `claude`, then
-  `/login`), to run LLM nodes. Without it you can still build, import and run flows that have no
-  LLM node.
+  `/login`), to give the steps of the old builder's map readable names and to run its LLM nodes. The map, the
+  diagram, the overview and all runs work without it.
 - Optional: an [OpenRouter](https://openrouter.ai) API key, if you want pipelens to call models
   through OpenRouter instead (see [The LLM provider](#the-llm-provider)).
 
@@ -104,7 +105,8 @@ Terminal 2, the user interface:
 cd frontend && npm run dev
 ```
 
-Open <http://localhost:5173>. The top bar should say **backend ok**.
+Open <http://localhost:5173>. The first screen has one field, for a folder or a git address. If it says
+that the server does not answer, look at terminal 1.
 
 On its first start the backend makes the `data/` folder: the database, cloned repositories and a
 secret token in `data/token`. The frontend server adds that token to every request for you.
@@ -128,101 +130,71 @@ cd frontend && PIPELENS_BACKEND=http://127.0.0.1:8010 npm run dev -- --port 5180
 
 ## A 5-minute tour
 
-### 1. Build a question-and-answer pipeline
+### 1. Import a project
 
-1. Click **New**.
-2. In the palette on the left, click (or drag) **Input**, **Prompt**, **LLM** and **Output**.
-   Click **Auto layout** to line them up.
-3. Connect them by dragging from a dot on the right side of a node to a dot on the left side of
-   the next one:
-   - Input `question` → Prompt `question`
-   - Prompt `prompt` → LLM `prompt`
-   - LLM `text` → Output `answer`
-4. Click the Prompt node. In **System message** on the right, type
-   `You answer in one short sentence.`
-5. Click **Save**.
+Type the full path of `samples/support_bot` (run `pwd` in the repository root to find the first part) and press
+**Import**. The code is only read: nothing of it is run and nothing is installed.
 
-The same flow is ready-made in `samples/flows/qa_simple.json`.
+Other samples: `samples/support_bot_ts` (the same bot in TypeScript), `samples/support_bot_rs` (in Rust) and
+`samples/mixed_app` (Python and TypeScript in one folder).
 
-### 2. Run it
+### 2. Look around
 
-Click **Run**, type a question and click **Start**. The nodes light up one after another, the
-model's text streams in, and the answer appears on the right. This step needs the
-[LLM provider](#the-llm-provider).
-**Stop** cancels a run.
+| Where | What you see |
+|---|---|
+| Left | Parts, files and functions as a tree, with a filter |
+| **Map** (key 1) | Each ball is a part, each point a function, each line a call. Drag to turn it, scroll to zoom, click to choose. Only the lines of what you chose stay bright |
+| **Diagram** (key 2) | The parts as boxes: callers stand above what they call. Double-click a part to see its files |
+| **Overview** (key 3) | How many calls could be followed, which part calls which, the biggest files |
+| Right | What you chose: what it calls, what calls it, its code |
 
-### 3. Import the sample project
+**Ctrl K** finds any function, file or part, and every command. **Esc** goes one level up, **[** goes back, **?** shows all
+keys. The address in the browser names what you look at, so you can keep it as a bookmark.
 
-1. Click **Import**, keep **Folder on this machine**, and type the full path of
-   `samples/support_bot` (run `pwd` in the repository root to find the first part).
-2. Click **Import**. A map appears with a yellow "best guess" banner.
-3. Click a step to see its source code on the right. Arrows mean "calls". A map cannot be edited
-   or run.
+Parts come from the folders. **Rename or describe** and **Hide** change a part; the page of a file moves it to another one.
+Your changes are kept when you import the project again.
 
-With a working LLM provider the steps get readable names such as "Classify the ticket" (the exact names
-vary). Without one, each step is one function, named after it.
+### 3. Trace a call
 
-**Optional: a TypeScript project.** Import `samples/support_bot_ts` the same way: the same bot in
-TypeScript (an Express route, a command-line entry, openai, the AI SDK and `fetch`). Each step has a
-small language badge, and a step whose calls parsing could not follow says so ("4 calls could not
-be traced"). The walkthrough works the same; **Record a run** works too (section 5).
-`samples/mixed_app` has Python and TypeScript in one folder and gives one map with both.
-`samples/support_bot_rs` is the same bot in Rust (a Cargo binary, async-openai, a plain `reqwest` call to a model API, a trait dispatch with three options); pipelens never builds it.
+1. Click **Show a run** and choose an entry point, or choose any function and click **Trace from here**.
+2. The signal travels from function to function in the order the code would call them. Gold is what is active now.
+3. Space plays and pauses, **,** and **.** go one call back and on. Click or drag in the timeline to jump.
 
-### 4. Walk through it
+A trace is a **guess** from reading the code: nothing is run. It shows every call in a function in line order, both sides
+of an `if`, and a loop once.
 
-1. On the map, click **Walkthrough**. A bar opens under the banner.
-2. In **Start at**, pick `main`. Entry points come first; any other function works too.
-3. Click **Play**. A dot travels from step to step in the order the code would call them, the
-   active step lights up, and the right side shows the calling line and one sentence about it.
-   **Back** and **Next** (or ← and →) step, Space plays and pauses, the slider jumps, and clicking a
-   step jumps to the first stop in it. **Follow** keeps the active step in view. Close or Esc ends it.
+### 4. Record a run
 
-The walkthrough is a **guess** from reading the code: nothing is run. It shows every call in a
-function in line order, both sides of an `if` and a loop once. A call that can reach several
-functions (like the handler picked in `route`) shows each of them, marked "1 of 3" and so on.
+A recording shows what really happened in one run, with real times. It works for Python, TypeScript/JavaScript (run with
+Node) and Rust (a debug build); see [What recording needs](#what-recording-needs) first.
 
-### 5. Record a run
-
-The walkthrough above is a guess. A recording shows what really happened in one run. It works for
-Python, TypeScript/JavaScript (run with Node) and Rust (a debug build); see
-[What recording needs](#what-recording-needs) first.
-
-1. On the map, click **Record a run**. A map with more than one language asks for the
-   **Language** first: Python, Node (TypeScript, JavaScript) or Rust. One run records one language.
-2. In **Command**, type the command you would use to start the project, run from its folder. For
-   the sample:
+1. Click **Show a run**, then **Record a run…**. A project with more than one language asks for the **Language** first: one
+   run records one language.
+2. In **Command**, type the command you would use to start the project, run from its folder. For the sample:
 
    ```
    python ../support_bot_offline/run.py Where is my order 1234?
    ```
 
-   `samples/support_bot_offline/` holds tiny stand-ins for `openai`, `anthropic` and `requests`,
-   so this runs without a key and without the network. The command is split into words; no shell
-   is used, so pipes and `&&` do not work. pipelens remembers the last command for each import.
-3. Read the warning: **this runs the project's own code on your computer, with your rights and
-   without a sandbox.** Tick the box, then click **Start**. **Stop** ends it early and keeps what
-   was recorded; the time limit (60 s unless you change it) does the same.
-4. When it ends, click **Play it**. The bar says **Recorded run** (in green) instead of **Guess**,
-   and each stop shows how long the call took and how many times in a row it happened.
+   `samples/support_bot_offline/` holds tiny stand-ins for `openai`, `anthropic` and `requests`, so this runs without a
+   key and without the network. The command is split into words; no shell is used, so pipes and `&&` do not work.
+3. Read the warning: **this runs the project's own code on your computer, with your rights and without a sandbox.** Tick
+   **I trust this project**, then click **Run and record**.
+4. The map shows the calls while the program runs. **Stop the program** ends it early and keeps what was recorded; the
+   time limit (60 s unless you change it) does the same. Afterwards it plays like a trace. When calls happened that
+   reading the code did not find, a button such as **3 calls not on the map** lists them.
 
-While a recording is open, the map shows which arrows the run used (solid, with how many calls
-went over them), which it did not use (faded), and calls the map missed (dashed purple arrows; all
-missed calls, including ones to functions with no box, are listed under **Calls the map missed**).
-None of this is saved into the map. **Close** removes it. **Show:** in the bar switches between the
-guess and every saved recording; on a map with several languages each recording says which one.
+Only functions in the project's own files are recorded. **Keep short previews of arguments and results** is off by
+default; then no argument or return value is stored. **Environment variables to pass** takes names only: the run gets
+their values, and pipelens never stores them; the run sees no other variables of yours except a few basic ones such as
+`PATH` and `HOME`.
 
-Only functions in the project's own files are recorded. **Store short previews of values** is off
-by default; then no argument or return value is stored. **Environment variables to pass** takes
-names only: the run gets their values, and pipelens never stores them; the run sees no other
-variables of yours except a few basic ones such as `PATH` and `HOME`.
-
-Recordings are stored in `data/recordings/`. Delete one with **Delete** next to it under **Show:**.
+Recordings are stored in `data/recordings/`. **Show a run** lists them, each with a button to delete it.
 
 #### Record the TypeScript sample
 
-1. Import `samples/support_bot_ts` (as in step 3, with that folder).
-2. Click **Record a run**. The dialog asks for a **Command** that starts with `node`. Type:
+1. Import `samples/support_bot_ts`.
+2. Open **Record a run…**. The **Command** has to start with `node`. Type:
 
    ```
    node --import ../support_bot_ts_offline/offline.mjs src/cli.ts Where is my order 1234?
@@ -231,15 +203,14 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
    `samples/support_bot_ts_offline/` holds stand-ins for `openai`, `ai`, `@ai-sdk/openai` and
    `express` and answers the order service's `fetch` itself, so this needs no `npm install`, no
    key and no network.
-3. Tick the box, click **Start**, then **Play it**. The stops point at the `.ts` lines:
+3. Tick the box and click **Run and record**. The stops point at the `.ts` lines:
    `main → handleTicket → classifyTicket → normalise → route → handleShipping → findOrderId →
-   fetchOrderStatus → buildReply → search → overlap` (3 times in a row). Only the `route → handleShipping` arrow of the three
-   handlers is marked as used.
+   fetchOrderStatus → buildReply → search → overlap` (3 times in a row).
 
 #### Record the Rust sample
 
 1. Import `samples/support_bot_rs`.
-2. Click **Record a run**. For Rust the dialog asks for **Program arguments** instead of a
+2. Open **Record a run…**. For Rust the dialog asks for **Program arguments** instead of a
    command: pipelens builds the program itself and runs it with them. Type:
 
    ```
@@ -253,29 +224,25 @@ Recordings are stored in `data/recordings/`. Delete one with **Delete** next to 
    --config ../support_bot_rs_offline/offline.toml
    ```
 
-   Leave **Build time limit** at 300 s and **Let cargo download dependencies** off. The sample needs
+   Leave **Stop the build after** at 300 s and **Let cargo download missing packages** off. The sample needs
    no environment variable (the stand-ins never read a key).
-4. Read the warning, which for Rust adds: **Recording builds the project first. Building runs its
-   build scripts and macros.** Tick the box and click **Start**. The dialog says **Building… N s**,
-   then **Recording… N s**. If the build fails, it says **Build failed** and shows the end of
-   cargo's output; nothing is recorded.
-5. Click **Play it**: `main → Bot::new → Bot::handle_ticket → classify_ticket →
-   Category::from_reply → Bot::log → route → run → Shipping::handle → find_order_id →
-   fetch_order_status → build_reply → search → score` (3 times in a row). The dispatch arrow to `Shipping::handle` is used and the other two are
-   not. `Bot::log → Category::label` is listed under **Calls the map missed**.
+4. Tick the box and click **Run and record**. The project is built first, which already runs its build scripts and
+   macros. If the build fails, the end of cargo's output is shown and nothing is recorded.
+5. It plays `main → Bot::new → Bot::handle_ticket → classify_ticket → Category::from_reply → Bot::log → route → run →
+   Shipping::handle → find_order_id → fetch_order_status → build_reply → search → score` (3 times in a row).
 
 #### What recording needs
 
 | Language | Needs | How it is recorded |
 |---|---|---|
-| Python | The project's Python (or the import's **Python path**) | A tracer loaded through `PYTHONPATH`; `python app.py`, `uvicorn app:app` or `pytest -k x` work as typed. |
+| Python | The project's Python (or the one typed under **Python for recordings** when you imported it) | A tracer loaded through `PYTHONPATH`; `python app.py`, `uvicorn app:app` or `pytest -k x` work as typed. |
 | TypeScript, JavaScript | **Node 22.15 or newer** (22.18+ runs `.ts` files without a flag; on 22.15–22.17 add `--experimental-strip-types`). Set `PIPELENS_NODE_BIN` to the full path of another `node` to use that one instead of the first word `node`. | pipelens adds its hooks through `NODE_OPTIONS`. **Start it with node directly** (`node src/cli.ts`): a command that starts with `tsx`, `ts-node`, `npx`, `npm`, `yarn`, `pnpm` or `bun` is refused. Lines are the `.ts` lines; fetch and http calls are seen too. |
 | Rust | **cargo** on `PATH` (or `PIPELENS_CARGO_BIN`) | pipelens copies the project to `data/recording-builds/<import id>/`, adds its call markers to the copy, makes a **debug build** of it and runs that program. Your project folder is never written to. The copy and its `target/` stay for faster rebuilds; delete that folder by hand when you no longer need it. |
 
 **What building means for trust:** a Rust recording runs `cargo build` first, and building already
 runs the project's code: its `build.rs` scripts and its procedural macros, before you see anything.
 Only record projects you trust. Cargo runs with `--offline` unless you tick **Let cargo download
-dependencies**, so a project whose crates are not already in your cargo cache fails to build until
+missing packages**, so a project whose crates are not already in your cargo cache fails to build until
 you tick it (then cargo downloads them from crates.io). The build has its own time limit
 (300 s by default, 5 to 1800). If the copy with call markers does not compile, pipelens tries once
 more with simpler markers and says so in a warning.
@@ -293,17 +260,46 @@ more with simpler markers and says so in a warning.
   off the main thread says so and has an **other thread** badge. Python recordings play the main
   thread only, as before.
 
-### 6. Make two steps runnable
+## The old pipeline builder
 
-1. Select the step that holds `classify_ticket`, then Ctrl-click (⌘-click on a Mac) the step that
+Open <http://localhost:5173/?classic>. Here you put nodes on a canvas, connect them, run the pipeline and watch each node as
+it runs. It is kept as it was, with its tests; nothing new is added to it.
+
+### Build a question-and-answer pipeline
+
+1. Click **New**.
+2. In the palette on the left, click (or drag) **Input**, **Prompt**, **LLM** and **Output**.
+   Click **Auto layout** to line them up.
+3. Connect them by dragging from a dot on the right side of a node to a dot on the left side of
+   the next one:
+   - Input `question` → Prompt `question`
+   - Prompt `prompt` → LLM `prompt`
+   - LLM `text` → Output `answer`
+4. Click the Prompt node. In **System message** on the right, type
+   `You answer in one short sentence.`
+5. Click **Save**.
+
+The same flow is ready-made in `samples/flows/qa_simple.json`.
+
+### Run it
+
+Click **Run**, type a question and click **Start**. The nodes light up one after another, the
+model's text streams in, and the answer appears on the right. This step needs the
+[LLM provider](#the-llm-provider).
+**Stop** cancels a run.
+
+### Turn imported code into a pipeline
+
+1. Click **Import** and import `samples/support_bot`. A map of steps appears.
+2. Select the step that holds `classify_ticket`, then Ctrl-click (⌘-click on a Mac) the step that
    holds `build_reply`. The source panel shows which functions a step holds.
-2. Click **Make runnable**, then **Create flow**.
+3. Click **Make runnable**, then **Create flow**.
 
 You get a **new** pipeline. The map stays in the **Open…** list, unchanged. Each LLM call became a
 Prompt node and an LLM node. The LLM nodes use pipelens' default model; each node's **Notes** say
 which model the code used.
 
-### 7. Wire it and run it
+### Wire it and run it
 
 Nothing is connected between the steps: reading code cannot tell which value goes where. Click
 **Auto layout** if the nodes are crowded. There are two Prompt and LLM pairs; tell them apart by
@@ -347,10 +343,10 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   ```
 
   `--no-types` leaves out the TypeScript compiler; `PIPELENS_TYPE_CHECK=0` does so for the server too.
-- Every import also groups the whole project into parts, by folder. The page does not show them yet:
-  `GET /api/imports/{id}/architecture` gives them, and `PUT` or `DELETE
-  /api/imports/{id}/architecture/edits` changes them (rename, describe, move, merge, hide). Your changes are kept
-  when you import the project again. Imports made before 17 December 2026 have no parts: import them again.
+- The data behind the pages: `GET /api/imports` lists the projects, `GET /api/imports/{id}/graph` gives a whole project in
+  one answer, `GET /api/imports/{id}/recordings/{rid}/events?after=` gives the calls of a running recording, and `PUT` or
+  `DELETE /api/imports/{id}/architecture/edits` changes the parts. Imports made before 17 December 2026 have no map:
+  import them again.
 
 ## Safety
 
@@ -368,7 +364,7 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   scripts and macros; cargo stays offline unless you allow downloads.
 - **What is sent to the model during an import:** function names, parameter names, docstrings,
   which function calls which, and the names of the models the code calls. Source code is sent only
-  if you tick **Include code snippets**.
+  if you tick **Send code excerpts to the language model**. Excerpts are not checked for secrets.
 - **The map is a best guess.** Code can call things in ways parsing cannot see (dynamic calls,
   reflection, macros), so some calls may be missing or wrong. Dashed arrows are uncertain.
 - **Cost:** a run stops when its LLM cost passes $0.50 (with Claude Code: its cost estimate). The limit is `settings.cost_cap_usd` in the
@@ -455,10 +451,10 @@ code is not part of it (the node's Notes say so), so the answer does not use the
 
 ```sh
 .venv/bin/pytest backend
-cd frontend && npm test && npm run typecheck && npm run lint && npm run build
+cd frontend && npm test && npm run typecheck && npm run lint && npm run build && npm run check:size
 ```
 
-The tests need no API key and never start Claude Code.
+The tests need no API key and never start Claude Code. `check:size` fails when a page loads more than its limit.
 
 ## Changing the flow format
 
@@ -466,7 +462,7 @@ The tests need no API key and never start Claude Code.
 
 ```sh
 .venv/bin/python -m pipelens.flow.export     # writes schema/*.json
-cd frontend && npm run gen:types             # writes src/flow/types.gen.ts
+cd frontend && npm run gen:types             # writes src/shared/api/types.gen.ts
 ```
 
 Commit the generated files with your change. Tests on both sides fail if one is out of date.
@@ -481,6 +477,6 @@ Commit the generated files with your change. Tests on both sides fail if one is 
 | `backend/pipelens/importer/` | turns Python, TypeScript, JavaScript and Rust code into a map (`languages/` has one adapter per language) |
 | `backend/pipelens/architecture/` | groups a project into parts and keeps your changes to them |
 | `backend/pipelens/store/` | SQLite |
-| `frontend/src/` | the React app |
+| `frontend/src/` | the React app; [its own guide](frontend/src/README.md) says how it is built and where to change what |
 | `samples/` | example flows and projects |
 | `data/` | made at run time; delete it to start from nothing |

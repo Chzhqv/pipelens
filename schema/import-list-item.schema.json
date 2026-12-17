@@ -1,0 +1,93 @@
+{
+  "description": "One import in the list of projects.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "description": "The last part of the folder or the repository's name.",
+      "title": "Name",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "parsing",
+        "naming",
+        "done",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Created At"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "has_graph": {
+      "description": "False for an import without whole-project facts: `/graph` answers 409.",
+      "title": "Has Graph",
+      "type": "boolean"
+    },
+    "functions": {
+      "description": "0 when not known.",
+      "title": "Functions",
+      "type": "integer"
+    },
+    "files": {
+      "description": "0 when not known.",
+      "title": "Files",
+      "type": "integer"
+    },
+    "languages": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Languages",
+      "type": "array"
+    },
+    "recordings": {
+      "title": "Recordings",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "source",
+    "status",
+    "created_at",
+    "error",
+    "has_graph",
+    "functions",
+    "files",
+    "languages",
+    "recordings"
+  ],
+  "title": "ImportListItem",
+  "type": "object",
+  "$id": "https://pipelens.local/schema/import-list-item.json"
+}

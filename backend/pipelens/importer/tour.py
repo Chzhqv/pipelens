@@ -11,24 +11,15 @@ are broken by line, then by the order in the FactGraph.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field, WithJsonSchema
+from pydantic import BaseModel, Field
 
 from pipelens.flow.schema import Flow, StepNode
 from pipelens.importer.facts import CallEdge, Confidence, ExternalCall, FactGraph, FunctionFact
 
 MAX_STOPS = 400
 MAX_DEPTH = 40
-
-# A 2-item array. Written as draft-07 "items: [...]" so the generated TypeScript is [number, number]
-# (json-schema-to-typescript does not read "prefixItems").
-_Option = Annotated[
-    tuple[int, int],
-    WithJsonSchema(
-        {"type": "array", "items": [{"type": "integer"}, {"type": "integer"}], "minItems": 2, "maxItems": 2}
-    ),
-]
 
 
 class TourStop(BaseModel):
@@ -45,7 +36,7 @@ class TourStop(BaseModel):
     line: int = Field(description="Line to mark: the call site, or the function's first line for stop 1.")
     depth: int = Field(description="Call depth, 0 for the start.")
     confidence: Confidence = Field(description="From the call edge.")
-    option: _Option | None = Field(
+    option: tuple[int, int] | None = Field(
         description="(2, 3) = second of three possible targets of one call."
     )
     seen_at: int | None = Field(

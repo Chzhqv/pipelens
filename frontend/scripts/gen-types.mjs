@@ -1,4 +1,4 @@
-// Generate src/flow/types.gen.ts from ../schema/*.json.
+// Generate src/shared/api/types.gen.ts from ../schema/*.json.
 //   npm run gen:types           write the file
 //   npm run gen:types -- --check  exit 1 if the file is out of date
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { compile } from "json-schema-to-typescript";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaDir = resolve(here, "../../schema");
-const outFile = resolve(here, "../src/flow/types.gen.ts");
+const outFile = resolve(here, "../src/shared/api/types.gen.ts");
 
 const files = [
   ["flow.schema.json", "Flow"],
@@ -19,6 +19,8 @@ const files = [
   // Recording is the root; RecordedTour, RecordedStop, Overlay and MissedCall ride along in $defs.
   ["recording.schema.json", "Recording", { unreachableDefinitions: true }],
   ["architecture.schema.json", "Architecture"],
+  ["project-graph.schema.json", "ProjectGraph"],
+  ["import-list-item.schema.json", "ImportListItem"],
 ];
 
 export async function generate() {
@@ -92,6 +94,6 @@ if (isMain) {
     console.log("types.gen.ts up to date");
   } else {
     await writeFile(outFile, out);
-    console.log("wrote src/flow/types.gen.ts");
+    console.log("wrote src/shared/api/types.gen.ts");
   }
 }
