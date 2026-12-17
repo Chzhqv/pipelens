@@ -1,6 +1,6 @@
 /** The run over time. Two canvases: the calls, drawn when the view changes, and the present moment, drawn on every tick. */
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { clock, stepBy, useRun } from '../../model/run'
+import { clock, lookAlong, stepBy, useRun } from '../../model/run'
 import type { Span } from '../../model/script'
 import { useWorkspace } from '../../model/workspace'
 import { duration, plural } from '../../shared/format'
@@ -93,7 +93,7 @@ export function Flame() {
     clock.pause()
     const time = timeOf(x, view, size.width)
     clock.seek(span ? momentIn(span, time) : time)
-    if (span) useWorkspace.getState().look({ kind: 'function', index: span.node })
+    if (span) lookAlong(span.node)
   }
   const onMove = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.buttons === 1) clock.seek(timeOf(event.nativeEvent.offsetX, view, size.width))

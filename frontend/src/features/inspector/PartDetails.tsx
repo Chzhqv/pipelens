@@ -1,4 +1,4 @@
-import { type Graph, functionsOfPart } from '../../model/graph'
+import { type Graph, functionsOfPart, mostLinked } from '../../model/graph'
 import { useWorkspace } from '../../model/workspace'
 import { plural, splitPath } from '../../shared/format'
 import { PartEdits } from './PartEdits'
@@ -29,7 +29,7 @@ function LinkRows({ graph, title, links, end }: { graph: Graph; title: string; l
 export function PartDetails({ graph, index }: { graph: Graph; index: number }) {
   const look = useWorkspace((s) => s.look)
   const part = graph.parts[index]
-  const functions = functionsOfPart(graph, index).sort((a, b) => graph.degree[b] - graph.degree[a])
+  const functions = mostLinked(graph, functionsOfPart(graph, index))
   const links = graph.partLinks.map((_, i) => i)
   const strongest = (end: 'source' | 'target') =>
     links.filter((i) => graph.partLinks[i][end] === part.key).sort((a, b) => graph.partLinks[b].calls - graph.partLinks[a].calls)
@@ -44,7 +44,7 @@ export function PartDetails({ graph, index }: { graph: Graph; index: number }) {
       <LinkRows graph={graph} title="Uses" links={strongest('source')} end="target" />
       <LinkRows graph={graph} title="Used by" links={strongest('target')} end="source" />
       <Section title="Most connected functions">
-        <ShortList items={functions.filter((f) => graph.degree[f] > 0).slice(0, 24)} first={6}>
+        <ShortList items={functions.slice(0, 24)} first={6}>
           {(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'connection')} />}
         </ShortList>
       </Section>

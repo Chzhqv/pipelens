@@ -1,6 +1,8 @@
 /** What the flat diagram shows: the parts of the project, or the files of one part with the parts around it. */
 import type { Graph } from '../../model/graph'
 import type { Target } from '../../model/target'
+import { hubsOf, LIST_ROWS, LIST_WIDTH, listHeight } from '../../model/hubs'
+import type { StagePlan } from '../../model/stage'
 import { plural, splitPath } from '../../shared/format'
 
 export interface Box {
@@ -11,6 +13,8 @@ export interface Box {
   detail: string
   /** A part around the one that is open: smaller, and one click opens it. */
   around: boolean
+  /** Room for the window with its functions, when the windows are shown. */
+  list: { width: number; height: number } | null
 }
 
 export interface Arrow {
@@ -34,9 +38,26 @@ export interface Drawing {
 
 const MOST_FILES = 36
 
-export function drawingOf(graph: Graph, inside: number | null): Drawing {
-  return inside === null ? ofParts(graph) : ofFiles(graph, inside)
+/** `windows`: each box with code keeps room for the window with its functions. */
+export function drawingOf(graph: Graph, inside: number | null, windows: boolean): Drawing {
+  const drawing = inside === null ? ofParts(graph) : ofFiles(graph, inside)
+  if (windows) for (const box of drawing.boxes) if (!isQuiet(graph, box)) box.list = roomFor(graph, box)
+  return drawing
 }
+
+/** Tests and tooling, and the parts around an open one: there for context only. */
+const isQuiet = (graph: Graph, box: Box) => box.around || graph.parts[box.part].kind !== 'code'
+
+function roomFor(graph: Graph, box: Box): Box['list'] {
+  const hubs = hubsOf(graph, box.target, LIST_ROWS)
+  return hubs.length > 0 ? { width: LIST_WIDTH, height: listHeight(hubs) } : null
+}
+
+/** What the windows over the diagram need to know. */
+export const stagePlan = (graph: Graph, drawing: Drawing): StagePlan => ({
+  boxes: drawing.boxes.map((box) => ({ target: box.target, quiet: isQuiet(graph, box), docked: box.list !== null })),
+  boxOf: drawing.boxOf,
+})
 
 /** Joins the links of the map by the boxes at their ends. */
 function joinLinks(graph: Graph, boxes: Box[], boxOf: Int32Array, arrows: Arrow[]): Int32Array {
@@ -59,7 +80,7 @@ function joinLinks(graph: Graph, boxes: Box[], boxOf: Int32Array, arrows: Arrow[
 
 function ofParts(graph: Graph): Drawing {
   const boxes = graph.parts.map((part, i): Box => ({
-    id: part.key, target: { kind: 'part', index: i }, part: i, name: part.name, around: false,
+    id: part.key, target: { kind: 'part', index: i }, part: i, name: part.name, around: false, list: null,
     detail: `${plural(part.counts.files, 'file')}, ${plural(part.counts.functions, 'function')}`,
   }))
   const arrows = graph.partLinks.map((link, i): Arrow => ({
@@ -75,7 +96,7 @@ function ofFiles(graph: Graph, inside: number): Drawing {
   const files = [...graph.filesOfPart[inside]].sort((a, b) => weight(b) - weight(a)).slice(0, MOST_FILES)
   const boxes = files.map((file): Box => {
     const name = splitPath(graph.files[file].path)[1]
-    return { id: `file${file}`, target: { kind: 'file', index: file }, part: inside, name, detail: plural(graph.functionsOfFile[file].length, 'function'), around: false }
+    return { id: `file${file}`, target: { kind: 'file', index: file }, part: inside, name, detail: plural(graph.functionsOfFile[file].length, 'function'), around: false, list: null }
   })
   const seat = new Map(files.map((file, i) => [file, i]))
   const linked = new Set<number>()
@@ -86,7 +107,7 @@ function ofFiles(graph: Graph, inside: number): Drawing {
   }
   const around = new Map([...linked].sort((a, b) => a - b).map((part) => {
     const { key, name } = graph.parts[part]
-    return [part, boxes.push({ id: key, target: { kind: 'part', index: part }, part, name, detail: '', around: true }) - 1]
+    return [part, boxes.push({ id: key, target: { kind: 'part', index: part }, part, name, detail: '', around: true, list: null }) - 1]
   }))
   const boxOf = Int32Array.from(graph.functions, (f, i) => seat.get(f.file) ?? around.get(graph.partOf[i]) ?? -1)
   const arrows: Arrow[] = []

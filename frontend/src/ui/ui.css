@@ -280,3 +280,14 @@
   color: var(--text-2);
   text-align: center;
 }
+
+/* The way back to the first view, in the middle below the map or the diagram. */
+.stage-home {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.button.is-solid.stage-home {
+  background: var(--raised);
+}

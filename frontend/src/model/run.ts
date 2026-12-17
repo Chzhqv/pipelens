@@ -9,6 +9,7 @@ import type { RecordedEvent, Recording, TourStart } from '../shared/api/types.ge
 import { RunClock } from './clock'
 import { type RunScript, scriptOfEvents, scriptOfTour } from './script'
 import { SignalPlayer } from './signals'
+import { PROJECT, sameTarget, type Target } from './target'
 import { useWorkspace } from './workspace'
 
 const LIVE_MS = 300
@@ -31,6 +32,8 @@ interface RunState {
   error: string | null
   /** Number of the last step shown; follows the clock about ten times a second. */
   step: number
+  /** What was looked at when the run started, or by going from call to call. While that is so, the stage follows the run. */
+  seenWith: Target
   loadLists: () => Promise<void>
   trace: (start: string, title: string) => Promise<void>
   play: (recording: Recording) => Promise<void>
@@ -41,7 +44,7 @@ interface RunState {
   reset: () => void
 }
 
-const NOTHING = { shown: null, title: '', script: null, player: null, loading: false, live: false, building: false, error: null, step: -1 }
+const NOTHING = { shown: null, title: '', script: null, player: null, loading: false, live: false, building: false, error: null, step: -1, seenWith: PROJECT }
 const NO_STEPS = 'Nothing in this run belongs to a function of the map.'
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
@@ -62,7 +65,7 @@ export const useRun = create<RunState>((set, get) => {
 
   const load = (shown: string, title: string, script: RunScript, start: boolean) => {
     const { graph } = needProject()
-    set({ shown, title, script, player: new SignalPlayer(script, graph.functions.length, graph.links.count), loading: false, step: -1 })
+    set({ shown, title, script, player: new SignalPlayer(script, graph.functions.length, graph.links.count), loading: false, step: -1, seenWith: useWorkspace.getState().target })
     clock.load(script.duration)
     if (start) clock.play()
   }
@@ -213,5 +216,16 @@ export function stepBy(direction: 1 | -1) {
   const step = script.steps[at]
   if (!step) return
   clock.seek(step.at + 1)
-  useWorkspace.getState().look({ kind: 'function', index: step.node })
+  lookAlong(step.node)
 }
+
+/** Look at a function as part of the run: the details show it, and the stage stays with the run. */
+export function lookAlong(node: number) {
+  const seenWith: Target = { kind: 'function', index: node }
+  useRun.setState({ seenWith })
+  useWorkspace.getState().look(seenWith)
+}
+
+/** The person looks at the run, and not at something they chose themselves meanwhile. */
+export const followsRun = (run: Pick<RunState, 'script' | 'seenWith'>, target: Target) =>
+  run.script !== null && (target.kind === 'project' || sameTarget(target, run.seenWith))

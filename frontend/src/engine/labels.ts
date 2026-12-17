@@ -29,6 +29,8 @@ export class Labels {
   private readonly data: SceneData
   private balls: Label[] = []
   private names: Label[] = []
+  private covered: Box[] = []
+  private named = new Set<number>()
   private readonly point = new Vector3()
 
   constructor(container: HTMLElement, data: SceneData) {
@@ -77,9 +79,19 @@ export class Labels {
     this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.balls[i] < 0.4))
   }
 
+  /** What lies over the map, and the balls that have their name there. */
+  cover(rects: Array<{ x: number; y: number; width: number; height: number }>, named: number[]) {
+    this.covered = rects.map(({ x, y, width, height }) => ({ left: x, top: y, right: x + width, bottom: y + height }))
+    this.named = new Set(named)
+  }
+
   place(camera: Camera, width: number, height: number, scale: number) {
-    const taken: Box[] = []
-    const all = [...this.names, ...this.balls].sort((a, b) => b.priority - a.priority)
+    const taken = [...this.covered]
+    const free = this.balls.filter((label, i) => {
+      if (this.named.has(i)) label.element.style.visibility = 'hidden'
+      return !this.named.has(i)
+    })
+    const all = [...this.names, ...free].sort((a, b) => b.priority - a.priority)
     for (const label of all) {
       const spot = this.spot(label, label.at, camera, width, height, scale, taken) ?? (label.below && this.spot(label, label.below, camera, width, height, scale, taken))
       label.element.style.visibility = spot ? 'visible' : 'hidden'

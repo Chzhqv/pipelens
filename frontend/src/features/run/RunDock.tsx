@@ -6,24 +6,30 @@ import { useWorkspace } from '../../model/workspace'
 import { duration } from '../../shared/format'
 import { isActive } from '../../shared/api/recordingTypes'
 import { Button, IconButton } from '../../ui/Button'
+import { useRemembered } from '../../ui/hooks'
 import { Flame } from './Flame'
 import { MissedCalls } from './MissedCalls'
 import { RecordDialog } from './RecordDialog'
 import { RunPicker } from './RunPicker'
 import './run.css'
 
-const SPEEDS = [0.25, 0.5, 1, 2, 4, 8]
+const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8]
+/** Slow enough to see in the windows which code is called. */
+const READING_SPEED = 0.25
 
 function Transport() {
   const [playing, setPlaying] = useState(clock.playing)
-  const [speed, setSpeed] = useState(clock.speed)
+  const [speed, setSpeed] = useRemembered('speed', READING_SPEED)
+  useEffect(() => {
+    clock.speed = speed
+  }, [speed])
   useEffect(() => clock.subscribe((_, now) => setPlaying(now)), [])
   return (
     <div className="run-transport">
       <IconButton icon="previous" name="Previous call" keys="," onClick={() => stepBy(-1)} />
       <IconButton icon={playing ? 'pause' : 'play'} name={playing ? 'Pause' : 'Play'} keys="Space" className="run-play" onClick={() => clock.toggle()} />
       <IconButton icon="next" name="Next call" keys="." onClick={() => stepBy(1)} />
-      <select className="run-speed" aria-label="Speed" value={speed} onChange={(event) => setSpeed((clock.speed = Number(event.target.value)))}>
+      <select className="run-speed" aria-label="Speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
         {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
       </select>
     </div>

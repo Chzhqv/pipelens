@@ -1,0 +1,65 @@
+.snippet {
+  overflow: hidden;
+  font: 11.5px / 18px var(--mono);
+  font-variant-ligatures: none;
+  tab-size: 4;
+}
+.snippet li {
+  white-space: pre;
+}
+.snippet li > span:first-child {
+  display: inline-block;
+  width: 42px;
+  padding-right: 10px;
+  color: var(--text-3);
+  text-align: right;
+  user-select: none;
+}
+.snippet li.is-marked {
+  background: rgb(255 255 255 / 0.05);
+}
+.snippet code {
+  font: inherit;
+}
+.snippet i {
+  color: var(--text-3);
+  font-style: normal;
+}
+.snippet .snippet-gap {
+  padding-left: 30px;
+  color: var(--text-3);
+  line-height: 11px;
+}
+.snippet .w { color: var(--code-word); }
+.snippet .s { color: var(--code-text); }
+.snippet .n { color: var(--code-number); }
+.snippet .c { color: var(--code-note); }
+.snippet .f { color: var(--code-name); }
+
+/* A call that can be gone to. The one that leads on is the strongest thing in the window. */
+.snippet-mark {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--code-name);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline 1px var(--text-3);
+  text-underline-offset: 3px;
+}
+.snippet-mark:hover {
+  color: var(--text);
+  text-decoration-color: var(--text);
+}
+.snippet-mark.is-now,
+.snippet-mark.is-next {
+  color: var(--signal);
+  text-decoration: underline 2px var(--signal);
+}
+.snippet-mark.is-next {
+  text-decoration-style: dotted;
+}
+.snippet-mark.is-chosen {
+  color: var(--select);
+  text-decoration: underline 2px var(--select);
+}

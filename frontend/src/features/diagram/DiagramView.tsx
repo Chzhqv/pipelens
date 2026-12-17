@@ -1,15 +1,17 @@
 /** The flat view: who uses whom, from top to bottom. The same content as the 3D map, for reading and for screen readers. */
 import { type CSSProperties, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { parentOf, sameTarget, type Target } from '../../model/target'
+import { parentOf, PROJECT, sameTarget, type Target } from '../../model/target'
+import { useStage } from '../../model/stage'
 import { useWorkspace } from '../../model/workspace'
 import { plural } from '../../shared/format'
 import { cssColor, partTint } from '../../shared/palette'
-import { IconButton } from '../../ui/Button'
+import { Button, IconButton } from '../../ui/Button'
 import { useKeys } from '../../ui/hooks'
 import { type Arrow, drawingOf } from './boxes'
 import { place, type Placed } from './place'
 import { lightUp } from './runLights'
 import { usePanZoom } from './usePanZoom'
+import { useReport } from './useReport'
 import './diagram.css'
 
 const press = (act: () => void) => (event: KeyboardEvent) => {
@@ -22,17 +24,19 @@ export default function DiagramView() {
   const graph = useWorkspace((s) => s.graph)!
   const target = useWorkspace((s) => s.target)
   const look = useWorkspace((s) => s.look)
+  const windows = useStage((s) => s.windows)
   // By key: when the parts change, they get other numbers, and the open one may be gone.
   const [openPart, setOpenPart] = useState<string | null>(null)
   // Going up to the project, with Escape or elsewhere on the page, also leaves the part here.
   if (openPart !== null && target.kind === 'project') setOpenPart(null)
   const inside = graph.partByKey.get(openPart ?? '') ?? null
-  const drawing = useMemo(() => drawingOf(graph, inside), [graph, inside])
+  const drawing = useMemo(() => drawingOf(graph, inside, windows), [graph, inside, windows])
   const [placed, setPlaced] = useState<{ drawing: typeof drawing; at: Placed } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const svg = useRef<SVGSVGElement>(null)
   const at = placed?.drawing === drawing ? placed.at : null
   const { view, zoom, fit, onPointerDown } = usePanZoom(svg, at)
+  useReport(svg, graph, drawing, at, view)
 
   useEffect(() => {
     let wanted = true
@@ -42,7 +46,11 @@ export default function DiagramView() {
     }
   }, [drawing])
   useEffect(() => (svg.current && at ? lightUp(svg.current, drawing) : undefined), [at, drawing])
-  useKeys({ '+': () => zoom(0.82), '=': () => zoom(0.82), '-': () => zoom(1.22), '0': () => fit() })
+  const home = () => {
+    look(PROJECT) // which also closes an open part
+    fit()
+  }
+  useKeys({ '+': () => zoom(0.82), '=': () => zoom(0.82), '-': () => zoom(1.22), '0': home })
 
   // The box that stands for what is looked at: the target itself, or what it is inside of.
   const chosen = useMemo(() => {
@@ -92,15 +100,15 @@ export default function DiagramView() {
               onPointerEnter={() => setHover(box.id)} onPointerLeave={() => setHover(null)}
             >
               <rect width={width} height={height} rx={8} />
-              <rect className="box-tint" width={3} height={height - 18} x={8} y={9} rx={1.5} />
-              <text className="box-name" x={20} y={box.around ? 21 : 22}>{box.name.length > 26 ? `${box.name.slice(0, 25)}…` : box.name}</text>
-              {!box.around && <text className="box-detail" x={20} y={39}>{box.detail.length > 34 ? `${box.detail.slice(0, 33)}…` : box.detail}</text>}
+              {!box.list && <rect className="box-tint" width={3} height={height - 18} x={8} y={9} rx={1.5} />}
+              {!box.list && <text className="box-name" x={20} y={box.around ? 21 : 22}>{box.name.length > 26 ? `${box.name.slice(0, 25)}…` : box.name}</text>}
+              {!box.around && !box.list && <text className="box-detail" x={20} y={39}>{box.detail.length > 34 ? `${box.detail.slice(0, 33)}…` : box.detail}</text>}
             </g>
           )
         })}
         <g className="diagram-dots" />
       </svg>
-      <div className="diagram-where">
+      <div className="diagram-where" data-keep-free>
         {inside === null ? (
           <span>Callers stand above what they call. Double-click or Shift+Enter opens a part.</span>
         ) : (
@@ -110,10 +118,10 @@ export default function DiagramView() {
           </>
         )}
       </div>
-      <div className="stage-tools">
+      <Button look="solid" icon="fit" className="stage-home" data-keep-free title="Back to the whole diagram  (0)" onClick={home}>Whole diagram</Button>
+      <div className="stage-tools" data-keep-free>
         <IconButton icon="plus" name="Zoom in" keys="+" onClick={() => zoom(0.75)} />
         <IconButton icon="minus" name="Zoom out" keys="-" onClick={() => zoom(1.33)} />
-        <IconButton icon="fit" name="Show everything" keys="0" onClick={() => fit()} />
       </div>
     </div>
   )

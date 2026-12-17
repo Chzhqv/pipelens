@@ -80,7 +80,7 @@
   bottom: 12px;
   display: grid;
   gap: 1px;
-  max-width: 60%;
+  max-width: calc(50% - 90px);
   padding: 8px 12px;
   border-radius: var(--radius-m);
   background: rgb(23 24 26 / 0.92);

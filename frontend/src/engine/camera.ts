@@ -3,15 +3,34 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 const FLIGHT_MS = 850
+/** A flight that also turns the map takes longer the farther it turns. */
+const TURN_MS = 420
 const VIEW = new Vector3(0.24, 0.36, 1).normalize()
+
+/** Where we stand, seen from what we look at: angles in radians, and a distance. */
+interface Stand {
+  yaw: number
+  pitch: number
+  distance: number
+}
 
 interface Flight {
   fromTarget: Vector3
-  fromEye: Vector3
   toTarget: Vector3
-  toEye: Vector3
+  from: Stand
+  to: Stand
   start: number
+  lasts: number
 }
+
+const standOf = (offset: Vector3): Stand => {
+  const distance = Math.max(offset.length(), 1e-6)
+  return { yaw: Math.atan2(offset.x, offset.z), pitch: Math.asin(Math.min(1, Math.max(-1, offset.y / distance))), distance }
+}
+const offsetOf = ({ yaw, pitch, distance }: Stand, out = new Vector3()) =>
+  out.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)).multiplyScalar(distance)
+const between = (a: number, b: number, t: number) => a + (b - a) * t
+const eased = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2)
 
 export class CameraRig {
   readonly camera = new PerspectiveCamera(38, 1, 1, 6000)
@@ -57,22 +76,20 @@ export class CameraRig {
       this.controls.update()
       return
     }
-    this.flight = {
-      fromTarget: this.controls.target.clone(), fromEye: this.camera.position.clone(), toTarget: center.clone(), toEye: eye, start: how.now,
-    }
+    const from = standOf(this.camera.position.clone().sub(this.controls.target))
+    const to = standOf(eye.sub(center))
+    // The short way around.
+    const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw))
+    to.yaw = from.yaw + turn
+    this.flight = { fromTarget: this.controls.target.clone(), toTarget: center.clone(), from, to, start: how.now, lasts: FLIGHT_MS + Math.abs(turn) * TURN_MS }
   }
 
   /** Turn around the target: keys use this. Angles in radians. */
   turn(sideways: number, up: number) {
-    const offset = this.camera.position.clone().sub(this.controls.target)
-    const radius = offset.length()
-    const yaw = Math.atan2(offset.x, offset.z) + sideways
-    const pitch = Math.min(1.45, Math.max(-1.45, Math.asin(offset.y / radius) + up))
-    this.camera.position.set(
-      this.controls.target.x + radius * Math.cos(pitch) * Math.sin(yaw),
-      this.controls.target.y + radius * Math.sin(pitch),
-      this.controls.target.z + radius * Math.cos(pitch) * Math.cos(yaw),
-    )
+    const stand = standOf(this.camera.position.clone().sub(this.controls.target))
+    stand.yaw += sideways
+    stand.pitch = Math.min(1.45, Math.max(-1.45, stand.pitch + up))
+    offsetOf(stand, this.camera.position).add(this.controls.target)
     this.controls.update()
   }
 
@@ -86,10 +103,15 @@ export class CameraRig {
   /** One frame. True while the camera still moves. */
   update(now: number): boolean {
     if (this.flight) {
-      const t = Math.min(1, (now - this.flight.start) / FLIGHT_MS)
-      const eased = 1 - (1 - t) ** 4
-      this.controls.target.lerpVectors(this.flight.fromTarget, this.flight.toTarget, eased)
-      this.camera.position.lerpVectors(this.flight.fromEye, this.flight.toEye, eased)
+      const { from, to, start, lasts } = this.flight
+      const t = Math.min(1, Math.max(0, (now - start) / lasts))
+      const way = eased(t)
+      this.controls.target.lerpVectors(this.flight.fromTarget, this.flight.toTarget, way)
+      const stand = {
+        yaw: between(from.yaw, to.yaw, way), pitch: between(from.pitch, to.pitch, way),
+        distance: Math.exp(between(Math.log(from.distance), Math.log(to.distance), way)), // zooming feels even this way
+      }
+      offsetOf(stand, this.camera.position).add(this.controls.target)
       if (t >= 1) this.flight = null
       this.controls.update()
       return true

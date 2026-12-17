@@ -78,7 +78,7 @@ export class RunClock {
     const passed = this.last === 0 ? 0 : Math.min(now - this.last, 100)
     this.last = now
     const hurry = this.live ? Math.min(40, Math.max(1, (this.duration - this.time) / LIVE_LAG_MS)) : 1
-    this.time += passed * this.speed * hurry
+    this.time += passed * (this.live ? Math.max(1, this.speed) : this.speed) * hurry
     if (this.time >= this.duration) {
       this.time = this.duration
       this.playing = false

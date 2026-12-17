@@ -48,6 +48,23 @@ export interface SceneSignals {
   pulses: ScenePulse[]
 }
 
+/** The middle of something on the canvas and half its size, in pixels. */
+export interface SceneSpot {
+  x: number
+  y: number
+  rx: number
+  ry: number
+}
+
+export interface SceneView {
+  width: number
+  height: number
+  /** One for each ball. */
+  spots: SceneSpot[]
+  spotOf: (node: number) => SceneSpot | null
+  moving: boolean
+}
+
 export type Pick = { kind: 'node' | 'ball'; index: number } | null
 
 export interface SceneEvents {
@@ -56,4 +73,6 @@ export interface SceneEvents {
   onOpen: (pick: Pick) => void
   /** Called before each frame while the scene is awake: signals to show, and whether to keep going. */
   onFrame: (now: number) => { signals: SceneSignals | null; busy: boolean }
+  /** Called after each frame with where things are now. The same object every time: read it, do not keep it. */
+  onView: (view: SceneView) => void
 }

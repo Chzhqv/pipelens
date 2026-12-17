@@ -1,5 +1,5 @@
 /** Shown when nothing is chosen: where to start reading. */
-import type { Graph } from '../../model/graph'
+import { type Graph, mostLinked } from '../../model/graph'
 import { plural } from '../../shared/format'
 import { EditedParts } from './PartEdits'
 import { FunctionRow, Section, ShortList } from './pieces'
@@ -12,7 +12,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
   const inCode = (f: number) => graph.parts[graph.partOf[f]]?.kind === 'code'
   const all = graph.functions.map((_, f) => f).filter(inCode)
   const entries = all.filter((f) => graph.functions[f].entry)
-  const hubs = all.filter((f) => graph.degree[f] > 0).sort((a, b) => graph.degree[b] - graph.degree[a]).slice(0, 20)
+  const hubs = mostLinked(graph, all).slice(0, 20)
   const known = coverage.calls_linked + coverage.calls_outside
   return (
     <>

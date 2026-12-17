@@ -13,6 +13,17 @@ classic/   the old pipeline builder, frozen, at "/?classic"
 Imports point downwards only: app → features → model → shared, with engine and ui beside the model.
 `architecture.test.ts` checks this, the length of files, and that colours come from the tokens.
 
+## The windows over the stage
+
+`features/windows` shows the code windows on the 3D map and on the diagram. It knows neither of them. A view says two
+things to `model/stage.ts`: `setStage(plan)`, which boxes it has and which function is in which box, and
+`stageView.tell(view)`, where they are on the screen. Any new view that does this gets the windows.
+
+- What is in a window comes from `model/hubs.ts` (what most code goes through) and `model/chain.ts` (the calls of a run, or the way a person clicked).
+- `model/callSite.ts` finds the called name in the line the importer knows. That is what is underlined.
+- `place.ts` chooses the places, as plain functions. `Placer.ts` moves the windows, outside React.
+- A box with `docked: true` has room for its list inside, as on the diagram. Other windows stand beside their box.
+
 ## How it stays fast
 
 - Three, ELK and the old builder are loaded when they are first needed. `npm run check:size` checks the first load.
@@ -31,4 +42,5 @@ Imports point downwards only: app → features → model → shared, with engine
 | how a signal moves, fires and fades | `model/signals.ts`; its timing: `model/script.ts` |
 | how it is drawn | `engine/shaders.ts`, `engine/layers.ts` |
 | a key or a command | `app/shortcuts.ts` |
+| what a window shows, or where it stands | `features/windows/`, see above |
 | a new view on the stage | a folder in `features/`, then `STAGES` in `app/Workspace.tsx` |

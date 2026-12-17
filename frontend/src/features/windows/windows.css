@@ -1,0 +1,207 @@
+.windows {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.windows > svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+.windows path {
+  fill: none;
+}
+.windows .tether {
+  stroke: var(--tint);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.windows .lead {
+  stroke: var(--select);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.windows .is-run .lead {
+  stroke: var(--signal);
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: rgb(23 24 26 / 0.93);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / 0.28);
+  color: var(--text-2);
+  font-size: var(--size-s);
+  pointer-events: auto;
+  visibility: hidden;
+}
+/* Only while they move: on a layer of its own, text is less sharp. */
+.windows.is-moving .window {
+  will-change: transform;
+}
+.window[data-placed] {
+  animation: window-in var(--calm) var(--ease);
+}
+@keyframes window-in {
+  from {
+    opacity: 0;
+  }
+}
+.window button {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.window small {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.window header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px 4px;
+  color: var(--text);
+  font-weight: 500;
+}
+.window header small {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.window.is-list {
+  width: 212px;
+  padding-bottom: 6px;
+}
+.window.is-list.is-large {
+  width: 264px;
+}
+.window.is-list li {
+  padding: 1px 10px 2px;
+}
+.window.is-list li:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.window.is-list li button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  color: var(--text);
+  font: 11.5px / 17px var(--mono);
+}
+.window.is-list li span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.window.is-list li p {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window.is-chain {
+  z-index: 1;
+  background: var(--surface); /* nothing shines through the code */
+  width: 384px;
+  padding-bottom: 8px;
+}
+.window-frame + .window-frame {
+  margin-top: 5px;
+}
+.window-frame h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 12px 2px 24px;
+  font-weight: 400;
+}
+.window-frame h4 button {
+  color: var(--text);
+  font: 500 12px / 18px var(--mono);
+}
+.window-frame h4 small {
+  margin-left: auto;
+}
+.window .snippet {
+  margin-left: 14px;
+}
+.window-wait {
+  height: 54px;
+}
+.window-note {
+  padding: 2px 12px 0 56px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* Inside its box on the diagram: the box is the frame, and takes the clicks beside the functions. */
+.window.is-docked {
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transition: opacity var(--calm);
+}
+.window.is-docked li button {
+  pointer-events: auto;
+}
+.window.is-dim * {
+  color: var(--text-3);
+}
+.window.is-dim .dot {
+  opacity: 0.4;
+}
+
+/* Little room: first the second lines go, then the older calls of a chain. */
+.windows.is-tight .is-list:not(.is-docked) p {
+  display: none;
+}
+.windows.is-tight .is-list:not(.is-large, .is-docked) {
+  width: 186px;
+}
+@container (max-height: 520px) {
+  .window-frame.is-old {
+    display: none;
+  }
+}
+@container (max-width: 620px) {
+  .window.is-chain {
+    width: 300px;
+  }
+}
+
+.button.windows-switch {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgb(18 19 20 / 0.82);
+}
+.button.windows-switch.is-on {
+  background: var(--raised);
+}
+@media (prefers-reduced-motion: reduce) {
+  .window[data-placed] {
+    animation: none;
+  }
+}

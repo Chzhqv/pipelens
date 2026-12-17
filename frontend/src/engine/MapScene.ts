@@ -10,6 +10,7 @@ import { makeLinks, makeNodes, Pulses, Shells } from './layers'
 import { pickAt } from './picking'
 import { StateTexture } from './stateTexture'
 import type { Pick, SceneData, SceneEvents, SceneFocus, SceneSignals } from './types'
+import { ScreenView } from './view'
 
 const GROUND: [number, number, number] = [0.071, 0.075, 0.078] // --stage
 const same = (a: Pick, b: Pick) => a?.kind === b?.kind && a?.index === b?.index
@@ -19,6 +20,7 @@ export class MapScene {
   private readonly scene = new Scene()
   private readonly rig: CameraRig
   private readonly labels: Labels
+  private readonly view: ScreenView
   private readonly nodes: StateTexture
   private readonly links: StateTexture
   private readonly shells: Shells
@@ -65,6 +67,7 @@ export class MapScene {
     )
     this.rig = new CameraRig(canvas, () => this.wake())
     this.labels = new Labels(container, data)
+    this.view = new ScreenView(data, this.rig.camera)
     canvas.addEventListener('pointermove', this.onMove)
     canvas.addEventListener('pointerleave', this.onLeave)
     canvas.addEventListener('pointerdown', this.onDown)
@@ -89,6 +92,18 @@ export class MapScene {
     this.links.upload()
     this.warmShells(null)
     this.wake()
+  }
+
+  /** Something lies over the map: names keep clear of it, and the balls named there get no second name. */
+  cover(rects: Array<{ x: number; y: number; width: number; height: number }>, named: number[]) {
+    this.labels.cover(rects, named)
+    this.wake()
+  }
+
+  /** Whether the node is on the canvas, not at its very edge. */
+  sees(node: number): boolean {
+    const spot = this.view.spotOf(node)!
+    return spot.x > 30 && spot.y > 30 && spot.x < this.size.width - 30 && spot.y < this.size.height - 30
   }
 
   /** Move the view to these nodes, or to everything. With `around`, that node is in the middle. */
@@ -181,6 +196,7 @@ export class MapScene {
     this.uniforms.uDepth.value.set(distance * 0.75, distance * 2.1)
     this.renderer.render(this.scene, camera)
     this.labels.place(camera, this.size.width, this.size.height, this.size.scale)
+    this.events.onView(this.view.update(this.size, moving))
     if (this.pointer) this.point()
     if (busy || moving) this.wake()
   }

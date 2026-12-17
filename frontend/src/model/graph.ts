@@ -35,6 +35,8 @@ export interface Graph {
   links: Links
   outgoing: Adjacency
   incoming: Adjacency
+  /** Every single call of each function: indexes into raw.calls. A link stands for one or more of them. */
+  sites: Adjacency
   /** How many other functions each function is linked with. */
   degree: Uint16Array
   filesOfPart: number[][]
@@ -76,15 +78,13 @@ function joinCalls({ caller, callee, line, confidence }: ProjectGraph['calls'], 
   }
 }
 
-function adjacency(ends: Int32Array, functions: number): Adjacency {
+function adjacency(ends: ArrayLike<number>, functions: number): Adjacency {
   const start = new Int32Array(functions + 1)
-  for (const f of ends) start[f + 1] += 1
+  for (let i = 0; i < ends.length; i++) start[ends[i] + 1] += 1
   for (let f = 0; f < functions; f++) start[f + 1] += start[f]
   const next = start.slice()
   const link = new Int32Array(ends.length)
-  ends.forEach((f, i) => {
-    link[next[f]++] = i
-  })
+  for (let i = 0; i < ends.length; i++) link[next[ends[i]]++] = i
   return { start, link }
 }
 
@@ -114,6 +114,7 @@ export function buildGraph(raw: ProjectGraph): Graph {
     links,
     outgoing,
     incoming,
+    sites: adjacency(raw.calls.caller, functions.length),
     degree,
     filesOfPart,
     functionsOfFile,
@@ -127,6 +128,10 @@ export function buildGraph(raw: ProjectGraph): Graph {
 export const linksOf = (side: Adjacency, f: number) => side.link.subarray(side.start[f], side.start[f + 1])
 
 export const functionsOfPart = (graph: Graph, part: number) => graph.filesOfPart[part].flatMap((file) => graph.functionsOfFile[file])
+
+/** Functions with the most links first: what most code goes through. Those without any are left out. */
+export const mostLinked = (graph: Graph, functions: number[]) =>
+  functions.filter((f) => graph.degree[f] > 0).sort((a, b) => graph.degree[b] - graph.degree[a] || a - b)
 
 /** The link from one function to another, or -1. */
 export function findLink(graph: Graph, from: number, to: number): number {

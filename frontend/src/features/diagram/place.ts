@@ -13,6 +13,8 @@ export interface Placed {
 
 const elk = new ELK()
 const CORNER = 7
+/** The box shows around the window inside it, so that a run can light it up. */
+const RIM = 4
 
 type Point = { x: number; y: number }
 
@@ -33,7 +35,7 @@ export function softPath(points: Point[]): string {
 }
 
 export async function place(drawing: Drawing): Promise<Placed> {
-  const size = ({ name, detail, around }: Box) => ({ width: Math.min(250, 34 + Math.max(name.length * 7.7, detail.length * 6.1)), height: around ? 34 : 52 })
+  const size = ({ name, detail, around, list }: Box) => list ? { width: list.width + RIM * 2, height: list.height + RIM * 2 } : ({ width: Math.min(250, 34 + Math.max(name.length * 7.7, detail.length * 6.1)), height: around ? 34 : 52 })
   const seat = new Map(drawing.boxes.map((box, i) => [box.id, i]))
   const calls = drawing.boxes.map(() => drawing.boxes.map(() => 0))
   // An import without a call says little about who stands above whom.

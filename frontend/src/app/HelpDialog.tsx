@@ -3,7 +3,7 @@ import { Dialog } from '../ui/Dialog'
 import { SINGLE_KEYS, useRemembered } from '../ui/hooks'
 import type { Shortcut } from './shortcuts'
 
-const VIEW_KEYS = [['+ and -', 'Zoom'], ['0', 'Show everything'], ['Arrow keys', 'Turn the map, when it has the focus']]
+const VIEW_KEYS = [['+ and -', 'Zoom'], ['0', 'Back to the first view, with everything visible'], ['w', 'Show or hide the windows'], ['Arrow keys', 'Turn the map, when it has the focus']]
 
 export function HelpDialog({ list, onClose }: { list: Shortcut[]; onClose: () => void }) {
   const [single, setSingle] = useRemembered(SINGLE_KEYS, 1)

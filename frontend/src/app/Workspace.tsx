@@ -21,6 +21,8 @@ const STAGES: Record<View, ReturnType<typeof lazy>> = {
   overview: lazy(() => import('../features/overview/OverviewView')),
 }
 
+const Windows = lazy(() => import('../features/windows/Windows'))
+
 const TABS: Array<{ id: View; name: string; icon: IconName; keys: string }> = [
   { id: 'map', name: 'Map', icon: 'map', keys: '1' },
   { id: 'diagram', name: 'Diagram', icon: 'diagram', keys: '2' },
@@ -55,6 +57,7 @@ export function Workspace() {
         {status === 'loading' && <p className="stage-note" role="status">Opening the project…</p>}
         {status === 'failed' && <div className="stage-note" role="alert"><p>{error}</p><a className="button is-solid" href="#/">All projects</a></div>}
         {graph && <Guard key={`${graph.importId} ${view}`} area="This view"><Suspense fallback={null}><Stage /></Suspense></Guard>}
+        {graph && view !== 'overview' && <Guard key={`${graph.importId} windows`} area="The windows"><Suspense fallback={null}><Windows /></Suspense></Guard>}
       </main>
       {running && <Resizer name="Height of the run" kind="row" size={low} min={130} max={520} direction={-1} onSize={setLow} />}
       {graph && <Guard area="The run"><RunDock /></Guard>}

@@ -148,6 +148,11 @@ Other samples: `samples/support_bot_ts` (the same bot in TypeScript), `samples/s
 | **Overview** (key 3) | How many calls could be followed, which part calls which, the biggest files |
 | Right | What you chose: what it calls, what calls it, its code |
 
+**The windows** on the map and the diagram show, for each part, the functions most code goes through and what those call.
+Choose a function and its window shows the code, with every call underlined: click a call, and the code it goes to opens
+beside its own part, with a line from one to the other. In a narrow browser window only the largest parts have one.
+**w** hides and shows the windows. **Whole map** below the map (key 0) turns it back to how it stood at first.
+
 **Ctrl K** finds any function, file or part, and every command. **Esc** goes one level up, **[** goes back, **?** shows all
 keys. The address in the browser names what you look at, so you can keep it as a bookmark.
 
@@ -158,7 +163,10 @@ Your changes are kept when you import the project again.
 
 1. Click **Show a run** and choose an entry point, or choose any function and click **Trace from here**.
 2. The signal travels from function to function in the order the code would call them. Gold is what is active now.
-3. Space plays and pauses, **,** and **.** go one call back and on. Click or drag in the timeline to jump.
+3. The windows show the code that runs now: the underlined call leads to the next piece of code. A dotted line marks the
+   call that comes next.
+4. Space plays and pauses, **,** and **.** go one call back and on. Click or drag in the timeline to jump. A run starts at
+   a quarter of the speed so that the code can be read; the speed you choose is remembered.
 
 A trace is a **guess** from reading the code: nothing is run. It shows every call in a function in line order, both sides
 of an `if`, and a loop once.
