@@ -20,6 +20,7 @@ const files = [
   ["recording.schema.json", "Recording", { unreachableDefinitions: true }],
   ["architecture.schema.json", "Architecture"],
   ["project-graph.schema.json", "ProjectGraph"],
+  ["import-list-item.schema.json", "ImportListItem"],
 ];
 
 export async function generate() {
