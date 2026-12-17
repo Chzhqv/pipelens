@@ -1,5 +1,5 @@
 /** Small hooks any component may use. */
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /** Follows a media query live: a person may change the setting while the page is open. */
 export function useMedia(query: string): boolean {
@@ -32,4 +32,27 @@ export function useRemembered(key: string, initial: number): [number, (value: nu
     }
   }
   return [value, change]
+}
+
+const typing = (element: EventTarget | null) => element instanceof HTMLElement && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
+
+/** Keys that work anywhere on the page, but not while typing or while a dialog is open. "mod+k" is Ctrl+K or Cmd+K. */
+export function useKeys(keys: Record<string, () => void>) {
+  const latest = useRef(keys)
+  useEffect(() => {
+    latest.current = keys
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey
+      const act = latest.current[(mod ? 'mod+' : '') + (event.key === ' ' ? 'Space' : event.key)]
+      if (!act || event.altKey || event.defaultPrevented || (!mod && typing(event.target)) || document.querySelector('dialog[open]')) return
+      // Space on a focused button presses that button.
+      if (event.key === ' ' && event.target instanceof HTMLButtonElement) return
+      event.preventDefault()
+      act()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 }

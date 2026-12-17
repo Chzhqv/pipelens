@@ -9,6 +9,8 @@ export class RunClock {
   duration = 0
   speed = 1
   playing = false
+  /** Watching a program that runs now: go faster the farther we are behind it. */
+  live = false
   private last = 0
   private frame = 0
   private readonly listeners = new Set<Listener>()
@@ -26,6 +28,7 @@ export class RunClock {
     this.duration = duration
     this.time = 0
     this.playing = false
+    this.live = false
     this.tell()
   }
 
@@ -70,7 +73,8 @@ export class RunClock {
     // A hidden tab stops the frames: do not jump ahead when it comes back.
     const passed = this.last === 0 ? 0 : Math.min(now - this.last, 100)
     this.last = now
-    this.time += passed * this.speed
+    const hurry = this.live ? Math.min(12, Math.max(1, (this.duration - this.time) / 1200)) : 1
+    this.time += passed * this.speed * hurry
     if (this.time >= this.duration) {
       this.time = this.duration
       this.playing = false

@@ -6,7 +6,7 @@ import { functionsIn, parentOf, type Target } from '../../model/target'
 import { clock, useRun } from '../../model/run'
 import { useWorkspace } from '../../model/workspace'
 import { IconButton } from '../../ui/Button'
-import { useReducedMotion } from '../../ui/hooks'
+import { useKeys, useReducedMotion } from '../../ui/hooks'
 import { HoverCard } from './HoverCard'
 import { sceneData, sceneFocus } from './scene'
 import './map.css'
@@ -68,12 +68,12 @@ export default function MapView() {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const turn = TURNS[event.key]
-    if (turn) scene.current?.turn(...turn)
-    else if (event.key === '+' || event.key === '=') scene.current?.zoom(0.82)
-    else if (event.key === '-') scene.current?.zoom(1.22)
-    else return
+    if (!turn) return
+    scene.current?.turn(...turn)
     event.preventDefault()
   }
+  const zoom = (factor: number) => () => scene.current?.zoom(factor)
+  useKeys({ '+': zoom(0.82), '=': zoom(0.82), '-': zoom(1.22), '0': () => scene.current?.lookAt(null, true) })
 
   if (failed) {
     return (
@@ -88,7 +88,7 @@ export default function MapView() {
       <div className="map-canvas" ref={box} tabIndex={0} role="group" aria-label="3D map. Arrow keys turn it, plus and minus zoom." />
       {!layout && <p className="map-wait" role="status">Placing {graph.functions.length.toLocaleString('en')} functions…</p>}
       {hover && <HoverCard graph={graph} pick={hover} />}
-      <div className="map-tools">
+      <div className="stage-tools">
         <IconButton icon="plus" name="Zoom in" keys="+" onClick={() => scene.current?.zoom(0.75)} />
         <IconButton icon="minus" name="Zoom out" keys="-" onClick={() => scene.current?.zoom(1.33)} />
         <IconButton icon="fit" name="Show everything" keys="0" onClick={() => scene.current?.lookAt(null, true)} />

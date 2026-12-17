@@ -189,3 +189,48 @@ button.inspector-row:hover {
   color: var(--text-3);
   font-size: 11.5px;
 }
+.inspector-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 16px 0;
+}
+.inspector-edit {
+  display: grid;
+  gap: 10px;
+  padding: 4px 16px 0;
+}
+.inspector-edit label,
+.inspector-move {
+  display: grid;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: var(--size-s);
+}
+.inspector-edit .field,
+.inspector-move .field {
+  color: var(--text);
+  font-size: var(--size-m);
+}
+.inspector-edit textarea {
+  height: auto;
+  padding: 7px 10px;
+  resize: vertical;
+}
+.inspector-edit div {
+  display: flex;
+  gap: 4px;
+}
+.inspector-move {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 16px 0;
+}
+.inspector-move option {
+  background: var(--raised);
+}
+.inspector [role='alert'] {
+  color: var(--danger);
+}

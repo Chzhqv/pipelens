@@ -1,10 +1,11 @@
 /** Which run to show: a trace from a function, or one of the recordings. */
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { reach } from '../../model/graph'
 import { useRun } from '../../model/run'
 import { useWorkspace } from '../../model/workspace'
 import { isActive } from '../../shared/api/recordingTypes'
 import type { Recording } from '../../shared/api/types.gen'
-import { ago, duration } from '../../shared/format'
+import { ago, duration, plural } from '../../shared/format'
 import { Button, IconButton } from '../../ui/Button'
 
 const ENDED: Partial<Record<Recording['status'], string>> = {
@@ -21,7 +22,15 @@ export function RunPicker({ onRecord }: { onRecord: () => void }) {
   const id = useId()
 
   const chosen = target.kind === 'function' ? starts.find((s) => s.function === graph.functions[target.index].id) : undefined
-  const entries = starts.filter((s) => s.reasons.length > 0 && s !== chosen)
+  // The entry points, the ones that lead through most of the code first.
+  const entries = useMemo(
+    () =>
+      starts
+        .filter((s) => s.reasons.length > 0)
+        .map((s) => ({ ...s, reach: reach(graph, graph.functionById.get(s.function) ?? -1) }))
+        .sort((a, b) => b.reach - a.reach),
+    [graph, starts],
+  ).filter((s) => s.function !== chosen?.function)
   const hide = () => menu.current?.hidePopover?.()
   const pick = (act: () => Promise<void>) => {
     hide()
@@ -45,7 +54,7 @@ export function RunPicker({ onRecord }: { onRecord: () => void }) {
               return (
                 <li key={s.function}>
                   <button type="button" onClick={() => pick(() => trace(s.function, f?.name ?? s.label))}>
-                    <code>{f?.name ?? s.label}</code><span>{s === chosen ? 'the chosen function' : s.reasons[0]}</span>
+                    <code>{f?.name ?? s.label}</code><span>{s === chosen ? 'the chosen function' : `${'reach' in s ? `${plural(s.reach as number, 'function')}, ` : ''}${s.reasons[0]}`}</span>
                   </button>
                 </li>
               )

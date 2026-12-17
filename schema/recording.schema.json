@@ -38,6 +38,50 @@
       "title": "ExternalCallSeen",
       "type": "object"
     },
+    "LiveEvents": {
+      "description": "What is new in a recording since the last time somebody asked, also while the program runs.\n\nSeen live, repeats are not joined and `n`, `call` and `parent` are numbers of the live view only.",
+      "properties": {
+        "status": {
+          "enum": [
+            "building",
+            "running",
+            "finished",
+            "timeout",
+            "stopped",
+            "failed",
+            "limit",
+            "build_failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "Opaque. Pass it back as 'after' to get only what is new.",
+          "title": "Cursor",
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/RecordedEvent"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "more": {
+          "description": "True when there is more to read right now.",
+          "title": "More",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "status",
+        "cursor",
+        "events",
+        "more"
+      ],
+      "title": "LiveEvents",
+      "type": "object"
+    },
     "MissedCall": {
       "description": "A real call that the map does not have.",
       "properties": {

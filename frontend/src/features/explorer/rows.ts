@@ -1,5 +1,6 @@
 /** The explorer's tree as a flat list of rows. Pure, so it is easy to test. */
 import type { Graph } from '../../model/graph'
+import { findByName } from '../../model/search'
 import type { Target } from '../../model/target'
 import { splitPath } from '../../shared/format'
 
@@ -37,19 +38,11 @@ export function treeRows(graph: Graph, open: ReadonlySet<string>): Row[] {
   return rows
 }
 
-/** Files and functions whose name holds every word typed, best first. */
-export function foundRows(graph: Graph, text: string): Row[] {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const found: Array<Row & { score: number }> = []
-  const test = (name: string) => (words.every((w) => name.toLowerCase().includes(w)) ? name.length + (name.toLowerCase().startsWith(words[0]) ? 0 : 100) : -1)
-  graph.files.forEach((file, i) => {
-    const score = file.part < 0 ? -1 : test(file.path)
-    const [folder, name] = splitPath(file.path)
-    if (score >= 0) found.push({ key: `file${i}`, target: { kind: 'file', index: i }, level: 1, name, detail: folder, open: null, score })
+/** Files and functions with that name, as one flat list. */
+export const foundRows = (graph: Graph, text: string): Row[] =>
+  findByName(graph, text, MOST_FOUND, false).map((target) => {
+    const path = graph.files[target.kind === 'file' ? target.index : graph.functions[target.index].file].path
+    const [folder, name] = splitPath(path)
+    const isFile = target.kind === 'file'
+    return { key: keyOf(target), target, level: 1, name: isFile ? name : graph.functions[target.index].name, detail: isFile ? folder : name, open: null }
   })
-  graph.functions.forEach((f, i) => {
-    const score = graph.partOf[i] < 0 ? -1 : test(f.name)
-    if (score >= 0) found.push({ key: `function${i}`, target: { kind: 'function', index: i }, level: 1, name: f.name, detail: splitPath(graph.files[f.file].path)[1], open: null, score })
-  })
-  return found.sort((a, b) => a.score - b.score).slice(0, MOST_FOUND)
-}

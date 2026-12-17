@@ -1,5 +1,6 @@
 import { type Graph } from '../../model/graph'
 import { languageName, plural, splitPath } from '../../shared/format'
+import { MoveFile } from './PartEdits'
 import { FunctionRow, Section, ShortList, SourceCode } from './pieces'
 
 export function FileDetails({ graph, index }: { graph: Graph; index: number }) {
@@ -13,6 +14,7 @@ export function FileDetails({ graph, index }: { graph: Graph; index: number }) {
         <h2>{name}</h2>
         <p>{languageName(language)}{folder && `, in ${folder}`}</p>
       </header>
+      <MoveFile graph={graph} index={index} />
       <Section title="Functions" count={functions.length}>
         {functions.length === 0 && <p className="inspector-note">This file has no functions and no code of its own.</p>}
         <ShortList items={functions} first={12}>

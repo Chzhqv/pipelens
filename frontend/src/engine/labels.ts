@@ -72,7 +72,7 @@ export class Labels {
       const at = new Vector3().fromArray(this.data.nodes, node * 3)
       return this.measure({ element, at, lift: this.data.sizes[node], priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node })
     })
-    this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.named.length > 0 && i !== focus.ball))
+    this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.balls[i] < 0.4))
   }
 
   place(camera: Camera, width: number, height: number, scale: number) {

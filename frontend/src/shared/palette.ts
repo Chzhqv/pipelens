@@ -19,8 +19,13 @@ export function oklch(lightness: number, chroma: number, hue: number): Rgb {
   return [channel(linear[0]), channel(linear[1]), channel(linear[2])]
 }
 
-const HUES = [235, 165, 300, 200, 130, 265, 340, 185, 320, 145, 250, 215, 285, 155, 355]
-const GREY: Rgb = oklch(0.66, 0.006, 90)
+/**
+ * Lightness and hue of each slot. Neighbours differ in both, also for people who see fewer colours (checked: at least
+ * 9.4 apart for red-green blindness, 19 otherwise). Nobody can tell more than about eight tints apart by heart, so they
+ * repeat after that, and a part's name always stands next to its tint.
+ */
+const SLOTS: Array<[number, number]> = [[0.695, 230], [0.57, 320], [0.695, 145], [0.57, 275], [0.69, 180], [0.59, 345], [0.695, 125], [0.55, 295]]
+const GREY: Rgb = oklch(0.62, 0.006, 90)
 
 export const SIGNAL: Rgb = [0.953, 0.78, 0.482] // --signal
 export const DANGER: Rgb = [0.898, 0.525, 0.478] // --danger
@@ -28,7 +33,8 @@ export const DANGER: Rgb = [0.898, 0.525, 0.478] // --danger
 /** The tint of part number `index`. Tests and tooling stay grey, so the product's own code stands out. */
 export function partTint(index: number, kind: string): Rgb {
   if (kind !== 'code' || index < 0) return GREY
-  return oklch(0.76, 0.078, HUES[index % HUES.length])
+  const [lightness, hue] = SLOTS[index % SLOTS.length]
+  return oklch(lightness, 0.104, hue)
 }
 
 export const cssColor = (color: Rgb, alpha = 1) =>

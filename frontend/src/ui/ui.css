@@ -251,3 +251,12 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.stage-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

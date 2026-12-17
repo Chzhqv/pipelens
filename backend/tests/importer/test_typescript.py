@@ -561,7 +561,7 @@ def test_import_view_language_values():
 # --------------------------------------------------------------------------- snapshots
 
 
-FRONTEND_MAP = REPO_ROOT / "frontend" / "src" / "importer" / "fixtures" / "support_bot_ts.map.json"
+FRONTEND_MAP = REPO_ROOT / "frontend" / "src" / "classic" / "importer" / "fixtures" / "support_bot_ts.map.json"
 
 
 def frontend_map_json() -> str:

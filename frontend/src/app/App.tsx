@@ -1,8 +1,10 @@
 /** The application: home, or one open project. Keeps the address bar and the open project in step. */
 import { useEffect } from 'react'
+import { findTarget, nameTarget } from '../model/names'
 import { useRun } from '../model/run'
 import { useWorkspace } from '../model/workspace'
-import { findTarget, nameTarget, readRoute, writeRoute } from './route'
+import { readRoute, writeRoute } from './route'
+import { Home } from '../features/home/Home'
 import { Workspace } from './Workspace'
 import '../ui/tokens.css'
 import '../ui/ui.css'
@@ -46,5 +48,5 @@ function useAddress() {
 export default function App() {
   useAddress()
   const importId = useWorkspace((s) => s.importId)
-  return <div className="pl app">{importId ? <Workspace /> : null}</div>
+  return <div className="pl app">{importId ? <Workspace /> : <Home />}</div>
 }

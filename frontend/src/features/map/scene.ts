@@ -28,9 +28,20 @@ export function sceneData(graph: Graph, layout: Layout): SceneData {
   }
 }
 
+const FAR = 0.22
+const QUIET = 0.45
+
 export function sceneFocus(graph: Graph, target: Target, script: RunScript | null): SceneFocus {
-  const focus = script && target.kind === 'project' ? focusOnRun(graph, script.steps) : focusOn(graph, target)
+  const onRun = script !== null && target.kind === 'project'
+  const focus = onRun ? focusOnRun(graph, script.steps) : focusOn(graph, target)
+  const balls = Float32Array.from(graph.parts, (part) => (target.kind !== 'project' || onRun ? FAR : part.kind === 'code' ? 1 : QUIET))
+  if (onRun) for (const step of script.steps) balls[graph.partOf[step.node]] = 0.9
   let part: Target = target
   while (part.kind === 'function' || part.kind === 'file') part = parentOf(graph, part)
-  return { ...focus, selected: target.kind === 'function' ? target.index : -1, ball: part.kind === 'part' ? part.index : -1 }
+  if (part.kind === 'part') balls[part.index] = 0.9
+  if (part.kind === 'link') {
+    const { source, target: end } = graph.partLinks[part.index]
+    for (const key of [source, end]) balls[graph.partByKey.get(key)!] = 0.75
+  }
+  return { ...focus, selected: target.kind === 'function' ? target.index : -1, balls }
 }

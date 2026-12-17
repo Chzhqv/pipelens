@@ -17,7 +17,7 @@ from pipelens.api.imports import ImportListItem
 from pipelens.architecture.graph import ProjectGraph
 from pipelens.architecture.models import Architecture
 from pipelens.importer.tour import Tour, TourStart
-from pipelens.recording.format import MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording
+from pipelens.recording.format import LiveEvents, MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording
 from pipelens.runner.events import RunEventMessage
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -65,7 +65,7 @@ def build_schemas() -> dict[str, str]:
     # One file for recorded runs: Recording is the root; the tour and overlay models ride along in $defs.
     recording = Recording.model_json_schema()
     defs = recording.setdefault("$defs", {})
-    for model in (RecordedEvent, RecordedTour, RecordedStop, Overlay, MissedCall):
+    for model in (RecordedEvent, RecordedTour, RecordedStop, Overlay, MissedCall, LiveEvents):
         schema = model.model_json_schema()
         defs.update(schema.pop("$defs", {}))
         defs[model.__name__] = schema

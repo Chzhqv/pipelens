@@ -577,7 +577,7 @@ def test_cargo_toml_reads_stay_inside(tmp_path):
     assert roots(graph) == {"src/main.rs:main": ["main() function"]}  # Cargo's defaults, no manifest read
 
 
-FRONTEND_MAP = REPO_ROOT / "frontend" / "src" / "importer" / "fixtures" / "support_bot_rs.map.json"
+FRONTEND_MAP = REPO_ROOT / "frontend" / "src" / "classic" / "importer" / "fixtures" / "support_bot_rs.map.json"
 
 
 def frontend_map_json() -> str:

@@ -49,6 +49,10 @@
   --danger-soft: rgb(229 134 122 / 0.13);
   --select: #f2f1ee;
 
+  /* Amounts in charts: one hue, the stronger the more it matters */
+  --data-strong: #a9bfdb;
+  --data-soft: #5f6b7c;
+
   /* Code */
   --code-word: #b9a7d6;
   --code-text: #a8c3a0;

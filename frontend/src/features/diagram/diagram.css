@@ -1,0 +1,121 @@
+.diagram,
+.diagram svg:not(.icon) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.diagram svg:not(.icon) {
+  cursor: grab;
+  touch-action: none;
+}
+.diagram svg:not(.icon):active {
+  cursor: grabbing;
+}
+.diagram marker path {
+  fill: context-stroke;
+}
+.box {
+  cursor: pointer;
+  transition: opacity var(--calm);
+  --energy: 0;
+}
+.box rect:first-child {
+  fill: color-mix(in oklab, var(--surface), var(--signal) calc(var(--energy) * 34%));
+  stroke: color-mix(in oklab, rgb(255 255 255 / 0.1), var(--signal) calc(var(--energy) * 100%));
+  transition: fill var(--quick), stroke var(--quick);
+}
+.has-run .box rect:first-child {
+  transition: none;
+}
+.box:hover rect:first-child {
+  fill: var(--hover);
+}
+.box.is-chosen rect:first-child {
+  stroke: var(--select);
+  stroke-width: 1.5;
+}
+.box:focus-visible {
+  outline: none;
+}
+.box:focus-visible rect:first-child {
+  stroke: var(--select);
+  stroke-width: 2.5;
+}
+.box-tint {
+  fill: var(--tint);
+}
+.box-name {
+  fill: var(--text);
+  font: 500 13px var(--sans);
+}
+.box-detail {
+  fill: var(--text-3);
+  font: 11.5px var(--sans);
+}
+.box.is-around rect:first-child {
+  stroke-dasharray: 3 3;
+}
+.box.is-dim {
+  opacity: 0.34;
+}
+.arrow {
+  transition: opacity var(--calm);
+}
+.arrow[role='button'] {
+  cursor: pointer;
+}
+.arrow-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+}
+.arrow-line {
+  --heat: 0;
+  fill: none;
+  pointer-events: none;
+  stroke: color-mix(in oklab, rgb(255 255 255 / 0.2), var(--signal) calc(var(--heat) * 100%));
+}
+.arrow:hover .arrow-line,
+.arrow.is-on .arrow-line {
+  stroke: color-mix(in oklab, rgb(255 255 255 / 0.62), var(--signal) calc(var(--heat) * 100%));
+}
+.arrow.is-import .arrow-line {
+  stroke-dasharray: 4 4;
+}
+.arrow.is-dim {
+  opacity: 0.22;
+}
+.arrow:focus-visible {
+  outline: none;
+}
+.arrow:focus-visible .arrow-line {
+  stroke: var(--select);
+}
+.arrow text {
+  fill: var(--text);
+  font: 11px var(--sans);
+  paint-order: stroke;
+  stroke: var(--stage);
+  stroke-width: 4px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.diagram-dots circle {
+  fill: var(--signal);
+  pointer-events: none;
+}
+.diagram-where {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-3);
+  font-size: var(--size-s);
+  pointer-events: none;
+}
+.diagram-where button {
+  pointer-events: auto;
+}

@@ -114,7 +114,10 @@ export const useRun = create<RunState>((set, get) => {
           if (news.events.length > 0) {
             const script = scriptOfEvents(graph, events)
             const { player } = get()
-            if (!player && script.steps.length > 0) load(recording.id, recording.command, script, true)
+            if (!player && script.steps.length > 0) {
+              load(recording.id, recording.command, script, true)
+              clock.live = true
+            }
             else if (player) {
               player.extend(script)
               set({ script })
@@ -130,6 +133,7 @@ export const useRun = create<RunState>((set, get) => {
         }
         await wait(LIVE_MS)
       }
+      clock.live = false
       set({ live: false })
       await get().loadLists()
     },

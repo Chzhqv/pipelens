@@ -1,6 +1,7 @@
 import { type Graph, functionsOfPart } from '../../model/graph'
 import { useWorkspace } from '../../model/workspace'
 import { plural, splitPath } from '../../shared/format'
+import { PartEdits } from './PartEdits'
 import { FunctionRow, Section, ShortList } from './pieces'
 
 function LinkRows({ graph, title, links, end }: { graph: Graph; title: string; links: number[]; end: 'source' | 'target' }) {
@@ -39,6 +40,7 @@ export function PartDetails({ graph, index }: { graph: Graph; index: number }) {
         <p>{plural(part.counts.files, 'file')}, {plural(part.counts.functions, 'function')}{part.counts.classes > 0 && `, ${plural(part.counts.classes, 'class', 'classes')}`}</p>
         {part.summary && <p className="inspector-text">{part.summary}</p>}
       </header>
+      <PartEdits graph={graph} index={index} />
       <LinkRows graph={graph} title="Uses" links={strongest('source')} end="target" />
       <LinkRows graph={graph} title="Used by" links={strongest('target')} end="source" />
       <Section title="Most linked functions">

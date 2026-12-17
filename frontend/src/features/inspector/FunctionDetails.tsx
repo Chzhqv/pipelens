@@ -1,11 +1,14 @@
 import { type Graph, linksOf } from '../../model/graph'
+import { useRun } from '../../model/run'
 import { plural } from '../../shared/format'
+import { Button } from '../../ui/Button'
 import { FunctionRow, Section, ShortList, SourceCode } from './pieces'
 
 const KINDS = { function: 'Function', method: 'Method', module: 'Code outside functions' }
 
 export function FunctionDetails({ graph, index }: { graph: Graph; index: number }) {
   const f = graph.functions[index]
+  const canTrace = useRun((s) => s.starts.some((start) => start.function === f.id))
   const { links } = graph
   const outgoing = [...linksOf(graph.outgoing, index)]
   const incoming = [...linksOf(graph.incoming, index)]
@@ -17,6 +20,7 @@ export function FunctionDetails({ graph, index }: { graph: Graph; index: number 
         <p>{KINDS[f.kind]}, {graph.files[f.file].path}:{f.line}{f.entry && <b>entry point</b>}</p>
         {f.doc && <p className="inspector-text">{f.doc}</p>}
       </header>
+      {canTrace && outgoing.length > 0 && <div className="inspector-acts"><Button look="solid" icon="trace" onClick={() => void useRun.getState().trace(f.id, f.name)}>Trace from here</Button></div>}
       {incoming.length > 0 && (
         <Section title="Called by" count={incoming.length}>
           <ShortList items={incoming}>

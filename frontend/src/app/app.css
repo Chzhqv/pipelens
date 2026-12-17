@@ -65,3 +65,22 @@
   color: var(--text-3);
   text-align: center;
 }
+
+.topbar-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.topbar-search {
+  color: var(--text-3);
+}
+.help h2 {
+  padding-bottom: 12px;
+  font: 500 16px / 22px var(--sans);
+}
+.help dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  color: var(--text-2);
+}

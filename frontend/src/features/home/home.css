@@ -1,0 +1,139 @@
+.home {
+  display: grid;
+  gap: 34px;
+  align-content: start;
+  width: min(760px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  padding: 12vh 24px 60px;
+  overflow-y: auto;
+}
+.home h1 {
+  font: 600 26px / 34px var(--sans);
+  letter-spacing: -0.01em;
+}
+.home header p {
+  color: var(--text-2);
+  font-size: var(--size-l);
+}
+.home h2 {
+  padding: 0 0 8px;
+  font: 500 var(--size-m) / 18px var(--sans);
+}
+.add {
+  display: grid;
+  gap: 10px;
+}
+.add-line {
+  display: flex;
+  gap: 8px;
+}
+.add-line .field {
+  height: 38px;
+  padding: 0 14px;
+  background: rgb(255 255 255 / 0.06);
+  font: 13px var(--mono);
+}
+.add-line .button {
+  height: 38px;
+  padding: 0 18px;
+}
+.add-choice {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 9px;
+  align-items: start;
+  color: var(--text-2);
+}
+.add-choice input {
+  margin: 2px 0 0;
+  accent-color: var(--text);
+}
+.add-note,
+.home-none {
+  color: var(--text-3);
+}
+.add-steps {
+  display: flex;
+  gap: 22px;
+  color: var(--text-3);
+}
+.add-steps li::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  opacity: 0.5;
+}
+.add-steps .is-done {
+  color: var(--text-2);
+}
+.add-steps .is-done::before {
+  background: var(--text);
+  opacity: 1;
+}
+.add-steps .is-now {
+  color: var(--text);
+}
+.add-steps .is-now::before {
+  background: var(--signal);
+  opacity: 1;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-steps .is-now::before {
+    animation: none;
+  }
+}
+.home section li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.home section li > :first-child {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 16px;
+  min-width: 0;
+  margin: 0 -10px;
+  padding: 11px 10px;
+  border-radius: var(--radius-m);
+  color: var(--text-3);
+  text-decoration: none;
+}
+.home section li a:hover {
+  background: rgb(255 255 255 / 0.035);
+}
+.home section strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.home section li span {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--text-2);
+}
+.home section li small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font: 11.5px / 18px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home section time {
+  grid-column: 2;
+  grid-row: 1;
+}
+.home .is-off strong {
+  color: var(--text-2);
+}

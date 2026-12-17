@@ -136,3 +136,10 @@ export function findLink(graph: Graph, from: number, to: number): number {
 
 /** "BoardStore.append" → "append", for tight places. */
 export const shortName = (name: string) => name.split(/\.|::/).at(-1) || name
+
+/** How many functions can be reached from a function by calls, itself included. */
+export function reach(graph: Graph, from: number): number {
+  const seen = new Set([from])
+  for (const f of seen) for (const link of linksOf(graph.outgoing, f)) seen.add(graph.links.to[link])
+  return seen.size
+}

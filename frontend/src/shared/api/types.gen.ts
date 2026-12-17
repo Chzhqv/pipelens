@@ -746,6 +746,26 @@ export interface ExternalCallSeen {
   thread?: number;
 }
 /**
+ * What is new in a recording since the last time somebody asked, also while the program runs.
+ *
+ * Seen live, repeats are not joined and `n`, `call` and `parent` are numbers of the live view only.
+ *
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "LiveEvents".
+ */
+export interface LiveEvents {
+  status: "building" | "running" | "finished" | "timeout" | "stopped" | "failed" | "limit" | "build_failed";
+  /**
+   * Opaque. Pass it back as 'after' to get only what is new.
+   */
+  cursor: string;
+  events: RecordedEvent[];
+  /**
+   * True when there is more to read right now.
+   */
+  more: boolean;
+}
+/**
  * A real call that the map does not have.
  *
  * This interface was referenced by `Recording`'s JSON-Schema

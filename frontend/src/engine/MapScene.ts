@@ -150,10 +150,9 @@ export class MapScene {
       if (ball >= 0) inside[ball] = Math.max(inside[ball], e)
     })
     this.data.balls.forEach((ball, i) => {
-      const looked = this.focus && this.focus.ball >= 0
-      const base = ball.quiet ? 0.45 : 1
+      const base = this.focus?.balls[i] ?? (ball.quiet ? 0.45 : 1)
       const hovered = this.hover?.kind === 'ball' && this.hover.index === i ? 0.7 : 0
-      this.shells.set(i, (looked ? (i === this.focus!.ball ? 0.9 : 0.22) : base) + hovered, Math.max(0, inside[i] - 0.2) * 0.6)
+      this.shells.set(i, base + hovered, Math.max(0, inside[i] - 0.2) * 0.6)
     })
   }
 

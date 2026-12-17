@@ -1,6 +1,7 @@
 /** Shown when nothing is chosen: where to start reading. */
 import type { Graph } from '../../model/graph'
 import { plural } from '../../shared/format'
+import { EditedParts } from './PartEdits'
 import { FunctionRow, Section, ShortList } from './pieces'
 
 export function ProjectDetails({ graph }: { graph: Graph }) {
@@ -17,6 +18,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
         <p>{plural(graph.parts.filter((p) => p.kind === 'code').length, 'part')}, {plural(coverage.files, 'file')}, {plural(coverage.functions, 'function')}</p>
         <p className="inspector-text">{Math.round((known / Math.max(1, coverage.calls)) * 100)}% of the {coverage.calls.toLocaleString('en')} calls are understood. The other {coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.</p>
       </header>
+      <EditedParts graph={graph} />
       {entries.length > 0 && (
         <Section title="Where it starts" count={entries.length}>
           <ShortList items={entries}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={graph.files[graph.functions[f].file].path} />}</ShortList>

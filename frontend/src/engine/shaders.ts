@@ -46,7 +46,8 @@ export const bodyFragment = /* glsl */ `
     if (cover < 0.02) discard;
     float bulge = sqrt(max(0.0, 1.0 - r * r));
     float light = 0.5 + 0.5 * dot(normalize(vec3(p.x, -p.y, bulge)), normalize(vec3(-0.45, 0.65, 0.62)));
-    vec3 color = vTint * (0.42 + 0.66 * light);
+    vec3 calm = mix(vTint, vec3(dot(vTint, vec3(0.3, 0.59, 0.11))), 0.3);
+    vec3 color = calm * (0.46 + 0.66 * light);
     color = mix(color, uSignal * (0.72 + 0.42 * light), smoothstep(0.0, 0.75, vState.r));
     color = mix(color, vec3(0.97), smoothstep(0.78, 1.0, vState.r) * 0.5);
     float seen = clamp(max(vState.g * vNear, 0.16) + vState.r, 0.0, 1.0);

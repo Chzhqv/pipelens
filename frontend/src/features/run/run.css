@@ -160,7 +160,7 @@
   color: var(--danger);
 }
 
-.run-menu {
+.pl.run-menu {
   position: fixed;
   inset: auto;
   width: 560px;

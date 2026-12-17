@@ -30,8 +30,8 @@ export interface SceneFocus {
   named: number[]
   /** Node with a ring around it, or -1. */
   selected: number
-  /** Ball that is looked at, or -1. */
-  ball: number
+  /** Visibility of each ball's shell and name, 0 to 1. */
+  balls: Float32Array
 }
 
 export interface ScenePulse {

@@ -79,8 +79,12 @@ export function drawNow(context: CanvasRenderingContext2D, size: { width: number
     const left = Math.max(0, xOf(span.start, view, width))
     const right = Math.min(width, xOf(Math.min(span.end, time), view, width))
     if (right <= 0 || left >= width) continue
-    context.fillStyle = 'rgb(243 199 123 / 0.3)'
-    context.fillRect(left, RULER + span.depth * ROW - scroll + GAP, Math.max(1, right - left - GAP), ROW - 2 * GAP)
+    const y = RULER + span.depth * ROW - scroll
+    const wide = Math.max(1, right - left - GAP)
+    context.fillStyle = 'rgb(243 199 123 / 0.2)'
+    context.fillRect(left, y + GAP, wide, ROW - 2 * GAP)
+    context.fillStyle = '#f3c77b'
+    context.fillRect(left, y + ROW - GAP - 2, wide, 2)
   }
   context.restore()
   if (hover !== null) {

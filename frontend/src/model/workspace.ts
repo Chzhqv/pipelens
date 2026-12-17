@@ -1,10 +1,11 @@
 /** The open project: its graph, its layout, and what the person looks at. */
 import { create } from 'zustand'
 import { ApiError } from '../shared/api/client'
-import { getGraph } from '../shared/api/graph'
+import { type Architecture, getGraph, putEdits } from '../shared/api/graph'
 import { buildGraph, type Graph } from './graph'
 import type { Layout } from './layout'
 import { layoutOf } from './layoutClient'
+import { findTarget, nameTarget } from './names'
 import { PROJECT, sameTarget, type Target } from './target'
 
 export type View = 'map' | 'diagram' | 'overview'
@@ -24,6 +25,8 @@ interface Workspace {
   look: (target: Target) => void
   back: () => void
   show: (view: View) => void
+  /** Save the person's changes to the parts. They are kept on the server and survive a new import. */
+  edit: (edits: Architecture['edits']) => Promise<void>
 }
 
 const CLOSED = { importId: null, status: 'empty', error: null, graph: null, layout: null, target: PROJECT, history: [] } as const
@@ -63,4 +66,12 @@ export const useWorkspace = create<Workspace>((set, get) => ({
     if (history.length) set({ target: history.at(-1)!, history: history.slice(0, -1) })
   },
   show: (view) => set({ view }),
+  edit: async (edits) => {
+    const { importId, graph: before, target } = get()
+    if (!importId || !before) return
+    await putEdits(importId, edits)
+    const graph = buildGraph(await getGraph(importId))
+    const layout = await layoutOf(graph)
+    if (get().importId === importId) set({ graph, layout, history: [], target: findTarget(graph, nameTarget(before, target)) })
+  },
 }))
