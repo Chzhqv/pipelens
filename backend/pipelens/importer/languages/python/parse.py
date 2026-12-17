@@ -21,8 +21,10 @@ from typing import TYPE_CHECKING
 
 from pipelens.importer.facts import CallSite, ClassFact, ExternalCall, FunctionFact, ImportNote, ModuleFact
 from pipelens.importer.languages.base import ParsedProject
+from pipelens.importer.languages.python.choices import python_choices
 from pipelens.importer.languages.python.detect import literal_kwargs, match_call
 from pipelens.importer.languages.python.roots import ImportRoots, module_name
+from pipelens.importer.languages.python.routes import RouteTable, read_routes
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
@@ -32,11 +34,16 @@ MAX_TEXT_CHARS = 120
 NO_LINK = "?"  # put before an imported name that only looks like a project module, so it never gets an arrow
 
 
-def parse_python_file(project: FetchedProject, roots: ImportRoots, file: str, out: ParsedProject) -> None:
-    """Add the facts of one Python file to `out`. A file that cannot be parsed becomes a warning."""
+def parse_python_file(
+    project: FetchedProject, roots: ImportRoots, routes: RouteTable, file: str, out: ParsedProject
+) -> None:
+    """Add the facts of one Python file to `out`, and its web routes to `routes`. A file that cannot be parsed
+    becomes a warning."""
     tree = _parse_file(project, file, out.warnings)
     if tree is not None:
-        _ModuleParser(out, tree, file, module_name(project.module_path(file)), roots).run()
+        parser = _ModuleParser(out, tree, file, module_name(project.module_path(file)), roots)
+        parser.run()
+        read_routes(tree, file, parser.constants, parser.variable_name, routes)
 
 
 def read_scripts(project: FetchedProject) -> dict[str, str]:
@@ -290,7 +297,9 @@ class _ModuleParser:
             line=min(call.lineno for call in calls),
             end_line=max(call.end_lineno or call.lineno for call in calls),
         )
-        self._add_function(fact, list(walk_without_defs(self.tree.body)), scope)
+        nodes = list(walk_without_defs(self.tree.body))
+        fact.choices = python_choices(self.tree.body, nodes, _unparse)
+        self._add_function(fact, nodes, scope)
 
     # ---- classes and functions
 
@@ -340,7 +349,9 @@ class _ModuleParser:
             line=node.lineno,
             end_line=node.end_lineno or node.lineno,
         )
-        self._add_function(fact, list(walk_body(node)), scope)
+        nodes = list(walk_body(node))
+        fact.choices = python_choices(node.body, nodes, _unparse)
+        self._add_function(fact, nodes, scope)
 
     def _add_function(self, fact: FunctionFact, nodes: list[ast.AST], scope: _Scope) -> None:
         """Record the function, its calls, and its LLM/HTTP calls."""
@@ -442,6 +453,13 @@ class _ModuleParser:
     def _qualify_expr(self, node: ast.expr) -> str | None:
         base, attrs = split_callee(node)
         return self._qualify([base.id, *attrs]) if isinstance(base, ast.Name) else None
+
+    def variable_name(self, node: ast.expr) -> str | None:
+        """The dotted name of a module-level variable, also one from another file: "shop.api.router"."""
+        base, attrs = split_callee(node)
+        if not isinstance(base, ast.Name):
+            return None
+        return self._qualify([base.id, *attrs]) or ".".join([self.module, base.id, *attrs])
 
     # ---- variable types
 

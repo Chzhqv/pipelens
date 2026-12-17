@@ -14,6 +14,7 @@ from pipelens.importer.languages.python.detect import TABLE
 from pipelens.importer.languages.python.imports import python_file_imports
 from pipelens.importer.languages.python.parse import parse_python_file, read_scripts
 from pipelens.importer.languages.python.roots import ImportRoots
+from pipelens.importer.languages.python.routes import RouteTable
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
@@ -25,6 +26,7 @@ EXTENSIONS = frozenset({".py"})
 @dataclass
 class PythonManifests(Manifests):
     roots: ImportRoots = field(kw_only=True)  # where the project's files import from
+    routes: RouteTable = field(default_factory=RouteTable)  # filled while the files are parsed
 
 
 class PythonAdapter(BaseAdapter):
@@ -40,10 +42,10 @@ class PythonAdapter(BaseAdapter):
         return PythonManifests(scripts=read_scripts(project), roots=ImportRoots(project, files))
 
     def parse_file(self, project: FetchedProject, manifests: PythonManifests, file: str, out: ParsedProject) -> None:
-        parse_python_file(project, manifests.roots, file, out)
+        parse_python_file(project, manifests.roots, manifests.routes, file, out)
 
-    def entry_points(self, manifests: Manifests, out: ParsedProject, index: FunctionIndex) -> dict[str, list[str]]:
-        return entry.find_entry_points(manifests, out, index, is_python)
+    def entry_points(self, manifests: PythonManifests, out: ParsedProject, index: FunctionIndex) -> dict[str, list[str]]:
+        return entry.find_entry_points(manifests, manifests.routes, out, index, is_python)
 
     def is_public(self, function: FunctionFact) -> bool:
         return entry.is_public(function)

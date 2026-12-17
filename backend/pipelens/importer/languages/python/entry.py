@@ -16,6 +16,7 @@ from pipelens.importer.languages.base import Manifests, ParsedProject
 
 if TYPE_CHECKING:
     from pipelens.importer.graph import FunctionIndex
+    from pipelens.importer.languages.python.routes import RouteTable
 
 ROUTE_DECORATOR = re.compile(r"^[\w.]+\.(get|post|put|delete|patch|head|options|route|websocket|api_route)\(")
 COMMAND_DECORATOR = re.compile(r"^[\w.]+\.(command|group)(\(|$)")
@@ -24,7 +25,11 @@ CLI_FRAMEWORKS = {"click", "typer"}
 
 
 def find_entry_points(
-    manifests: Manifests, parsed: ParsedProject, index: FunctionIndex, is_python: Callable[[str], bool]
+    manifests: Manifests,
+    routes: RouteTable,
+    parsed: ParsedProject,
+    index: FunctionIndex,
+    is_python: Callable[[str], bool],
 ) -> dict[str, list[str]]:
     """Function id -> why it is an entry point. Only Python files are looked at."""
     roots: dict[str, list[str]] = {}
@@ -51,7 +56,8 @@ def find_entry_points(
             continue
         used = frameworks.get(function.module, set())
         if used & WEB_FRAMEWORKS and any(ROUTE_DECORATOR.match(d) for d in function.decorators):
-            add(function.id, "web route")
+            for reason in [f"web route {route}" for route in routes.of(function)] or ["web route"]:
+                add(function.id, reason)
         if used & CLI_FRAMEWORKS and any(COMMAND_DECORATOR.match(d) for d in function.decorators):
             add(function.id, "command line command")
         if function.kind == "function" and function.qualname == "main":

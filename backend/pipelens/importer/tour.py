@@ -2,7 +2,8 @@
 
 Nothing is run. A tour is built only from the stored FactGraph and the map flow,
 and it is a guess: every call in a function is shown in line order, whichever
-branch would really run. See plans "walkthrough, stage 1", sections 2 and 3.
+branch would really run, unless one task is asked for (`tasks.py`). See plans
+"walkthrough, stage 1", sections 2 and 3.
 
 Same input, same bytes: only lists and insertion-ordered dicts are used, and ties
 are broken by line, then by the order in the FactGraph.
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from pipelens.flow.schema import Flow, StepNode
 from pipelens.importer.facts import CallEdge, Confidence, ExternalCall, FactGraph, FunctionFact
+from pipelens.importer.tasks import Asked, TaskFinder, TaskPlan, TourTask
 
 MAX_STOPS = 400
 MAX_DEPTH = 40
@@ -56,16 +58,6 @@ class Tour(BaseModel):
     task: str | None = Field(default=None, description="Label of the one task that is shown; None for the whole tour.")
 
 
-class TourTask(BaseModel):
-    """One of the things an entry point can be asked to do: a branch that calls something on the map."""
-
-    id: str = Field(description="Opaque; the same for the same import.")
-    label: str = Field(description="e.g. 'post'; several labels are joined with ', '.")
-    function: str = Field(description="Id of the function that chooses.")
-    line: int = Field(description="Line of the branch.")
-    calls: list[str] = Field(description="Ids of the functions on the map called in this branch, in line order.")
-
-
 class TourStart(BaseModel):
     """A function a tour can start from."""
 
@@ -79,6 +71,10 @@ class TourStart(BaseModel):
 
 class UnknownStart(Exception):
     """The start is not a function of the graph (or has no box on the map)."""
+
+
+class UnknownTask(Exception):
+    """The start has no such task."""
 
 
 class _Cut(Exception):
@@ -103,14 +99,24 @@ def list_starts(graph: FactGraph, flow: Flow) -> list[TourStart]:
     return starts
 
 
-def build_tour(graph: FactGraph, flow: Flow, start: str) -> Tour:
-    """Walk the call graph depth first from `start`. Raises UnknownStart."""
+def build_tour(graph: FactGraph, flow: Flow, start: str, task: str | None = None) -> Tour:
+    """Walk the call graph depth first from `start`, all of it or only one task. Raises UnknownStart, UnknownTask."""
     index = _Index(graph, flow)
     if start not in index.functions or start not in index.box:
         raise UnknownStart(f"'{start}' is not a function of this map.")
-    walk = _Walk(index)
+    plan = index.finder.plan(start, task) if task is not None else None
+    if task is not None and plan is None:
+        raise UnknownTask(f"'{task}' is not a task of '{start}'.")
+    walk = _Walk(index, plan)
     cut = walk.run(index.functions[start])
-    return Tour(import_id=flow.meta.import_id or "", start=start, source="static", stops=walk.stops, cut=cut)
+    return Tour(
+        import_id=flow.meta.import_id or "",
+        start=start,
+        source="static",
+        stops=walk.stops,
+        cut=cut,
+        task=plan.task.label if plan else None,
+    )
 
 
 # --------------------------------------------------------------------------- internals
@@ -138,6 +144,17 @@ class _Index:
         for edge in flow.edges:
             if edge.kind == "calls":
                 self.edge_ids.setdefault((edge.source, edge.target), edge.id)
+        self._calls: dict[str, list[_Call]] = {}
+        self.finder = TaskFinder(self.functions, self.calls_on_map, {root.function for root in graph.roots})
+
+    def calls_in(self, function_id: str) -> list[_Call]:
+        if function_id not in self._calls:
+            self._calls[function_id] = _calls_in(self, function_id)
+        return self._calls[function_id]
+
+    def calls_on_map(self, function_id: str) -> list[tuple[int, str]]:
+        """(line, function called), in line order."""
+        return [(call.line, edge.callee) for call in self.calls_in(function_id) for edge in call.edges or []]
 
 
 @dataclass
@@ -175,8 +192,11 @@ def _calls_in(index: _Index, function_id: str) -> list[_Call]:
 
 
 class _Walk:
-    def __init__(self, index: _Index):
+    def __init__(self, index: _Index, plan: TaskPlan | None = None):
         self.index = index
+        self.plan = plan
+        self.left_out = 0  # calls that do not belong to the task
+        self.partial: set[str] = set()  # functions walked with calls left out somewhere below them
         self.stops: list[TourStop] = []
         self.walked: dict[str, int] = {}  # function id -> stop where it was first entered
         self.stack: list[_Frame] = []
@@ -184,6 +204,7 @@ class _Walk:
     def run(self, start: FunctionFact) -> str | None:
         box = self.index.box[start.id]
         doc = _first_line(start.docstring) or self.index.summary.get(box, "").strip()
+        asked = self.plan.start if self.plan else Asked()
         self.stack.append(_Frame(start, 1))
         self._add(
             kind="enter",
@@ -196,11 +217,11 @@ class _Walk:
             confidence="exact",
             option=None,
             seen_at=None,
-            text=_join(f"Start: {_code(start)}.", doc),
+            text=_join(f"Start: {_code(start)}.", doc, self._note(start, asked)),
         )
         self.walked[start.id] = 1
         try:
-            self._walk(start)
+            self._walk(start, asked)
         except _Cut as cut:
             return str(cut)
         return None
@@ -213,15 +234,28 @@ class _Walk:
         if len(self.stops) + extra + depth_after > MAX_STOPS:
             raise _Cut(f"The walkthrough stops after {MAX_STOPS} stops, so it does not show every call.")
 
-    def _walk(self, function: FunctionFact) -> None:
-        for call in _calls_in(self.index, function.id):
+    def _note(self, function: FunctionFact, asked: Asked) -> str:
+        """What this function's stop says about calls that are left out."""
+        if self.plan is None:
+            return ""
+        return self.plan.note(function, [call.line for call in self.index.calls_in(function.id)], asked)
+
+    def _walk(self, function: FunctionFact, asked: Asked) -> None:
+        for call in self.index.calls_in(function.id):
+            inside = asked
+            if self.plan is not None:
+                step = self.plan.step(function, call.line, asked)
+                inside = step.asked
+                if not step.shown:
+                    self.left_out += 1
+                    continue
             if call.external is not None:
                 self._external(function, call.external)
                 continue
             edges = call.edges or []
             for number, edge in enumerate(edges, 1):
                 option = (number, len(edges)) if len(edges) > 1 else None
-                self._call(function, edge, option)
+                self._call(function, edge, option, inside)
 
     def _external(self, function: FunctionFact, call: ExternalCall) -> None:
         self._room(1, self._depth())
@@ -240,13 +274,18 @@ class _Walk:
             text=f"{_code(function)} calls {_describe(call)}.",
         )
 
-    def _call(self, caller: FunctionFact, edge: CallEdge, option: tuple[int, int] | None) -> None:
+    def _call(self, caller: FunctionFact, edge: CallEdge, option: tuple[int, int] | None, asked: Asked) -> None:
         callee = self.index.functions[edge.callee]
         depth_after = self._depth() + 1
         if depth_after > MAX_DEPTH:
             raise _Cut(f"The walkthrough stops at call depth {MAX_DEPTH}, so it does not show every call.")
         running = next((frame for frame in self.stack if frame.function.id == callee.id), None)
         seen_at = running.entered_at if running else self.walked.get(callee.id)
+        if callee.id in self.partial and running is None:
+            if asked.labels:
+                self.left_out += 1  # shown before with calls left out, so whatever leads here again is partial too
+            else:
+                seen_at = None  # in the chosen branch everything is walked
         # An enter that is not walked needs its return right after it.
         self._room(2 if seen_at else 1, depth_after if not seen_at else self._depth())
         here, there = self.index.box[caller.id], self.index.box[callee.id]
@@ -260,7 +299,7 @@ class _Walk:
         elif seen_at:
             parts.append(f"Shown before at stop {seen_at}.")
         else:
-            parts.append(_first_line(callee.docstring))
+            parts += [_first_line(callee.docstring), self._note(callee, asked)]
         if option:
             parts.append(f"One of {option[1]} possible targets.")
         self.stack.append(_Frame(callee, len(self.stops) + 1))
@@ -280,7 +319,12 @@ class _Walk:
         try:
             if not seen_at:
                 self.walked[callee.id] = len(self.stops)
-                self._walk(callee)
+                before = self.left_out
+                self._walk(callee, asked)
+                if self.left_out > before:
+                    self.partial.add(callee.id)
+                else:
+                    self.partial.discard(callee.id)
         finally:
             # Also on a cut: every open call gets its return.
             self.stack.pop()
@@ -316,7 +360,15 @@ def _start(index: _Index, function: FunctionFact, reasons: list[str]) -> TourSta
         node_id=index.box[function.id],
         label=f"{_name(function)} ({function.file})",
         reasons=reasons,
+        tasks=index.finder.tasks(function.id),
+        route=next(filter(None, map(_route, reasons)), None),
     )
+
+
+def _route(reason: str) -> str | None:
+    """'web route GET /users' -> 'GET /users'; None for other reasons and for a route whose path is not known."""
+    route = reason.removeprefix("web route ")
+    return None if route == reason or route.endswith(" ?") else route
 
 
 def _name(function: FunctionFact) -> str:

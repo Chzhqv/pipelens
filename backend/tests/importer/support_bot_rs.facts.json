@@ -472,7 +472,36 @@
           "via": "name"
         }
       ],
-      "choices": []
+      "choices": [
+        {
+          "on": "category",
+          "line": 22,
+          "end_line": 24,
+          "branches": [
+            {
+              "labels": [
+                "Billing"
+              ],
+              "line": 22,
+              "end_line": 22
+            },
+            {
+              "labels": [
+                "Shipping"
+              ],
+              "line": 23,
+              "end_line": 23
+            },
+            {
+              "labels": [
+                "Other"
+              ],
+              "line": 24,
+              "end_line": 24
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "fn:rs:src/handlers/mod.rs:run",

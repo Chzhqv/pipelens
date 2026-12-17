@@ -292,7 +292,7 @@
     {
       "function": "fn:orders_api.get_order",
       "reasons": [
-        "web route"
+        "web route GET /orders/{order_id}"
       ]
     },
     {

@@ -19,7 +19,7 @@ from pipelens.importer.name import LlmComplete
 from pipelens.importer.pipeline import import_project, new_import_id
 from pipelens.importer.repo import ImportRecord, ImportRepo, ImportStatus
 from pipelens.importer.source import OutsideProject, read_lines, resolve_inside
-from pipelens.importer.tour import Tour, TourStart, UnknownStart, build_tour, list_starts
+from pipelens.importer.tour import Tour, TourStart, UnknownStart, UnknownTask, build_tour, list_starts
 from pipelens.store.db import Store
 
 MAX_SOURCE_LINES = 2_000
@@ -293,12 +293,19 @@ def get_tour_starts(import_id: str, request: Request) -> list[TourStart]:
 
 
 @router.get("/imports/{import_id}/tour", response_model=Tour)
-def get_tour(import_id: str, request: Request, start: str = Query(min_length=1)) -> Tour:
-    """The walkthrough from one function. Built from the stored facts on each request; nothing is run or saved."""
+def get_tour(
+    import_id: str,
+    request: Request,
+    start: str = Query(min_length=1),
+    task: str | None = Query(default=None, description="Id of one of the start's tasks: show only that one."),
+) -> Tour:
+    """The walkthrough from one function, or of one of its tasks.
+
+    Built from the stored facts on each request; nothing is run or saved."""
     flow, graph = _finished_map(request, import_id)
     try:
-        return build_tour(graph, flow, start)
-    except UnknownStart as exc:
+        return build_tour(graph, flow, start, task)
+    except (UnknownStart, UnknownTask) as exc:
         raise HTTPException(422, str(exc)) from None
 
 
