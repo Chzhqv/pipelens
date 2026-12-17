@@ -22,7 +22,9 @@ export default function DiagramView() {
   const graph = useWorkspace((s) => s.graph)!
   const target = useWorkspace((s) => s.target)
   const look = useWorkspace((s) => s.look)
-  const [inside, setInside] = useState<number | null>(null)
+  // By key: when the parts change, they get other numbers, and the open one may be gone.
+  const [openPart, setOpenPart] = useState<string | null>(null)
+  const inside = graph.partByKey.get(openPart ?? '') ?? null
   const drawing = useMemo(() => drawingOf(graph, inside), [graph, inside])
   const [placed, setPlaced] = useState<{ drawing: typeof drawing; at: Placed } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
@@ -75,7 +77,7 @@ export default function DiagramView() {
         {at && drawing.boxes.map((box, i) => {
           const { x, y, width, height } = at.boxes[i]
           const open = () => {
-            if (box.target.kind === 'part' && graph.filesOfPart[box.target.index].length > 0) setInside(box.target.index)
+            if (box.target.kind === 'part' && graph.filesOfPart[box.target.index].length > 0) setOpenPart(graph.parts[box.target.index].key)
             look(box.target)
           }
           return (
@@ -96,10 +98,10 @@ export default function DiagramView() {
       </svg>
       <div className="diagram-where">
         {inside === null ? (
-          <span>Callers stand above what they call. Double-click a part to see its files.</span>
+          <span>Callers stand above what they call. Double-click or Shift+Enter opens a part.</span>
         ) : (
           <>
-            <button type="button" className="button is-solid" onClick={() => setInside(null)}>All parts</button>
+            <button type="button" className="button is-solid" onClick={() => setOpenPart(null)}>All parts</button>
             <span>Files of {graph.parts[inside].name}{drawing.left > 0 && `, without ${drawing.left} that are linked the least`}</span>
           </>
         )}
