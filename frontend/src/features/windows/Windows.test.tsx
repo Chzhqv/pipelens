@@ -88,3 +88,54 @@ it('can be turned off with a key, and is off then for the next visit too', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Show the windows' }))
   expect(screen.getAllByRole('group')).toHaveLength(2)
 })
+
+it('keeps the wheel over a window for itself, and passes on what began on the stage', async () => {
+  look(0)
+  await screen.findByRole('button', { name: 'Go to load' })
+  const below = vi.fn()
+  document.body.addEventListener('wheel', below)
+  document.elementsFromPoint = () => [document.body]
+  const turn = (on: Element, more: WheelEventInit = {}) => {
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 60, ...more })
+    on.dispatchEvent(event)
+    return event
+  }
+  const code = screen.getByRole('group', { name: 'Code in part0' })
+  const zoomed = turn(code, { ctrlKey: true })
+  expect(zoomed.defaultPrevented).toBe(true) // or the browser zooms the page
+  expect(below.mock.calls.every(([event]) => event === zoomed)).toBe(true) // no copy for the map
+  document.body.removeEventListener('wheel', below)
+})
+
+it('scrolls through the whole function once the wheel turns over its code', async () => {
+  const lines = ['def start():', '    data = load(1)', ...Array.from({ length: 30 }, (_, i) => `    step(${i})`)]
+  CODE[1] = lines
+  useWorkspace.getState().graph!.functions[0].end_line = 32
+  look(0)
+  await waitFor(() => expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(2))
+  const code = document.querySelector<HTMLElement>('[data-code]')!
+  const shown = () => code.querySelectorAll('[data-row]').length
+  expect(shown()).toBeLessThan(12)
+  act(() => void code.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 60 })))
+  expect(shown()).toBe(32)
+  expect(code).toHaveAttribute('data-scroll')
+  look(1) // another call: a few lines around it again
+  await waitFor(() => expect(document.querySelector('[data-scroll]')).toBeNull())
+})
+
+it('beside a view the code stands in the order of the calls, also when a part comes twice', async () => {
+  cleanup()
+  close()
+  const graph = useWorkspace.getState().graph!
+  close = setStage({ boxes: graph.parts.map((_, index) => ({ target: { kind: 'part', index }, quiet: false, docked: true })), boxOf: [0, 1, 0], beside: true })
+  render(<Windows />)
+  expect(useStage.getState().beside).toEqual([])
+  await act(() => useRun.getState().trace('fn:start', 'start'))
+  act(() => clock.pause())
+  act(() => void useRun.setState({ step: 2 }))
+  const names = () => screen.getAllByRole('group', { name: /^Code in/ }).map((window) => window.getAttribute('aria-label'))
+  expect(names()).toEqual(['Code in part0', 'Code in part1', 'Code in part0'])
+  expect(useStage.getState().beside).toEqual([0, 1, 0])
+  act(toggleWindows)
+  expect(useStage.getState().beside).toEqual([])
+})

@@ -48,6 +48,7 @@
   min-height: 0;
 }
 .stage {
+  --beside: clamp(340px, 48cqw, 660px); /* the width of the code beside a view; measured by the view and by the windows */
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-l);

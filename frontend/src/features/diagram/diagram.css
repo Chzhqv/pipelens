@@ -1,11 +1,30 @@
+.diagram {
+  container-type: size;
+}
+/* While code is shown beside it, the drawing steps aside: no window ever lies over a box. */
+.diagram.has-beside .diagram-field {
+  right: calc(var(--beside) + 48px);
+}
+/* It fades out towards the code; the windows inside its boxes do the same. */
+.has-beside svg:not(.icon),
+.diagram.has-beside ~ .windows .windows-docked {
+  mask-image: linear-gradient(to left, transparent, black 36px);
+}
+@container (max-width: 759px) {
+  .diagram.has-beside .diagram-field {
+    right: 0;
+    bottom: 48%;
+  }
+}
 .diagram,
+.diagram-field,
 .diagram svg:not(.icon) {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
 .diagram svg:not(.icon) {
+  width: 100%;
+  height: 100%;
   cursor: grab;
   touch-action: none;
 }

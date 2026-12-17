@@ -35,7 +35,8 @@ interface RunState {
   /** What was looked at when the run started, or by going from call to call. While that is so, the stage follows the run. */
   seenWith: Target
   loadLists: () => Promise<void>
-  trace: (start: string, title: string) => Promise<void>
+  /** `task`: only that way through the code, and not every one. */
+  trace: (start: string, title: string, task?: string) => Promise<void>
   play: (recording: Recording) => Promise<void>
   watch: (recording: Recording) => Promise<void>
   stop: (recording: Recording) => Promise<void>
@@ -96,10 +97,10 @@ export const useRun = create<RunState>((set, get) => {
       if (useWorkspace.getState().importId === importId) set({ starts, recordings })
     },
 
-    trace: (start, title) =>
-      begin(start, title, async () => {
+    trace: (start, title, task) =>
+      begin(task ? `${start} ${task}` : start, title, async () => {
         const { graph, importId } = needProject()
-        return scriptOfTour(graph, await getTour(importId, start))
+        return scriptOfTour(graph, await getTour(importId, start, task))
       }, 'This trace could not be worked out.'),
 
     play: (recording) =>

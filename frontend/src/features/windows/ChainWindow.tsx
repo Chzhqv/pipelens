@@ -7,6 +7,7 @@ import { splitPath } from '../../shared/format'
 import type { Mark } from '../../ui/pieces'
 import { Snippet } from '../../ui/Snippet'
 import { around, outline } from './excerpt'
+import { ScrolledCode } from './scroll'
 import { useCode } from './useCode'
 
 export interface ChainProps {
@@ -65,7 +66,9 @@ function FrameCode({ graph, at, frame, last, onRun, follow, changed }: { at: num
   if (main && call) marks.push({ ...main, look: onRun ? call.state : 'chosen', name: `Go to ${name}`, id: `${at}`, onPress: () => follow(at, call.to, main.line) })
   return (
     <>
-      <Snippet lines={lines} start={start} language={graph.files[graph.functions[node].file].language} rows={rows} marks={marks} />
+      <ScrolledCode about={`${node} ${main?.line} ${main?.from}`} rows={rows} first={start} last={end} changed={changed}>
+        {(shown) => <Snippet lines={lines} start={start} language={graph.files[graph.functions[node].file].language} rows={shown} marks={marks} />}
+      </ScrolledCode>
       {call && !main && <p className="window-note"><span data-call={`${at}`}>calls {namesOf(name!)[0]}</span>, which is not written here by that name</p>}
       {call && main && call.places > 1 && <p className="window-note">one of the {call.places} places that call it; the recording does not say which</p>}
     </>
@@ -74,7 +77,7 @@ function FrameCode({ graph, at, frame, last, onRun, follow, changed }: { at: num
 
 export function ChainWindow({ graph, id, box, name, tint, frames, look, ...rest }: ChainProps) {
   return (
-    <div role="group" className="window is-chain" data-window={id} data-box={box} data-node={frames.at(-1)!.frame.node} style={{ '--tint': tint } as CSSProperties} aria-label={`Code in ${name}`}>
+    <div role="group" className="window is-chain" data-window={id} data-box={box} data-rank={frames.at(-1)!.at} data-node={frames.at(-1)!.frame.node} style={{ '--tint': tint } as CSSProperties} aria-label={`Code in ${name}`}>
       <header><i className="dot" /><span>{name}</span></header>
       {frames.map(({ at, frame }) => {
         const f = graph.functions[frame.node]

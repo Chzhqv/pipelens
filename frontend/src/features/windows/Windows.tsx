@@ -3,14 +3,14 @@
  * for a run and for a chosen function, the code itself, from call to call. Which views there are, they do not know:
  * a view reports its boxes to `model/stage.ts`.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type WheelEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { follow, type Frame, framesOfRun, trailTo } from '../../model/chain'
 import type { Graph } from '../../model/graph'
 import { LIST_ROWS } from '../../model/hubs'
 import { followsRun, useRun } from '../../model/run'
 import type { RunScript } from '../../model/script'
 import { codeOf } from '../../model/source'
-import { type StagePlan, stageView, toggleWindows, useStage } from '../../model/stage'
+import { setBeside, type StagePlan, stageView, toggleWindows, useStage } from '../../model/stage'
 import { parentOf, sameTarget, type Target, targetName } from '../../model/target'
 import { useWorkspace } from '../../model/workspace'
 import { cssColor, partTint } from '../../shared/palette'
@@ -19,6 +19,8 @@ import { useKeys, useReducedMotion } from '../../ui/hooks'
 import { ChainWindow } from './ChainWindow'
 import { ListWindow } from './ListWindow'
 import { Placer } from './Placer'
+import { scrollCode } from './scroll'
+import { guardWheel } from './wheel'
 import '../../ui/snippet.css'
 import './windows.css'
 
@@ -88,6 +90,7 @@ function Panes({ graph, plan }: { graph: Graph; plan: StagePlan }) {
   useLayoutEffect(() => {
     placer.changed(reduced)
   })
+  useEffect(() => guardWheel(layer.current!, scrollCode), [])
   // The code of the calls to come, so that it is there when the run is.
   useEffect(() => {
     for (const { node } of script?.steps.slice(Math.max(0, step), step + FETCHED_AHEAD) ?? []) void codeOf(graph, node).promise.catch(() => {})
@@ -102,33 +105,36 @@ function Panes({ graph, plan }: { graph: Graph; plan: StagePlan }) {
     setTrail(follow(frames, at, to, line))
     look({ kind: 'function', index: to })
   }
-  // What lies over the stage must not stop the wheel: it goes on to what is below.
-  const onWheel = (event: WheelEvent) => {
-    const below = document.elementsFromPoint(event.clientX, event.clientY).find((element) => !layer.current?.contains(element))
-    below?.dispatchEvent(new window.WheelEvent('wheel', event.nativeEvent))
-  }
-
-  const chained = new Map<number, Array<{ at: number; frame: Frame }>>()
+  // Beside the view the code reads from top to bottom, one window after the other. Over it, each part has one window.
+  const chained: Array<{ id: string; box: number; its: Array<{ at: number; frame: Frame }> }> = []
   frames.forEach((frame, at) => {
     const box = plan.boxOf[frame.node] ?? -1
-    chained.set(box, [...(chained.get(box) ?? []), { at, frame }])
+    const open = plan.beside ? chained.slice(-1) : chained
+    const same = open.find((one) => one.box === box)
+    if (same) same.its.push({ at, frame })
+    else chained.push({ id: `chain ${box}${plan.beside ? ` ${chained.length}` : ''}`, box, its: [{ at, frame }] })
   })
   // A box that has room for its list always shows it. Other lists make way for the code.
   const chosen = listed(graph, plan, target)
   const docked = plan.boxes.flatMap((box, i) => (box.docked ? [i] : []))
-  const lists = [...docked, ...(onRun || frames.length > 0 ? [] : chosen.filter((i) => !plan.boxes[i].docked))]
+  const loose = onRun || frames.length > 0 ? [] : chosen.filter((i) => !plan.boxes[i].docked)
+  const beside = plan.beside ? [...loose, ...chained.map((one) => one.box)] : []
+  useLayoutEffect(() => setBeside(beside))
+  useLayoutEffect(() => () => setBeside([]), [])
+  const list = (box: number, i: number) => {
+    const { target: its } = plan.boxes[box]
+    const id = `list ${its.kind} ${(its as { index: number }).index}`
+    return <ListWindow key={id} id={id} rank={-i} graph={graph} box={box} target={its} tint={colorOf(box)} look={look}
+      docked={plan.boxes[box].docked === true} rows={docked.length === 0 && loose.length === 1 ? ROWS_ALONE : LIST_ROWS} dim={target.kind !== 'project' && !onRun && chosen.length > 0 && !chosen.includes(box)} />
+  }
   return (
-    <div className="windows" ref={layer} onWheel={onWheel} data-quiet={plan.boxes.flatMap((box, i) => (box.quiet ? [i] : [])).join(' ')}>
+    <div className={`windows${plan.beside ? ' is-beside' : ''}`} ref={layer} data-quiet={plan.boxes.flatMap((box, i) => (box.quiet ? [i] : [])).join(' ')}>
       <svg ref={lines} aria-hidden="true" className={onRun ? 'is-run' : undefined} />
-      {lists.map((box) => {
-        const { target: its } = plan.boxes[box]
-        const id = `list ${its.kind} ${(its as { index: number }).index}`
-        return <ListWindow key={id} id={id} graph={graph} box={box} target={its} tint={colorOf(box)} look={look}
-          docked={plan.boxes[box].docked === true} rows={lists.length === 1 && !plan.boxes[box].docked ? ROWS_ALONE : LIST_ROWS} dim={target.kind !== 'project' && !onRun && chosen.length > 0 && !chosen.includes(box)} />
-      })}
-      {[...chained].map(([box, its]) => (
+      <div className="windows-docked">{docked.map(list)}</div>
+      {loose.map(list)}
+      {chained.map(({ id, box, its }) => (
         <ChainWindow
-          key={`chain ${box}`} id={`chain ${box}`} graph={graph} box={box} tint={box < 0 ? 'var(--text-3)' : colorOf(box)} name={box < 0 ? 'not on this view' : targetName(graph, plan.boxes[box].target)}
+          key={id} id={id} graph={graph} box={box} tint={box < 0 ? 'var(--text-3)' : colorOf(box)} name={box < 0 ? 'not on this view' : targetName(graph, plan.boxes[box].target)}
           frames={its} last={frames.length - 1} onRun={onRun} follow={go} look={(index) => look({ kind: 'function', index })} changed={placer.changed}
         />
       ))}

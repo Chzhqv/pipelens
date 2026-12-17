@@ -13,6 +13,8 @@ interface Label {
   width: number
   height: number
   node: number
+  /** The ball that must be open for it to show, or -1. */
+  inside: number
 }
 
 interface Box {
@@ -28,6 +30,7 @@ export class Labels {
   private readonly layer: HTMLElement
   private readonly data: SceneData
   private balls: Label[] = []
+  private groups: Label[] = []
   private names: Label[] = []
   private covered: Box[] = []
   private named = new Set<number>()
@@ -42,7 +45,12 @@ export class Labels {
     this.balls = data.balls.map((ball) => {
       const element = this.make(`map-label map-label-part${ball.quiet ? ' is-quiet' : ''}`, ball.label, ball.detail)
       element.style.setProperty('--tint', `rgb(${ball.tint.map((c) => Math.round(c * 255)).join(' ')})`)
-      return this.measure({ element, at: new Vector3(ball.x, ball.y + ball.radius, ball.z), lift: 0, below: new Vector3(ball.x, ball.y - ball.radius, ball.z), priority: (ball.quiet ? 0 : 1000) + ball.radius, width: 0, height: 0, node: -1 })
+      return this.measure({ element, at: new Vector3(ball.x, ball.y + ball.radius, ball.z), lift: 0, below: new Vector3(ball.x, ball.y - ball.radius, ball.z), priority: (ball.quiet ? 0 : 1000) + ball.radius, width: 0, height: 0, node: -1, inside: -1 })
+    })
+    this.groups = data.groups.map((group) => {
+      const element = this.make('map-label map-label-group', group.label, group.detail)
+      element.style.setProperty('--tint', `rgb(${data.balls[group.ball].tint.map((c) => Math.round(c * 255)).join(' ')})`)
+      return this.measure({ element, at: new Vector3(group.x, group.y + group.radius, group.z), lift: 0, below: new Vector3(group.x, group.y - group.radius, group.z), priority: 2000 + group.radius, width: 0, height: 0, node: -1, inside: group.ball })
     })
   }
 
@@ -74,7 +82,7 @@ export class Labels {
       const strong = node === focus.selected
       const element = this.make(`map-label map-label-name${strong ? ' is-selected' : ''}`, this.data.nameOf(node))
       const at = new Vector3().fromArray(this.data.nodes, node * 3)
-      return this.measure({ element, at, lift: this.data.sizes[node] * (strong ? 1.75 : 1), below: null, priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node })
+      return this.measure({ element, at, lift: this.data.sizes[node] * (strong ? 1.75 : 1), below: null, priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node, inside: -1 })
     })
     this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.balls[i] < 0.4))
   }
@@ -85,12 +93,15 @@ export class Labels {
     this.named = new Set(named)
   }
 
-  place(camera: Camera, width: number, height: number, scale: number) {
+  /** `open`: for each ball, how far it is open. The names of its groups take over from its own. */
+  place(camera: Camera, width: number, height: number, scale: number, open: ArrayLike<number>) {
     const taken = [...this.covered]
-    const free = this.balls.filter((label, i) => {
-      if (this.named.has(i)) label.element.style.visibility = 'hidden'
-      return !this.named.has(i)
-    })
+    const free = [
+      ...this.balls.filter((_, i) => !this.named.has(i)),
+      ...this.groups.filter((label) => open[label.inside] > 0),
+    ]
+    for (const label of [...this.balls, ...this.groups]) if (!free.includes(label)) label.element.style.visibility = 'hidden'
+    for (const label of this.groups) if (open[label.inside] > 0) label.element.style.opacity = open[label.inside].toFixed(2)
     const all = [...this.names, ...free].sort((a, b) => b.priority - a.priority)
     for (const label of all) {
       const spot = this.spot(label, label.at, camera, width, height, scale, taken) ?? (label.below && this.spot(label, label.below, camera, width, height, scale, taken))

@@ -56,6 +56,21 @@ function covered(): boolean {
   }
 }
 
+/** Pinching, or Ctrl and the wheel, zooms what is drawn here and never the page around it. Give the result to the element. */
+export function useNoPageZoom(on: boolean) {
+  const element = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const { current } = element
+    if (!on || !current) return
+    const hold = (event: WheelEvent) => {
+      if (event.ctrlKey) event.preventDefault()
+    }
+    current.addEventListener('wheel', hold, { passive: false })
+    return () => current.removeEventListener('wheel', hold)
+  }, [on])
+  return element
+}
+
 /** Keys that work anywhere on the page, but not while typing or while a dialog or a menu is open. "mod+k" is Ctrl+K or Cmd+K. */
 export function useKeys(keys: Record<string, () => void>) {
   const latest = useRef(keys)

@@ -21,5 +21,5 @@ export const calledName = (graph: Graph, f: number) => namesOf(graph.functions[f
 
 export const LIST_ROWS = 3
 /** The size of a list window, so that the diagram can keep room for it. windows.css says the same. */
-export const LIST_WIDTH = 212
+export const LIST_WIDTH = 200
 export const listHeight = (hubs: Hub[]) => hubs.reduce((sum, hub) => sum + (hub.calls.length > 0 ? 34 : 20), 36)

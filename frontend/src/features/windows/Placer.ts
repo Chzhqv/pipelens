@@ -5,27 +5,8 @@
  */
 import { type Rect, type Spot, stageCover, type StageView } from '../../model/stage'
 import { leadDown, leadOver, tether } from './lines'
-import { placeWindows } from './place'
-
-interface Pane {
-  element: HTMLElement
-  box: number
-  node: number
-  /** It stands inside its box and grows with it. */
-  docked: boolean
-  width: number
-  height: number
-  /** Offset from its spot. */
-  x: number
-  y: number
-  /** Where it glides from. */
-  fromX: number
-  fromY: number
-  placed: boolean
-  hidden: boolean
-  /** A call in this window, and the start of what it calls: offsets inside their windows. */
-  ends: Map<string, { x: number; y: number }>
-}
+import { keyOf, type Pane, readPanes } from './panes'
+import { type Place, placeWindows, stackWindows } from './place'
 
 const GLIDE_MS = 320
 /** New places are looked for when the stage has been still this long, and not between two presses of a key. */
@@ -34,7 +15,6 @@ const STILL_MS = 150
 const MOST_COVERED = 0.4
 const SVG = 'http://www.w3.org/2000/svg'
 const NOWHERE: Spot = { x: 60, y: 1e4, rx: 1, ry: 1 }
-const key = (pane: Pane) => pane.element.dataset.window!
 
 export class Placer {
   private reducedMotion = false
@@ -106,30 +86,12 @@ export class Placer {
     const { view, layer } = this
     if (!view || !layer) return
     if (this.settledFor === '') {
-      this.measure()
+      this.panes = readPanes(layer, this.panes)
       this.settle(now)
       this.settledFor = this.sign(view)
     }
     this.paint(now)
     if (now - this.glides < GLIDE_MS) this.wake()
-  }
-
-  /** The only place that reads sizes from the page. */
-  private measure() {
-    const before = new Map(this.panes.map((pane) => [key(pane), pane]))
-    this.panes = [...this.layer!.querySelectorAll<HTMLElement>('[data-window]')].map((element) => {
-      const old = before.get(element.dataset.window!)
-      const ends = new Map<string, { x: number; y: number }>()
-      for (const end of element.querySelectorAll<HTMLElement>('[data-call], [data-frame]')) {
-        const call = end.dataset.call
-        if (call) ends.set(`call ${call}`, { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight })
-        else ends.set(`frame ${end.dataset.frame}`, { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight / 2 })
-      }
-      return {
-        element, box: Number(element.dataset.box), node: Number(element.dataset.node ?? -1), docked: element.dataset.docked !== undefined, width: element.offsetWidth, height: element.offsetHeight,
-        x: old?.x ?? 0, y: old?.y ?? 0, fromX: old?.fromX ?? 0, fromY: old?.fromY ?? 0, placed: old?.placed ?? false, hidden: false, ends,
-      }
-    })
   }
 
   /** A box larger than the stage is no place to stand beside: then the window goes to its function. */
@@ -144,6 +106,13 @@ export class Placer {
     return box ?? { ...NOWHERE, y: view.height }
   }
 
+  /** What a window goes along with when the stage moves. In a place of its own it stays where it is. */
+  private anchorOf(pane: Pane): { x: number; y: number } {
+    return this.besides(pane) ? this.view!.beside! : this.spotOf(pane)
+  }
+
+  private besides = (pane: Pane) => this.view!.beside !== undefined && !pane.docked
+
   private settle(now: number) {
     const view = this.view!
     const held = now - this.glides < GLIDE_MS ? this.way(now) : 1
@@ -152,33 +121,46 @@ export class Placer {
       pane.fromY = pane.fromY + (pane.y - pane.fromY) * held
       const spot = this.spotOf(pane)
       const away = spot.x < -spot.rx || spot.y < -spot.ry || spot.x > view.width + spot.rx || spot.y > view.height + spot.ry
-      pane.hidden = pane.node < 0 && !pane.docked && away // a list about something that is out of the picture
+      if (this.besides(pane)) continue
+      // A list about something that is out of the picture; and while the view still makes room, all that stand beside it.
+      pane.hidden = !pane.docked && ((pane.node < 0 && away) || this.layer!.classList.contains('is-beside'))
     }
     // Once tight, it stays so for these windows on a stage of this size: they should not change whenever the map turns.
-    const case_ = `${view.width} ${view.height} ${this.panes.map(key).join(' ')}`
+    const case_ = `${view.width} ${view.height} ${this.panes.map(keyOf).join(' ')}`
     const tight = this.tightFor === case_
     this.layer!.classList.toggle('is-tight', tight)
     if (tight) this.resize()
-    if (this.covers() > MOST_COVERED || this.arrange().some((crowded) => crowded)) {
+    if (this.covers() > MOST_COVERED || this.arrange().some((place) => place.crowded)) {
       this.tightFor = case_
       this.layer!.classList.add('is-tight')
       this.resize()
-      // Still no room: the later ones give way. They belong to the smaller boxes.
-      for (let left = this.panes.length; left >= 0; left--) {
-        const shown = this.shown()
-        if (shown.length < 2) break
-        const last = this.covers() > MOST_COVERED && shown.at(-1)!.node < 0 ? shown.length - 1 : this.arrange().lastIndexOf(true)
-        if (last < 0) break
-        shown[last].hidden = true
-      }
     }
+    // Still no room: those that matter least give way. The smallest boxes, and in a run the oldest calls. Code may lie
+    // over a ball, a list may not: without it the ball shows its name.
+    const gone: Pane[] = []
+    for (let shown = this.shown(); shown.length > 1; shown = this.shown()) {
+      const places = this.arrange()
+      const full = this.covers() > MOST_COVERED || shown.some((pane, i) => pane.node >= 0 && places[i].crowded)
+      const least = shown.filter((pane, i) => full || places[i].crowded || (places[i].hides && pane.node < 0)).sort((a, b) => a.rank - b.rank)[0]
+      if (!least) break
+      least.hidden = true
+      gone.push(least)
+    }
+    // The others have moved: perhaps there is room now for one that had to go.
+    for (const pane of gone.reverse()) {
+      pane.hidden = false
+      const places = this.arrange()
+      const fits = this.covers() <= MOST_COVERED && !places.some((place, i) => place.crowded || (place.hides && this.shown()[i].node < 0))
+      if (!fits) pane.hidden = true
+    }
+    if (gone.some((pane) => pane.hidden)) this.arrange()
     const shown = this.shown()
     stageCover.tell({ rects: shown.map((pane) => this.rectOf(pane, 1)), named: shown.map((pane) => pane.box) })
     this.glides = this.reducedMotion ? -GLIDE_MS : now
   }
 
   private covers(): number {
-    return this.shown().reduce((sum, pane) => sum + pane.width * pane.height, 0) / (this.view!.width * this.view!.height)
+    return this.shown().reduce((sum, pane) => sum + (this.besides(pane) ? 0 : pane.width * pane.height), 0) / (this.view!.width * this.view!.height)
   }
 
   private resize() {
@@ -188,27 +170,31 @@ export class Placer {
   /** The windows that need a place. */
   private shown = () => this.panes.filter((pane) => !pane.hidden && !pane.docked)
 
-  private arrange(): boolean[] {
+  private arrange(): Place[] {
     const view = this.view!
     const panes = this.shown()
+    if (view.beside) return this.put(panes, stackWindows(panes, view.beside))
     const eyes = panes.flatMap((pane) => (pane.node >= 0 ? (view.spotOf(pane.node) ?? []) : []))
     const { taken, quiet } = this.surroundings()
-    const places = placeWindows(
-      panes.map((pane) => ({ spot: this.spotOf(pane), width: pane.width, height: pane.height, was: this.stood.get(key(pane)) ?? null })),
+    return this.put(panes, placeWindows(
+      panes.map((pane) => ({ spot: this.spotOf(pane), width: pane.width, height: pane.height, was: this.stood.get(keyOf(pane)) ?? null })),
       {
         width: view.width, height: view.height,
         boxes: view.spots.map((spot, i) => ({ spot, weight: quiet.has(i) ? 0.25 : 1 })),
         taken: [...taken, ...eyes.map((spot) => ({ x: spot.x - spot.rx - 14, y: spot.y - spot.ry - 24, width: spot.rx * 2 + 28, height: spot.ry * 2 + 38 }))],
       },
-    )
+    ))
+  }
+
+  private put(panes: Pane[], places: Place[]): Place[] {
     places.forEach(({ x, y }, i) => {
       const pane = panes[i]
-      const spot = this.spotOf(pane)
-      ;[pane.x, pane.y] = [x - spot.x, y - spot.y]
+      const anchor = this.anchorOf(pane)
+      ;[pane.x, pane.y] = [x - anchor.x, y - anchor.y]
       if (!pane.placed) [pane.fromX, pane.fromY] = [pane.x, pane.y]
-      this.stood.set(key(pane), { x: pane.x, y: pane.y })
+      this.stood.set(keyOf(pane), { x: pane.x, y: pane.y })
     })
-    return places.map((place) => place.crowded)
+    return places
   }
 
   /** The buttons of the stage, and the boxes that matter less. */
@@ -232,7 +218,7 @@ export class Placer {
 
   private rectOf(pane: Pane, way: number): Rect {
     const view = this.view!
-    const spot = this.spotOf(pane)
+    const spot = this.anchorOf(pane)
     if (pane.docked) {
       const [width, height] = [pane.width * this.zoom, pane.height * this.zoom]
       return { x: spot.x - width / 2, y: spot.y - height / 2, width, height }
@@ -251,6 +237,9 @@ export class Placer {
     const rects = this.panes.map((pane) => this.rectOf(pane, way))
     const rests = way === 1 && !this.view.moving
     this.layer?.classList.toggle('is-moving', !rests)
+    const docks = this.layer?.querySelector<HTMLElement>('.windows-docked')
+    const { field } = this.view
+    if (docks) [docks.style.width, docks.style.height] = field ? [`${field.width}px`, `${field.height}px`] : ['', '']
     this.panes.forEach((pane, i) => {
       const { style } = pane.element
       style.visibility = pane.hidden ? 'hidden' : 'visible'
@@ -267,6 +256,7 @@ export class Placer {
   private draw(rects: Rect[]) {
     const wanted: Array<{ look: string; tint: string; d: string }> = []
     const ends = new Map<string, { x: number; y: number; pane: number }>()
+    const open = rects.filter((_, i) => !this.panes[i].hidden && !this.panes[i].docked)
     this.panes.forEach((pane, i) => {
       if (pane.hidden || pane.docked) return
       for (const [name, at] of pane.ends) ends.set(name, { x: rects[i].x + at.x, y: rects[i].y + at.y, pane: i })
@@ -275,7 +265,7 @@ export class Placer {
     })
     for (const [name, from] of ends) {
       const next = name.startsWith('call ') ? ends.get(`frame ${Number(name.slice(5)) + 1}`) : undefined
-      if (next) wanted.push({ look: 'lead', tint: '', d: from.pane === next.pane ? leadDown(from, next) : leadOver(from, next, rects[from.pane], rects[next.pane], this.view!.width) })
+      if (next) wanted.push({ look: 'lead', tint: '', d: from.pane === next.pane ? leadDown(from, next) : leadOver(from, next, rects[from.pane], rects[next.pane], open, this.view!.width) })
     }
     while (this.lines!.childElementCount < wanted.length) this.lines!.append(document.createElementNS(SVG, 'path'))
     ;[...this.lines!.children].forEach((path, i) => {

@@ -23,6 +23,10 @@ export function sceneData(graph: Graph, layout: Layout): SceneData {
       detail: plural(part.counts.functions, 'function'),
       quiet: part.kind !== 'code',
     })),
+    groups: graph.groups.list.map((group, i) => ({
+      ball: group.part, x: layout.groups[i * 4], y: layout.groups[i * 4 + 1], z: layout.groups[i * 4 + 2], radius: layout.groups[i * 4 + 3],
+      label: group.name, detail: plural(group.functions.length, 'function'),
+    })),
     from: graph.links.from,
     to: graph.links.to,
     nameOf: (node) => shortName(graph.functions[node].name),

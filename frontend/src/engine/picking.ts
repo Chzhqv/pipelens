@@ -5,7 +5,7 @@ import type { Pick, SceneData } from './types'
 const point = new Vector3()
 const REACH = 7 // pixels: small balls are still easy to hit
 
-export function pickAt(data: SceneData, camera: Camera, seen: (node: number) => number, x: number, y: number, size: { width: number; height: number; scale: number }): Pick {
+export function pickAt(data: SceneData, camera: Camera, seen: (node: number) => number, x: number, y: number, size: { width: number; height: number; scale: number }, isOpen: (ball: number) => boolean): Pick {
   let best = -1
   let bestScore = Infinity
   const project = (px: number, py: number, pz: number) => {
@@ -27,14 +27,21 @@ export function pickAt(data: SceneData, camera: Camera, seen: (node: number) => 
     }
   }
   if (best >= 0) return { kind: 'node', index: best }
-  let ball = -1
-  let nearest = Infinity
-  data.balls.forEach((b, i) => {
-    const { depth, away } = project(b.x, b.y, b.z)
-    if (depth > 1 && away < (b.radius * size.scale) / depth && depth < nearest) {
-      nearest = depth
-      ball = i
-    }
-  })
+  const nearestOf = (balls: Array<{ x: number; y: number; z: number; radius: number }>, counts: (i: number) => boolean) => {
+    let found = -1
+    let nearest = Infinity
+    balls.forEach((b, i) => {
+      if (!counts(i)) return
+      const { depth, away } = project(b.x, b.y, b.z)
+      if (depth > 1 && away < (b.radius * size.scale) / depth && depth < nearest) {
+        nearest = depth
+        found = i
+      }
+    })
+    return found
+  }
+  const group = nearestOf(data.groups, (i) => isOpen(data.groups[i].ball))
+  if (group >= 0) return { kind: 'group', index: group }
+  const ball = nearestOf(data.balls, () => true)
   return ball >= 0 ? { kind: 'ball', index: ball } : null
 }

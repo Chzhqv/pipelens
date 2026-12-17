@@ -6,7 +6,7 @@ import {
 import { DANGER, SIGNAL, type Rgb } from '../shared/palette'
 import { curveBetween, pointOn } from './curves'
 import * as shaders from './shaders'
-import type { SceneData, ScenePulse } from './types'
+import type { SceneBall, SceneData, ScenePulse } from './types'
 
 export type Uniforms = Record<string, IUniform>
 
@@ -79,19 +79,19 @@ export class Shells {
   readonly mesh: InstancedMesh
   private readonly shell: InstancedBufferAttribute
 
-  constructor(data: SceneData, uniforms: Uniforms) {
-    const geometry = new IcosahedronGeometry(1, 12)
-    const tints = new Float32Array(data.balls.length * 3)
-    data.balls.forEach((ball, i) => tints.set(ball.tint, i * 3))
-    this.shell = new InstancedBufferAttribute(new Float32Array(data.balls.length * 2), 2)
+  constructor(balls: Array<Pick<SceneBall, 'x' | 'y' | 'z' | 'radius' | 'tint'>>, uniforms: Uniforms, detail = 12) {
+    const geometry = new IcosahedronGeometry(1, detail)
+    const tints = new Float32Array(balls.length * 3)
+    balls.forEach((ball, i) => tints.set(ball.tint, i * 3))
+    this.shell = new InstancedBufferAttribute(new Float32Array(balls.length * 2), 2)
     geometry.setAttribute('aTint', new InstancedBufferAttribute(tints, 3))
     geometry.setAttribute('aShell', this.shell)
     this.mesh = new InstancedMesh(geometry, new ShaderMaterial({
       vertexShader: shaders.shellVertex, fragmentShader: shaders.shellFragment, transparent: true, depthWrite: false, uniforms,
-    }), Math.max(1, data.balls.length))
-    this.mesh.count = data.balls.length
+    }), Math.max(1, balls.length))
+    this.mesh.count = balls.length
     const matrix = new Matrix4()
-    data.balls.forEach((ball, i) => {
+    balls.forEach((ball, i) => {
       matrix.makeScale(ball.radius, ball.radius, ball.radius)
       this.mesh.setMatrixAt(i, matrix.setPosition(ball.x, ball.y, ball.z))
     })

@@ -7,6 +7,10 @@ import type { Placed } from './place'
 import type { ViewBox } from './usePanZoom'
 
 const RESTS_AFTER_MS = 140
+/** Left of the windows beside the drawing: room for the lines from call to call. */
+const LEADS = 40
+const BELOW_SWITCH = 48
+const EDGE = 8
 
 export function useReport(svg: RefObject<SVGSVGElement | null>, graph: Graph, drawing: Drawing, at: Placed | null, view: ViewBox | null) {
   useLayoutEffect(() => (at ? setStage(stagePlan(graph, drawing)) : undefined), [graph, drawing, at])
@@ -20,7 +24,12 @@ export function useReport(svg: RefObject<SVGSVGElement | null>, graph: Graph, dr
     const spots = at.boxes.map((box): Spot => ({
       x: left + (box.x + box.width / 2 - view.x) * scale, y: top + (box.y + box.height / 2 - view.y) * scale, rx: (box.width / 2) * scale, ry: (box.height / 2) * scale,
     }))
-    const tell = (moving: boolean) => stageView.tell({ width, height, spots, spotOf: (f) => spots[drawing.boxOf[f]] ?? null, zoom: scale, moving })
+    const field = element.parentElement!
+    const whole = field.parentElement!
+    const [wide, high] = [whole.clientWidth, whole.clientHeight]
+    const beside = field.clientWidth < wide ? { x: width + LEADS, y: BELOW_SWITCH, width: wide - width - LEADS - EDGE, height: high - BELOW_SWITCH - EDGE }
+      : field.clientHeight < high ? { x: LEADS, y: height + EDGE, width: wide - LEADS - EDGE, height: high - height - EDGE * 2 } : undefined
+    const tell = (moving: boolean) => stageView.tell({ width: wide, height: high, beside, field: beside && { width, height }, spots, spotOf: (f) => spots[drawing.boxOf[f]] ?? null, zoom: scale, moving })
     tell(true)
     const rest = setTimeout(() => tell(false), RESTS_AFTER_MS)
     return () => clearTimeout(rest)

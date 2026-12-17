@@ -27,6 +27,8 @@ export interface Place {
   y: number
   /** It lies over another window, or over something that must stay free: there was no room. */
   crowded: boolean
+  /** It lies over much of a ball that matters. */
+  hides: boolean
 }
 
 const EDGE = 8
@@ -35,6 +37,9 @@ const ANGLES = 24
 /** How far from the spot, in half sizes of it: partly over its rim, beside it, and farther out. */
 const REACH = [0.8, 1.08, 1.5, 2.1, 3]
 const PASSES = 3
+/** More than this share of a ball under a window is too much. */
+const HIDES = 0.25
+const STACK_GAP = 14
 
 export function shared(a: Rect, b: Rect, gap = 0): number {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) + gap
@@ -103,5 +108,16 @@ export function placeWindows(wanted: Wanted[], room: Room): Place[] {
       }
     })
   }
-  return chosen.map((rect, i) => ({ x: rect!.x, y: rect!.y, crowded: blocked(rect!, i) > 0 }))
+  const hides = (rect: Rect) => inner.some(({ rect: box, weight }) => weight === 1 && shared(rect, box) > box.width * box.height * HIDES)
+  return chosen.map((rect, i) => ({ x: rect!.x, y: rect!.y, crowded: blocked(rect!, i) > 0, hides: hides(rect!) }))
+}
+
+/** In a place of their own: one below the other, in the order of the calls. */
+export function stackWindows(wanted: Array<{ width: number; height: number }>, room: Rect): Place[] {
+  let y = room.y
+  return wanted.map(({ height }) => {
+    const place = { x: room.x, y, crowded: y + height > room.y + room.height, hides: false }
+    y += height + STACK_GAP
+    return place
+  })
 }

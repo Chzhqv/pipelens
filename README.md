@@ -143,25 +143,33 @@ Other samples: `samples/support_bot_ts` (the same bot in TypeScript), `samples/s
 | Where | What you see |
 |---|---|
 | Left | Parts, files and functions as a tree, with a filter |
-| **Map** (key 1) | Each ball is a part, each point a function, each line a call. Drag to turn it, scroll to zoom, click to choose. Only the lines of what you chose stay bright |
+| **Map** (key 1) | Each ball is a part, each point a function, each line a call. The more connections a function has, the larger it is, on one scale for the whole project. Drag to turn it, scroll to zoom, click to choose. Only the lines of what you chose stay bright |
 | **Diagram** (key 2) | The parts as boxes: callers stand above what they call. Double-click a part to see its files |
 | **Overview** (key 3) | How many calls could be followed, which part calls which, the biggest files |
 | Right | What you chose: what it calls, what calls it, its code |
 
 **The windows** on the map and the diagram show, for each part, the functions most code goes through and what those call.
 Choose a function and its window shows the code, with every call underlined: click a call, and the code it goes to opens
-beside its own part, with a line from one to the other. In a narrow browser window only the largest parts have one.
+beside its own part, with a line from one to the other. Scroll over the code to read the whole function. On the diagram the
+code has a place of its own beside the drawing. In a narrow browser window only the largest parts have a window.
 **w** hides and shows the windows. **Whole map** below the map (key 0) turns it back to how it stood at first.
 
-**Ctrl K** finds any function, file or part, and every command. **Esc** goes one level up, **[** goes back, **?** shows all
+**Go into a ball**, by a click or by zooming, and the groups inside it open: functions that belong together stand on one
+side, under one name. The names come from the folders, the files and the classes of the code.
+
+**Ctrl K** finds any function, file, part or task, and every command. **Esc** goes one level up, **[** goes back, **?** shows all
 keys. The address in the browser names what you look at, so you can keep it as a bookmark.
 
 Parts come from the folders. **Rename or describe** and **Hide** change a part; the page of a file moves it to another one.
 Your changes are kept when you import the project again.
 
-### 3. Trace a call
+### 3. Trace a task
 
-1. Click **Show a run** and choose an entry point, or choose any function and click **Trace from here**.
+1. Click **Show a run** and choose what to follow:
+   - **a task** of an entry point, such as one command of a command line tool: only its way through the code is shown;
+   - **a web route**;
+   - the whole entry point: every way, one after the other.
+   Or choose any function and click **Trace from here**.
 2. The signal travels from function to function in the order the code would call them. Gold is what is active now.
 3. The windows show the code that runs now: the underlined call leads to the next piece of code. A dotted line marks the
    call that comes next.
@@ -170,6 +178,10 @@ Your changes are kept when you import the project again.
 
 A trace is a **guess** from reading the code: nothing is run. It shows every call in a function in line order, both sides
 of an `if`, and a loop once.
+
+Tasks are found where the code chooses one of three or more ways by a name: a `switch`, a `match`, or a row of `if`s that
+compare one value. Commands that are looked up in a table are not found. A project imported before tasks existed has none
+until you import it again.
 
 ### 4. Record a run
 

@@ -8,12 +8,12 @@ import { useWorkspace, type View } from '../model/workspace'
 import { SearchDialog } from '../features/search/SearchDialog'
 import { Button, IconButton } from '../ui/Button'
 import { Guard } from '../ui/Guard'
-import { useKeys, useRemembered } from '../ui/hooks'
+import { useKeys, useNoPageZoom, useRemembered } from '../ui/hooks'
 import { Resizer } from '../ui/Resizer'
 import { Segments } from '../ui/Segments'
 import type { IconName } from '../ui/Icon'
 import { HelpDialog } from './HelpDialog'
-import { shortcuts } from './shortcuts'
+import { shortcuts, taskCommands } from './shortcuts'
 
 const STAGES: Record<View, ReturnType<typeof lazy>> = {
   map: lazy(() => import('../features/map/MapView')),
@@ -39,6 +39,7 @@ export function Workspace() {
   const list = useMemo(() => shortcuts({ search: () => setDialog('search'), help: () => setDialog('help') }), [])
   useKeys(Object.fromEntries([...list, { ...list[0], key: '/' }].filter((s) => s.key).map((s) => [s.key, s.act])))
   const Stage = STAGES[view]
+  const stage = useNoPageZoom(view !== 'overview')
   return (
     <div className="workspace" style={{ gridTemplateColumns: `minmax(0, ${left}px) 5px minmax(320px, 1fr) 5px minmax(0, ${right}px)` }}>
       <header className="topbar">
@@ -53,7 +54,7 @@ export function Workspace() {
       {graph ? <Guard area="The list of files"><Explorer key={graph.importId} /></Guard> : <div />}
       <Resizer name="Width of the explorer" kind="column" size={left} min={190} max={480} direction={1} onSize={setLeft} />
       <div className="middle" style={{ gridTemplateRows: running ? `minmax(120px, 1fr) 5px ${low}px` : 'minmax(0, 1fr) auto' }}>
-      <main className="stage" aria-label="Stage" aria-busy={status === 'loading'}>
+      <main ref={stage} className="stage" aria-label="Stage" aria-busy={status === 'loading'}>
         {status === 'loading' && <p className="stage-note" role="status">Opening the project…</p>}
         {status === 'failed' && <div className="stage-note" role="alert"><p>{error}</p><a className="button is-solid" href="#/">All projects</a></div>}
         {graph && <Guard key={`${graph.importId} ${view}`} area="This view"><Suspense fallback={null}><Stage /></Suspense></Guard>}
@@ -64,7 +65,7 @@ export function Workspace() {
       </div>
       <Resizer name="Width of the details" kind="column" size={right} min={260} max={720} direction={-1} onSize={setRight} />
       {graph ? <Guard area="The details"><Inspector /></Guard> : <div />}
-      {dialog === 'search' && <SearchDialog commands={list} onClose={() => setDialog(null)} />}
+      {dialog === 'search' && <SearchDialog commands={[...list, ...taskCommands()]} onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HelpDialog list={list} onClose={() => setDialog(null)} />}
     </div>
   )

@@ -13,12 +13,24 @@ export interface SceneBall {
   quiet: boolean
 }
 
+/** Nodes that belong together inside a ball. It shows when the ball is looked at from near. */
+export interface SceneGroup {
+  ball: number
+  x: number
+  y: number
+  z: number
+  radius: number
+  label: string
+  detail: string
+}
+
 export interface SceneData {
   nodes: Float32Array
   sizes: Float32Array
   /** Index of each node's ball, -1 for none. */
   ballOf: Int16Array
   balls: SceneBall[]
+  groups: SceneGroup[]
   from: Int32Array
   to: Int32Array
   nameOf: (node: number) => string
@@ -65,7 +77,7 @@ export interface SceneView {
   moving: boolean
 }
 
-export type Pick = { kind: 'node' | 'ball'; index: number } | null
+export type Pick = { kind: 'node' | 'ball' | 'group'; index: number } | null
 
 export interface SceneEvents {
   onHover: (pick: Pick) => void

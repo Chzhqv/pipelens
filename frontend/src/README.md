@@ -23,6 +23,13 @@ things to `model/stage.ts`: `setStage(plan)`, which boxes it has and which funct
 - `model/callSite.ts` finds the called name in the line the importer knows. That is what is underlined.
 - `place.ts` chooses the places, as plain functions. `Placer.ts` moves the windows, outside React.
 - A box with `docked: true` has room for its list inside, as on the diagram. Other windows stand beside their box.
+- A plan with `beside: true` keeps windows off the drawing: `useStage().beside` says which boxes have one, and the view makes room and reports the free place in `StageView.beside`.
+- `wheel.ts` decides who gets a turn of the wheel: a window keeps it, so code scrolls and nothing below changes its size.
+
+## Groups inside a part
+
+`model/groups.ts` divides a part by folder, file and class, always the largest group first. `model/layout.ts` gives each
+group its own side of the ball. `engine/nearby.ts` opens them as the ball gets large on the screen.
 
 ## How it stays fast
 
@@ -39,6 +46,8 @@ things to `model/stage.ts`: `setStage(plan)`, which boxes it has and which funct
 |---|---|
 | a colour, a size, a font | `ui/tokens.css`; the parts' tints: `shared/palette.ts` |
 | where things sit in space | `model/layout.ts` |
+| what belongs together in a part, and its name | `model/groups.ts` |
+| what can be traced, and in which order it is listed | `model/tasks.ts` |
 | how a signal moves, fires and fades | `model/signals.ts`; its timing: `model/script.ts` |
 | how it is drawn | `engine/shaders.ts`, `engine/layers.ts` |
 | a key or a command | `app/shortcuts.ts` |

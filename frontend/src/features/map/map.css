@@ -65,6 +65,16 @@
 .map-label-part.is-back small {
   display: none;
 }
+.map-label-group {
+  color: color-mix(in oklab, var(--tint), var(--text) 62%);
+  font: 500 12.5px / 16px var(--sans);
+  text-align: center;
+}
+.map-label-group small {
+  margin-left: 6px;
+  color: var(--text-3);
+  font: 400 11px / 14px var(--sans);
+}
 .map-label-name {
   color: var(--text-2);
   font: 11.5px / 15px var(--mono);

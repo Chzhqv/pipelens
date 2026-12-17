@@ -2,11 +2,23 @@
 import type { Command } from '../features/search/SearchDialog'
 import { clock, stepBy, useRun } from '../model/run'
 import { parentOf } from '../model/target'
+import { choicesOf, titleOf } from '../model/tasks'
 import { useWorkspace } from '../model/workspace'
 
 export interface Shortcut extends Command {
   /** As `useKeys` wants it. */
   key?: string
+}
+
+/** Every task of the project, for the search: "Trace runCli › post". */
+export function taskCommands(): Command[] {
+  const { graph } = useWorkspace.getState()
+  const { starts, trace } = useRun.getState()
+  if (!graph) return []
+  return choicesOf(graph, starts, null).flatMap((group) => group.items.map((item) => {
+    const title = titleOf(item, group.whole ? group.name : item.name)
+    return { name: `Trace ${title}`, onRequest: true, act: () => void trace(item.start, title, item.task?.id) }
+  }))
 }
 
 export function shortcuts(open: { search: () => void; help: () => void }): Shortcut[] {

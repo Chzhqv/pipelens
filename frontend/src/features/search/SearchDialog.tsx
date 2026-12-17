@@ -11,6 +11,8 @@ import './search.css'
 export interface Command {
   name: string
   keys?: string
+  /** Only listed when it is looked for: there can be many of them. */
+  onRequest?: boolean
   act: () => void
 }
 
@@ -35,7 +37,7 @@ export function SearchDialog({ commands, onClose }: { commands: Command[]; onClo
   const items = useMemo((): Item[] => {
     const words = wanted.toLowerCase().split(/\s+/).filter(Boolean)
     const matching = commands
-      .filter((c) => words.every((w) => c.name.toLowerCase().includes(w)))
+      .filter((c) => (words.length > 0 || !c.onRequest) && words.every((w) => c.name.toLowerCase().includes(w)))
       .map((c): Item => ({ key: c.name, name: c.name, detail: c.keys ?? '', code: false, part: -1, act: c.act }))
     if (!graph || !words.length) return matching
     const found = findByName(graph, wanted, MOST).map((target): Item => {

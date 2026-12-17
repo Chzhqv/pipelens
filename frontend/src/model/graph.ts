@@ -2,6 +2,7 @@
  * The project as numbers: functions, files and parts are indexes, and calls are typed arrays. Everything on screen
  * reads from this one object. It is built once per import and never changed.
  */
+import { groupsOf, type Groups } from './groups'
 import type { GraphExternal, GraphFile, GraphFunction, Part, PartLink, ProjectGraph } from '../shared/api/graph'
 
 /** Links of each function in one flat list: those of function f are link[start[f]] up to link[start[f + 1]]. */
@@ -39,6 +40,8 @@ export interface Graph {
   sites: Adjacency
   /** How many other functions each function is linked with. */
   degree: Uint16Array
+  /** Functions that belong together inside a part. */
+  groups: Groups
   filesOfPart: number[][]
   functionsOfFile: number[][]
   functionById: Map<string, number>
@@ -102,6 +105,7 @@ export function buildGraph(raw: ProjectGraph): Graph {
     degree[f] = outgoing.start[f + 1] - outgoing.start[f] + incoming.start[f + 1] - incoming.start[f]
   }
   return {
+    groups: groupsOf({ parts: architecture.parts, files, functions, filesOfPart, functionsOfFile }),
     importId: raw.import_id,
     project: raw.project,
     source: raw.source,

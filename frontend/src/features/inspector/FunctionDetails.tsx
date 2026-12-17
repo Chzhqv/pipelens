@@ -8,7 +8,9 @@ const KINDS = { function: 'Function', method: 'Method', module: 'Code outside fu
 
 export function FunctionDetails({ graph, index }: { graph: Graph; index: number }) {
   const f = graph.functions[index]
-  const canTrace = useRun((s) => s.starts.some((start) => start.function === f.id))
+  const start = useRun((s) => s.starts.find((one) => one.function === f.id))
+  const tasks = start?.tasks ?? []
+  const { trace } = useRun.getState()
   const { links } = graph
   const outgoing = [...linksOf(graph.outgoing, index)]
   const incoming = [...linksOf(graph.incoming, index)]
@@ -20,7 +22,20 @@ export function FunctionDetails({ graph, index }: { graph: Graph; index: number 
         <p>{KINDS[f.kind]}, {graph.files[f.file].path}:{f.line}{f.entry && <b>entry point</b>}</p>
         {f.doc && <p className="inspector-text">{f.doc}</p>}
       </header>
-      {canTrace && outgoing.length > 0 && <div className="inspector-acts"><Button look="solid" icon="trace" onClick={() => void useRun.getState().trace(f.id, f.name)}>Trace from here</Button></div>}
+      {start && outgoing.length > 0 && <div className="inspector-acts"><Button look="solid" icon="trace" onClick={() => void trace(f.id, f.name)}>Trace from here</Button></div>}
+      {tasks.length > 0 && (
+        <Section title="Tasks" count={tasks.length}>
+          <ShortList items={tasks}>
+            {(task) => (
+              <li key={task.id}>
+                <button type="button" className="inspector-row" title={`Trace ${task.label}`} onClick={() => void trace(f.id, `${f.name} › ${task.label}`, task.id)}>
+                  <i className="dot is-hollow" /><span className="is-code">{task.label}</span><small>{task.function === f.id ? `line ${task.line}` : 'trace'}</small>
+                </button>
+              </li>
+            )}
+          </ShortList>
+        </Section>
+      )}
       {incoming.length > 0 && (
         <Section title="Called by" count={incoming.length}>
           <ShortList items={incoming}>

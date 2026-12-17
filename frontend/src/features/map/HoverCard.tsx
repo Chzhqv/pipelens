@@ -5,9 +5,18 @@ import { plural } from '../../shared/format'
 import { cssColor, partTint } from '../../shared/palette'
 
 export function HoverCard({ graph, pick }: { graph: Graph; pick: NonNullable<Pick> }) {
-  const index = pick.kind === 'ball' ? pick.index : graph.partOf[pick.index]
+  const group = pick.kind === 'group' ? graph.groups.list[pick.index] : null
+  const index = group ? group.part : pick.kind === 'ball' ? pick.index : graph.partOf[pick.index]
   const part = graph.parts[index]
   const tint = { '--tint': cssColor(partTint(index, part?.kind ?? '')) } as React.CSSProperties
+  if (group) {
+    return (
+      <div className="map-card" style={tint}>
+        <strong><i className="dot" />{group.name}</strong>
+        <span>{plural(group.functions.length, 'function')} of {part.name}{group.file !== null && `, ${graph.files[group.file].path}`}</span>
+      </div>
+    )
+  }
   if (pick.kind === 'ball') {
     return (
       <div className="map-card" style={tint}>

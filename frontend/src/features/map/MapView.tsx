@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MapScene } from '../../engine/MapScene'
 import type { Pick } from '../../engine/types'
+import type { Graph } from '../../model/graph'
 import { functionsIn, parentOf, PROJECT, type Target } from '../../model/target'
 import { clock, followsRun, useRun } from '../../model/run'
 import { setStage, stageCover, stageView } from '../../model/stage'
@@ -12,7 +13,14 @@ import { HoverCard } from './HoverCard'
 import { sceneData, sceneFocus, stagePlan } from './scene'
 import './map.css'
 
-const targetOf = (pick: Pick): Target => (pick ? { kind: pick.kind === 'node' ? 'function' : 'part', index: pick.index } : { kind: 'project' })
+/** A group that is one file stands for the file, any other for its part. */
+function targetOf(graph: Graph, pick: Pick): Target {
+  if (!pick) return PROJECT
+  if (pick.kind !== 'group') return { kind: pick.kind === 'node' ? 'function' : 'part', index: pick.index }
+  const { file, part } = graph.groups.list[pick.index]
+  return file === null ? { kind: 'part', index: part } : { kind: 'file', index: file }
+}
+const functionsAt = (graph: Graph, pick: Pick) => (pick?.kind === 'group' ? graph.groups.list[pick.index].functions : functionsIn(graph, targetOf(graph, pick)))
 const TURNS: Record<string, [number, number]> = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }
 
 export default function MapView() {
@@ -38,8 +46,8 @@ export default function MapView() {
     try {
       made = new MapScene(box.current, sceneData(graph, layout), {
         onHover: setHover,
-        onSelect: (pick) => look(targetOf(pick)),
-        onOpen: (pick) => pick && made.lookAt(functionsIn(graph, targetOf(pick))),
+        onSelect: (pick) => look(targetOf(graph, pick)),
+        onOpen: (pick) => pick && made.lookAt(functionsAt(graph, pick)),
         onFrame: () => {
           const { player } = useRun.getState()
           return { signals: player ? player.at(clock.time) : null, busy: clock.playing }

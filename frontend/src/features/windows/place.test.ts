@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect, Spot } from '../../model/stage'
 import { around, outline } from './excerpt'
-import { placeWindows, shared, type Wanted } from './place'
+import { placeWindows, stackWindows, shared, type Wanted } from './place'
 
 const ball = (x: number, y: number, r = 60): Spot => ({ x, y, rx: r, ry: r })
 const windowAt = (spot: Spot, was: Wanted['was'] = null): Wanted => ({ spot, width: 200, height: 120, was })
@@ -55,4 +55,19 @@ describe('the lines of code a window shows', () => {
     expect(outline([55, 30, 30, 41, 70, 20], 10, 90, 8)).toEqual([10, 20, 30, 41, 55, 70])
     expect(outline([80], 10, 90, 5)).toEqual([10, 11, 12, 13, 80])
   })
+})
+
+describe('a place beside the view', () => {
+  const room = { x: 500, y: 40, width: 300, height: 250 }
+  it('puts one below the other in order, and says which do not fit', () => {
+    const places = stackWindows([{ width: 300, height: 100 }, { width: 300, height: 120 }, { width: 300, height: 60 }], room)
+    expect(places.map(({ x, y, crowded }) => [x, y, crowded])).toEqual([[500, 40, false], [500, 154, false], [500, 288, true]])
+  })
+})
+
+it('says when a window hides much of a ball that matters', () => {
+  const ball = { x: 150, y: 100, rx: 40, ry: 40 }
+  const other = { x: 60, y: 100, rx: 60, ry: 60 }
+  const at = (weight: number) => placeWindows([{ spot: ball, width: 190, height: 180, was: null }], { width: 206, height: 196, boxes: [{ spot: ball, weight: 1 }, { spot: other, weight }], taken: [] })[0]
+  expect(at(1).hides).toBe(true)
 })

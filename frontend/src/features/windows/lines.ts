@@ -4,7 +4,6 @@ import type { Rect, Spot } from '../../model/stage'
 type Point = { x: number; y: number }
 const MARGIN = 14 // the free column at the left of the code
 const BOW = 34
-const OVERLAP = 90
 
 /** From the nearest point of the window to the rim of the spot. Nothing when they touch. */
 export function tether(rect: Rect, spot: Spot): string {
@@ -24,16 +23,40 @@ export function leadDown(from: Point, to: Point): string {
   return `M${from.x} ${from.y}H${x + turn}q${-turn} 0 ${-turn} ${turn}V${to.y - turn}q0 ${turn} ${turn} ${turn}H${to.x - 4}`
 }
 
-/** To another window: the underline goes on to the edge, and a bow leads over. It leaves and arrives where the way is free. */
-export function leadOver(from: Point, to: Point, own: Rect, other: Rect, width: number): string {
-  const [ownRight, otherRight] = [own.x + own.width, other.x + other.width]
-  // Windows at different heights may overlap a little and still count as side by side.
-  const spare = other.y >= own.y + own.height || own.y >= other.y + other.height ? OVERLAP : 0
-  let [leaves, arrives] = [1, -1]
-  if (otherRight <= own.x + spare) [leaves, arrives] = [-1, 1]
-  // One above the other: around the side where there is room.
-  else if (other.x < ownRight - spare) leaves = arrives = Math.max(ownRight, otherRight) + BOW < width ? 1 : -1
-  const [x1, x2] = [leaves > 0 ? ownRight : own.x, arrives > 0 ? otherRight : other.x]
-  const bow = leaves === arrives ? BOW + Math.abs(x1 - x2) / 2 : Math.max(12, Math.abs(x2 - x1) / 2)
-  return `M${from.x} ${from.y}H${x1}C${x1 + leaves * bow} ${from.y} ${x2 + arrives * bow} ${to.y} ${x2} ${to.y}`
+type Curve = [x1: number, y1: number, cx1: number, cx2: number, x2: number, y2: number]
+const SAMPLES = 24
+
+/** How much of the way lies over windows or outside the stage. */
+function hidden([x1, y1, cx1, cx2, x2, y2]: Curve, windows: Rect[], width: number): number {
+  let count = 0
+  for (let i = 1; i < SAMPLES; i++) {
+    const t = i / SAMPLES
+    const s = 1 - t
+    const x = s ** 3 * x1 + 3 * s * s * t * cx1 + 3 * s * t * t * cx2 + t ** 3 * x2
+    const y = s * s * (1 + 2 * t) * y1 + t * t * (1 + 2 * s) * y2
+    if (x < 3 || x > width - 3) count += 1
+    count += windows.filter((w) => x > w.x + 1 && x < w.x + w.width - 1 && y > w.y + 1 && y < w.y + w.height - 1).length
+  }
+  return count
+}
+
+/** To another window: the underline goes on to the edge, and a bow leads over. Of all ways it takes the one that hides the least code, and then the shortest. */
+export function leadOver(from: Point, to: Point, own: Rect, other: Rect, windows: Rect[], width: number): string {
+  let best: Curve | null = null
+  let least = Infinity
+  for (const leaves of [1, -1]) {
+    for (const arrives of [-1, 1]) {
+      const [x1, x2] = [leaves > 0 ? own.x + own.width : own.x, arrives > 0 ? other.x + other.width : other.x]
+      const away = Math.abs(x1 - x2) / 2
+      for (const bow of leaves === arrives ? [BOW + away, BOW * 0.7] : [Math.max(12, away), BOW, BOW * 3]) {
+        const curve: Curve = [x1, from.y, x1 + leaves * bow, x2 + arrives * bow, x2, to.y]
+        const cost = hidden(curve, windows, width) * 200 + Math.abs(x1 - from.x) + Math.hypot(x2 - x1, to.y - from.y) + bow + (arrives > 0 ? other.width * 0.3 : 0)
+        if (cost >= least) continue
+        least = cost
+        best = curve
+      }
+    }
+  }
+  const [x1, y1, cx1, cx2, x2, y2] = best!
+  return `M${from.x} ${from.y}H${x1}C${cx1} ${y1} ${cx2} ${y2} ${x2} ${y2}`
 }

@@ -57,6 +57,7 @@ function roomFor(graph: Graph, box: Box): Box['list'] {
 export const stagePlan = (graph: Graph, drawing: Drawing): StagePlan => ({
   boxes: drawing.boxes.map((box) => ({ target: box.target, quiet: isQuiet(graph, box), docked: box.list !== null })),
   boxOf: drawing.boxOf,
+  beside: true,
 })
 
 /** Joins the links of the map by the boxes at their ends. */

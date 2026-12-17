@@ -7,6 +7,7 @@ import { SIGNAL } from '../shared/palette'
 import { CameraRig } from './camera'
 import { Labels } from './labels'
 import { makeLinks, makeNodes, Pulses, Shells } from './layers'
+import { Nearby } from './nearby'
 import { pickAt } from './picking'
 import { StateTexture } from './stateTexture'
 import type { Pick, SceneData, SceneEvents, SceneFocus, SceneSignals } from './types'
@@ -24,6 +25,7 @@ export class MapScene {
   private readonly nodes: StateTexture
   private readonly links: StateTexture
   private readonly shells: Shells
+  private readonly nearby: Nearby
   private readonly pulses: Pulses
   private readonly uniforms
   private readonly data: SceneData
@@ -59,10 +61,11 @@ export class MapScene {
       uScale: { value: 1 }, uDepth: { value: new Vector2(1, 2) },
     }
     this.uniforms = common
-    this.shells = new Shells(data, common)
+    this.shells = new Shells(data.balls, common)
+    this.nearby = new Nearby(data, common)
     this.pulses = new Pulses(data, common)
     this.scene.add(
-      this.shells.mesh, makeLinks(data, { ...common, uState: { value: this.links.texture } }),
+      this.shells.mesh, this.nearby.shells.mesh, makeLinks(data, { ...common, uState: { value: this.links.texture } }),
       ...makeNodes(data, { ...common, uState: { value: this.nodes.texture } }), this.pulses.points,
     )
     this.rig = new CameraRig(canvas, () => this.wake())
@@ -118,7 +121,7 @@ export class MapScene {
       for (const i of nodes) radius = Math.max(radius, point.fromArray(this.data.nodes, i * 3).distanceTo(center) + this.data.sizes[i])
       // Never so close that the surroundings are lost.
       const ball = this.data.balls[this.data.ballOf[nodes[0]]]
-      radius = Math.max(radius * 1.12, (ball?.radius ?? 40) * 0.62)
+      radius = Math.max(radius * 1.12, (ball?.radius ?? 40) * 0.72)
     } else {
       const { balls } = this.data
       const low = new Vector3(Infinity, Infinity, Infinity)
@@ -194,9 +197,11 @@ export class MapScene {
     const { camera } = this.rig
     const distance = camera.position.distanceTo(this.rig.controls.target)
     this.uniforms.uDepth.value.set(distance * 0.75, distance * 2.1)
+    const view = this.view.update(this.size, moving)
+    this.nearby.update(view, (ball) => this.focus?.balls[ball] ?? 1)
     this.renderer.render(this.scene, camera)
-    this.labels.place(camera, this.size.width, this.size.height, this.size.scale)
-    this.events.onView(this.view.update(this.size, moving))
+    this.labels.place(camera, this.size.width, this.size.height, this.size.scale, this.nearby.open)
+    this.events.onView(view)
     if (this.pointer) this.point()
     if (busy || moving) this.wake()
   }
@@ -213,7 +218,7 @@ export class MapScene {
   }
 
   private pick(event: { x: number; y: number }): Pick {
-    return pickAt(this.data, this.rig.camera, (i) => this.nodes.get(i, 1), event.x, event.y, this.size)
+    return pickAt(this.data, this.rig.camera, (i) => this.nodes.get(i, 1), event.x, event.y, this.size, (ball) => this.nearby.open[ball] > 0.5)
   }
 
   private point() {

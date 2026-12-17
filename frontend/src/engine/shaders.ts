@@ -130,7 +130,8 @@ export const shellVertex = /* glsl */ `
   varying vec3 vTint; varying vec2 vShell; varying vec3 vNormal; varying vec3 vView; varying float vNear;
   ${DEPTH}
   void main() {
-    vec4 view = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    // One that cannot be seen has no size, and costs nothing.
+    vec4 view = modelViewMatrix * instanceMatrix * vec4(position * step(0.001, aShell.x + aShell.y), 1.0);
     vTint = aTint; vShell = aShell;
     vNormal = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
     vView = normalize(-view.xyz);

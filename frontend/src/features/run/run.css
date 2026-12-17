@@ -194,7 +194,7 @@
 }
 .run-menu:popover-open {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.35fr 1fr;
   gap: 6px;
 }
 .run-menu.is-single {
@@ -218,7 +218,7 @@
 }
 .run-menu ul {
   flex: 1;
-  max-height: 260px;
+  max-height: min(420px, 56vh);
   overflow-y: auto;
 }
 .run-menu li {

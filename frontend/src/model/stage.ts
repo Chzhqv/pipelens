@@ -19,6 +19,8 @@ export interface StagePlan {
   boxes: Array<{ target: Target; quiet: boolean; docked?: boolean }>
   /** The box of each function, -1 for none. */
   boxOf: ArrayLike<number>
+  /** Windows stand in a place of their own beside what the view draws, and not over it. */
+  beside?: boolean
 }
 
 /** Where it is. It changes with every frame of a movement, so it stays outside React. */
@@ -30,6 +32,10 @@ export interface StageView {
   spotOf: (f: number) => Spot | null
   /** How large a docked window is drawn. 1 when left out. */
   zoom?: number
+  /** That place, once the view has made room. */
+  beside?: Rect
+  /** What is left for the drawing, from the top left corner, when that is not the whole stage. */
+  field?: { width: number; height: number }
   moving: boolean
 }
 
@@ -55,8 +61,19 @@ const wanted = () => {
   }
 }
 
-/** `windows`: the person wants them. The diagram keeps room for them. */
-export const useStage = create<{ plan: StagePlan | null; windows: boolean }>(() => ({ plan: null, windows: wanted() }))
+interface Stage {
+  plan: StagePlan | null
+  /** The person wants the windows. */
+  windows: boolean
+  /** The boxes that have a window beside the view now. The view makes room for them, and keeps these boxes in sight. */
+  beside: number[]
+}
+
+export const useStage = create<Stage>(() => ({ plan: null, windows: wanted(), beside: [] }))
+
+export function setBeside(beside: number[]) {
+  if (beside.join() !== useStage.getState().beside.join()) useStage.setState({ beside })
+}
 
 export function toggleWindows() {
   const windows = !useStage.getState().windows

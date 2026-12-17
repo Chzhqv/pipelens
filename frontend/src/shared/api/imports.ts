@@ -43,5 +43,6 @@ export const getSource = (id: string, file: string, start: number, end: number) 
 export const makeRunnable = (id: string, stepIds: string[]) =>
   sendJson<Flow>('POST', `${importPath(id)}/make-runnable`, { step_ids: stepIds })
 export const getTourStarts = (id: string) => getJson<TourStart[]>(`${importPath(id)}/tour/starts`)
-export const getTour = (id: string, start: string) =>
-  getJson<Tour>(`${importPath(id)}/tour?${new URLSearchParams({ start })}`)
+/** `task`: the id of one of the start's tasks. Without it, every way is walked. */
+export const getTour = (id: string, start: string, task?: string) =>
+  getJson<Tour>(`${importPath(id)}/tour?${new URLSearchParams(task ? { start, task } : { start })}`)

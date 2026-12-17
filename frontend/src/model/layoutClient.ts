@@ -3,9 +3,10 @@ import type { Graph } from './graph'
 import { computeLayout, type Layout, type LayoutInput } from './layout'
 
 export const layoutInput = (graph: Graph): LayoutInput => ({
+  groups: graph.groups.list.length,
+  groupOf: graph.groups.of,
   parts: graph.parts.length,
   partOf: graph.partOf,
-  fileOf: Int32Array.from(graph.functions, (f) => f.file),
   from: graph.links.from,
   to: graph.links.to,
   degree: graph.degree,

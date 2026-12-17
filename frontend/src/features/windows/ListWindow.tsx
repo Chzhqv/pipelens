@@ -11,6 +11,8 @@ interface Props {
   graph: Graph
   id: string
   box: number
+  /** When there is too little room, the windows with the lowest rank go. */
+  rank: number
   target: Target
   tint: string
   rows: number
@@ -20,10 +22,10 @@ interface Props {
   look: (target: Target) => void
 }
 
-export function ListWindow({ graph, id, box, target, tint, rows, docked, dim, look }: Props) {
+export function ListWindow({ graph, id, box, rank, target, tint, rows, docked, dim, look }: Props) {
   const name = targetName(graph, target)
   return (
-    <div role="group" className={`window is-list${rows > LIST_ROWS ? ' is-large' : ''}${docked ? ' is-docked' : ''}${dim ? ' is-dim' : ''}`} data-window={id} data-box={box} data-docked={docked || undefined} style={{ '--tint': tint } as CSSProperties} aria-label={`${name}: what most code goes through`}>
+    <div role="group" className={`window is-list${rows > LIST_ROWS ? ' is-large' : ''}${docked ? ' is-docked' : ''}${dim ? ' is-dim' : ''}`} data-window={id} data-box={box} data-rank={rank} data-docked={docked || undefined} style={{ '--tint': tint } as CSSProperties} aria-label={`${name}: what most code goes through`}>
       <header>
         <i className="dot" />
         {docked ? <span>{name}</span> : <button type="button" onClick={() => look(target)}>{name}</button>}
