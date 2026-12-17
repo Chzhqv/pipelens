@@ -12,7 +12,7 @@ const serve = (more: Record<string, unknown> = {}) =>
   fakeServer({ 'GET /imports': [], 'GET /imports/imp_a/graph': a, 'GET /imports/imp_b/graph': b, ...more })
 /** The title of the details panel: what is looked at. */
 const looked = (name: string) => waitFor(() => within(screen.getByRole('complementary', { name: 'Details' })).getByRole('heading', { level: 2, name }))
-const view = (name: string) => waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'))
+const view = (name: string) => waitFor(() => expect(screen.getByRole('radio', { name })).toBeChecked())
 const press = (key: string, more = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more })
 const go = (hash: string) => act(() => void (location.hash = hash))
 

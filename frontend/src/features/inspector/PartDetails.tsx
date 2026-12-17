@@ -43,9 +43,9 @@ export function PartDetails({ graph, index }: { graph: Graph; index: number }) {
       <PartEdits graph={graph} index={index} />
       <LinkRows graph={graph} title="Uses" links={strongest('source')} end="target" />
       <LinkRows graph={graph} title="Used by" links={strongest('target')} end="source" />
-      <Section title="Most linked functions">
+      <Section title="Most connected functions">
         <ShortList items={functions.filter((f) => graph.degree[f] > 0).slice(0, 24)} first={6}>
-          {(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'link')} />}
+          {(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'connection')} />}
         </ShortList>
       </Section>
       <Section title="Files" count={graph.filesOfPart[index].length}>

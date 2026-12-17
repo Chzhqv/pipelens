@@ -181,7 +181,8 @@ Node) and Rust (a debug build); see [What recording needs](#what-recording-needs
 3. Read the warning: **this runs the project's own code on your computer, with your rights and without a sandbox.** Tick
    **I trust this project**, then click **Run and record**.
 4. The map shows the calls while the program runs. **Stop the program** ends it early and keeps what was recorded; the
-   time limit (60 s unless you change it) does the same. Afterwards it plays like a trace.
+   time limit (60 s unless you change it) does the same. Afterwards it plays like a trace. When calls happened that
+   reading the code did not find, a button such as **3 calls not on the map** lists them.
 
 Only functions in the project's own files are recorded. **Keep short previews of arguments and results** is off by
 default; then no argument or return value is stored. **Environment variables to pass** takes names only: the run gets

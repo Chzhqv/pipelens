@@ -29,7 +29,7 @@ export function MissedCalls() {
   }
   return (
     <>
-      <Button ref={button} aria-haspopup="dialog" aria-controls={id} onClick={toggle}>{plural(missed.length, 'new call')}</Button>
+      <Button ref={button} className="run-missed" aria-haspopup="dialog" aria-controls={id} onClick={toggle}>{plural(missed.length, 'call')} not on the map</Button>
       <div ref={menu} id={id} popover="auto" className="pl run-menu is-single" role="dialog" aria-label="Calls that are not on the map" style={place}>
         <section>
           <h3>Calls that are not on the map</h3>

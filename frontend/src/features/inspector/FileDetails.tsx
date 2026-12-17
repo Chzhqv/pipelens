@@ -18,7 +18,7 @@ export function FileDetails({ graph, index }: { graph: Graph; index: number }) {
       <Section title="Functions" count={functions.length}>
         {functions.length === 0 && <p className="inspector-note">This file has no functions and no code of its own.</p>}
         <ShortList items={functions} first={12}>
-          {(f) => <FunctionRow key={f} graph={graph} index={f} detail={graph.degree[f] ? plural(graph.degree[f], 'link') : 'no links'} />}
+          {(f) => <FunctionRow key={f} graph={graph} index={f} detail={graph.degree[f] ? plural(graph.degree[f], 'connection') : 'no connections'} />}
         </ShortList>
       </Section>
       <Section title="Code"><SourceCode graph={graph} file={index} start={1} end={Math.max(last, 60)} /></Section>

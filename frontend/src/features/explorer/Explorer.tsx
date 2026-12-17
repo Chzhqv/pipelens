@@ -5,7 +5,7 @@ import { useWorkspace } from '../../model/workspace'
 import { cssColor, partTint } from '../../shared/palette'
 import { Icon } from '../../ui/Icon'
 import { VirtualList } from '../../ui/VirtualList'
-import { foundRows, keyOf, type Row, treeRows } from './rows'
+import { foundRows, keyOf, MOST_FOUND, type Row, treeRows } from './rows'
 import './explorer.css'
 
 const ROW = 26
@@ -95,6 +95,7 @@ export function Explorer() {
           )
         }}
       </VirtualList>
+      {wanted && rows.length === MOST_FOUND && <p className="explorer-none">The first {MOST_FOUND}. Type more to find less.</p>}
       {wanted && rows.length === 0 && <p className="explorer-none">Nothing is called “{wanted}”.</p>}
     </nav>
   )

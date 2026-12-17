@@ -1,6 +1,6 @@
 /** The run that is shown: a trace or a recording, its clock and its signals. */
 import { create } from 'zustand'
-import { ApiError } from '../shared/api/client'
+import { ApiError, patiently } from '../shared/api/client'
 import { getLiveEvents } from '../shared/api/graph'
 import { getTour, getTourStarts } from '../shared/api/imports'
 import { deleteRecording, getWholeRecording, listRecordings, stopRecording } from '../shared/api/recordings'
@@ -116,7 +116,7 @@ export const useRun = create<RunState>((set, get) => {
       const watching = () => turn === mine
       while (watching()) {
         try {
-          const news = await getLiveEvents(importId, recording.id, after)
+          const news = await patiently(() => getLiveEvents(importId, recording.id, after))
           if (!watching()) return
           after = news.cursor
           if (get().building !== (news.status === 'building')) set({ building: news.status === 'building' })

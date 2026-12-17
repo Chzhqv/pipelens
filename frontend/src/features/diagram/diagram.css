@@ -56,8 +56,11 @@
 .box.is-around rect:first-child {
   stroke-dasharray: 3 3;
 }
-.box.is-dim {
+.box.is-dim rect {
   opacity: 0.34;
+}
+.box.is-dim text {
+  fill: var(--text-3);
 }
 .arrow {
   transition: opacity var(--calm);

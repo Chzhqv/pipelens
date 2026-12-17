@@ -99,7 +99,7 @@ export class Labels {
     const under = at === label.below
     const bottom = (0.5 - this.point.y * 0.5) * height - (label.lift * scale) / depth + (under ? label.height + 5 : -7)
     const box = { left: x - label.width / 2 - 3, right: x + label.width / 2 + 3, top: bottom - label.height, bottom }
-    const seen = box.right > 0 && box.left < width && box.bottom > 0 && box.top < height
+    const seen = box.right > 0 && box.left < width && box.top >= 0 && box.top < height
     return seen && !taken.some((other) => overlaps(box, other)) ? box : null
   }
 

@@ -31,7 +31,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
       )}
       {hubs.length > 0 && (
         <Section title="What most code goes through">
-          <ShortList items={hubs}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'link')} />}</ShortList>
+          <ShortList items={hubs}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'connection')} />}</ShortList>
         </Section>
       )}
       {externals.length > 0 && (

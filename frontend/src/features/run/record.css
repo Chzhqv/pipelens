@@ -1,0 +1,50 @@
+.record form {
+  display: grid;
+  gap: 14px;
+}
+.record h2 {
+  font: 500 16px / 22px var(--sans);
+}
+.record label:not(.record-check) {
+  display: grid;
+  gap: 5px;
+  color: var(--text-2);
+}
+.record small {
+  color: var(--text-3);
+  font-size: var(--size-s);
+}
+.record .is-code {
+  font: 12.5px var(--mono);
+}
+.record-two {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+}
+.record-check {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 9px;
+  align-items: start;
+  color: var(--text-2);
+}
+.record-check input {
+  margin: 2px 0 0;
+  accent-color: var(--text);
+}
+.record-check b {
+  color: var(--text);
+  font-weight: 500;
+}
+.record-check.is-warning {
+  padding: 11px 12px;
+  border-radius: var(--radius-m);
+  background: rgb(255 255 255 / 0.045);
+}
+.record footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

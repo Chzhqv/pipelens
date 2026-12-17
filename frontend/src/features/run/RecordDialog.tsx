@@ -8,6 +8,7 @@ import { startRecording } from '../../shared/api/recordings'
 import { binsFromRefusal, RECORD_LANGUAGE_NAMES, type RecordLanguage } from '../../shared/api/recordingTypes'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
+import './record.css'
 
 const COMMANDS: Record<RecordLanguage, { label: string; example: string; hint: string }> = {
   python: { label: 'Command', example: 'python app.py', hint: 'Runs in the project folder as one command. There is no shell, so pipes and && do not work.' },

@@ -19,9 +19,9 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
     ;(event.currentTarget.children[next] as HTMLElement).focus()
   }
   return (
-    <div className="segments" role="tablist" aria-label={label} onKeyDown={move}>
+    <div className="segments" role="radiogroup" aria-label={label} onKeyDown={move}>
       {options.map(({ id, name, icon, keys }) => (
-        <button key={id} type="button" role="tab" aria-selected={id === value} tabIndex={id === value ? 0 : -1} title={keys && `${name}  (${keys})`} onClick={() => onChange(id)}>
+        <button key={id} type="button" role="radio" aria-checked={id === value} tabIndex={id === value ? 0 : -1} title={keys && `${name}  (${keys})`} onClick={() => onChange(id)}>
           {icon && <Icon name={icon} size={14} />}
           {name}
         </button>

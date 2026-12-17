@@ -6,7 +6,8 @@ import { useWorkspace } from '../../model/workspace'
 import { isActive } from '../../shared/api/recordingTypes'
 import type { Recording } from '../../shared/api/types.gen'
 import { ago, duration, plural } from '../../shared/format'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
+import { ConfirmButton } from '../../ui/ConfirmButton'
 
 const WIDTH = 560
 const ENDED: Partial<Record<Recording['status'], string>> = {
@@ -74,7 +75,7 @@ export function RunPicker({ onRecord }: { onRecord: () => void }) {
                   <code>{r.command || 'no arguments'}</code>
                   <span>{[ENDED[r.status], r.duration_ms !== null && duration(r.duration_ms * 1000), ago(r.started_at)].filter(Boolean).join(', ')}</span>
                 </button>
-                {!isActive(r.status) && <IconButton icon="trash" name={`Delete the recording of ${r.command}`} onClick={() => void remove(r)} />}
+                {!isActive(r.status) && <ConfirmButton icon="trash" name={`Delete the recording of ${r.command}`} question="Delete it?" onConfirm={() => void remove(r)} />}
               </li>
             ))}
             {recordings.length === 0 && <li className="run-menu-none">None yet.</li>}

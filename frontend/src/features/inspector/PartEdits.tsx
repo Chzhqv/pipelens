@@ -2,6 +2,7 @@
 import { type FormEvent, useState } from 'react'
 import type { Graph } from '../../model/graph'
 import { Button } from '../../ui/Button'
+import { ConfirmButton } from '../../ui/ConfirmButton'
 import { useEdit, withEdit } from './useEdit'
 
 export function PartEdits({ graph, index }: { graph: Graph; index: number }) {
@@ -66,7 +67,7 @@ export function EditedParts({ graph }: { graph: Graph }) {
       {hidden.map((part) => (
         <Button key={part.key} look="solid" disabled={busy} onClick={() => void save(edits.filter((e) => !(e.op === 'hide' && e.part === part.key)))}>Show {part.name} again</Button>
       ))}
-      <Button disabled={busy} onClick={() => void save([])}>{edits.length === 1 ? 'Undo the change' : `Undo all ${edits.length} changes`}</Button>
+      <ConfirmButton disabled={busy} name={edits.length === 1 ? 'Undo the change' : `Undo all ${edits.length} changes`} question={edits.length === 1 ? 'Undo it?' : `Undo all ${edits.length}?`} onConfirm={() => void save([])} />
       {failed && <span role="alert">The change was not saved.</span>}
     </div>
   )

@@ -22,7 +22,7 @@ export interface Row {
 export const keyOf = (graph: Graph, target: Target) =>
   target.kind === 'project' ? 'project' : target.kind === 'part' ? `part ${graph.parts[target.index].key}` : `${target.kind}${target.index}`
 
-const MOST_FOUND = 400
+export const MOST_FOUND = 400
 
 /** "src/daemon/" for files that are all somewhere below it. */
 export function commonFolder(paths: string[]): string {

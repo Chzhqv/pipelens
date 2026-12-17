@@ -24,6 +24,8 @@ export default function DiagramView() {
   const look = useWorkspace((s) => s.look)
   // By key: when the parts change, they get other numbers, and the open one may be gone.
   const [openPart, setOpenPart] = useState<string | null>(null)
+  // Going up to the project, with Escape or elsewhere on the page, also leaves the part here.
+  if (openPart !== null && target.kind === 'project') setOpenPart(null)
   const inside = graph.partByKey.get(openPart ?? '') ?? null
   const drawing = useMemo(() => drawingOf(graph, inside), [graph, inside])
   const [placed, setPlaced] = useState<{ drawing: typeof drawing; at: Placed } | null>(null)
@@ -57,7 +59,7 @@ export default function DiagramView() {
 
   return (
     <div className="diagram">
-      <svg ref={svg} viewBox={view ? `${view.x} ${view.y} ${view.width} ${view.height}` : undefined} onPointerDown={onPointerDown} role="group" aria-label={inside === null ? 'Parts of the project and the calls between them' : `Files of ${graph.parts[inside].name}`}>
+      <svg ref={svg} tabIndex={-1} viewBox={view ? `${view.x} ${view.y} ${view.width} ${view.height}` : undefined} onPointerDown={onPointerDown} role="group" aria-label={inside === null ? 'Parts of the project and the calls between them' : `Files of ${graph.parts[inside].name}`}>
         <defs>
           <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 .8 7.2 4 0 7.2Z" /></marker>
         </defs>
@@ -77,8 +79,10 @@ export default function DiagramView() {
         {at && drawing.boxes.map((box, i) => {
           const { x, y, width, height } = at.boxes[i]
           const open = () => {
-            if (box.target.kind === 'part' && graph.filesOfPart[box.target.index].length > 0) setOpenPart(graph.parts[box.target.index].key)
             look(box.target)
+            if (box.target.kind !== 'part' || graph.filesOfPart[box.target.index].length === 0) return
+            setOpenPart(graph.parts[box.target.index].key)
+            svg.current?.focus() // the pressed box goes away
           }
           return (
             <g key={box.id} data-box className={`box${box.around ? ' is-around' : ''}${box.id === chosen ? ' is-chosen' : ''}${focused && !near.has(box.id) && box.id !== chosen && box.id !== hover ? ' is-dim' : ''}`}
@@ -101,7 +105,7 @@ export default function DiagramView() {
           <span>Callers stand above what they call. Double-click or Shift+Enter opens a part.</span>
         ) : (
           <>
-            <button type="button" className="button is-solid" onClick={() => setOpenPart(null)}>All parts</button>
+            <button type="button" className="button is-solid" onClick={() => { setOpenPart(null); svg.current?.focus() }}>All parts</button>
             <span>Files of {graph.parts[inside].name}{drawing.left > 0 && `, without ${drawing.left} that are linked the least`}</span>
           </>
         )}

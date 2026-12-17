@@ -92,7 +92,7 @@ it('lists the calls the map does not have, and goes to them', async () => {
   const events = [event(0, 'call', 0, 0), event(1, 'call', 2, 1), event(2, 'return', 2, 1, 1), event(3, 'return', 0, 0, 0)]
   await open({ [`GET ${BASE}`]: [recording('a')], [`GET ${BASE}/a`]: whole('a', events) })
   choose(/^python a.py/)
-  fireEvent.click(await screen.findByRole('button', { name: '1 new call' }))
+  fireEvent.click(await screen.findByRole('button', { name: '1 call not on the map' }))
   fireEvent.click(button(/p0_f0 → p0_f2/))
   expect(useWorkspace.getState().target).toEqual({ kind: 'function', index: 2 })
   expect(openCalls()).toEqual(['p0_f0', 'p0_f2'])
@@ -107,6 +107,7 @@ it('shows what the program wrote when nothing of it was recorded', async () => {
 it('says when a recording could not be deleted', async () => {
   await open({ [`GET ${BASE}`]: [recording('a')], [`DELETE ${BASE}/a`]: new Refusal(409, 'It is still in use.') })
   choose('Delete the recording of python a.py')
+  fireEvent.click(button('Delete it?'))
   expect(await screen.findByRole('alert')).toHaveTextContent('It is still in use.')
 })
 

@@ -1,6 +1,6 @@
 /** Add a project: a folder or a git address. Reading it never runs its code. */
 import { type FormEvent, useEffect, useState } from 'react'
-import { ApiError } from '../../shared/api/client'
+import { ApiError, patiently } from '../../shared/api/client'
 import { createImport, getImport, type ImportStatus } from '../../shared/api/imports'
 import { Button } from '../../ui/Button'
 
@@ -31,7 +31,7 @@ export function AddProject({ initial, onChange }: { initial: string; onChange: (
     let wanted = true
     const ask = async () => {
       try {
-        const view = await getImport(id)
+        const view = await patiently(() => getImport(id))
         if (!wanted) return
         if (view.status === 'done') {
           location.hash = `#/${id}/map`

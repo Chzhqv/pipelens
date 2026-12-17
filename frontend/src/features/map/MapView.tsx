@@ -17,6 +17,7 @@ const TURNS: Record<string, [number, number]> = { ArrowLeft: [-0.14, 0], ArrowRi
 export default function MapView() {
   const graph = useWorkspace((s) => s.graph)!
   const layout = useWorkspace((s) => s.layout)
+  const layoutFailed = useWorkspace((s) => s.layoutFailed)
   const target = useWorkspace((s) => s.target)
   const script = useRun((s) => s.script)
   const box = useRef<HTMLDivElement>(null)
@@ -77,10 +78,10 @@ export default function MapView() {
   const zoom = (factor: number) => () => scene.current?.zoom(factor)
   useKeys({ '+': zoom(0.82), '=': zoom(0.82), '-': zoom(1.22), '0': () => scene.current?.lookAt(null, { reset: true }) })
 
-  if (failed) {
+  if (failed || layoutFailed) {
     return (
       <div className="map-none">
-        <p>This browser cannot draw in 3D (WebGL is off or missing).</p>
+        <p>{failed ? 'This browser cannot draw in 3D (WebGL is off or missing).' : 'The 3D map of this project could not be worked out. The other views still work.'}</p>
         <button type="button" className="button is-solid" onClick={() => useWorkspace.getState().show('diagram')}>Open the flat diagram</button>
       </div>
     )

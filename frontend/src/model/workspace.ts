@@ -17,6 +17,8 @@ interface Workspace {
   error: string | null
   graph: Graph | null
   layout: Layout | null
+  /** Only the 3D map needs the layout: without it the other views still work. */
+  layoutFailed: boolean
   target: Target
   view: View
   history: Target[]
@@ -31,7 +33,7 @@ interface Workspace {
   edit: (edits: Architecture['edits']) => Promise<void>
 }
 
-const CLOSED = { importId: null, status: 'empty', error: null, graph: null, layout: null, target: PROJECT, history: [] } as const
+const CLOSED = { importId: null, status: 'empty', error: null, graph: null, layout: null, layoutFailed: false, target: PROJECT, history: [] } as const
 
 function explain(error: unknown): string {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : 'The project could not be opened.'
@@ -53,8 +55,8 @@ export const useWorkspace = create<Workspace>((set, get) => ({
       const graph = buildGraph(await getGraph(importId))
       if (!current()) return
       set({ graph, status: 'ready' })
-      const layout = await layoutOf(graph)
-      if (current()) set({ layout })
+      const layout = await layoutOf(graph).catch(() => null)
+      if (current()) set({ layout, layoutFailed: layout === null })
     } catch (error) {
       if (current()) set({ status: 'failed', error: explain(error) })
     }
@@ -76,9 +78,9 @@ export const useWorkspace = create<Workspace>((set, get) => ({
     try {
       await putEdits(importId, edits)
       const graph = buildGraph(await getGraph(importId))
-      const layout = await layoutOf(graph)
+      const layout = await layoutOf(graph).catch(() => null)
       const { importId: open, graph: before, target } = get() // the person may have gone elsewhere meanwhile
-      if (open === importId && before) set({ graph, layout, history: [], target: findTarget(graph, nameTarget(before, target)) })
+      if (open === importId && before) set({ graph, layout, layoutFailed: layout === null, history: [], target: findTarget(graph, nameTarget(before, target)) })
     } finally {
       set({ saving: false })
     }

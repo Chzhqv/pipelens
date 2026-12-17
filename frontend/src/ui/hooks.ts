@@ -18,7 +18,8 @@ export function useRemembered(key: string, initial: number): [number, (value: nu
   const name = `pipelens.${key}`
   const [value, setValue] = useState(() => {
     try {
-      return Number(localStorage.getItem(name)) || initial
+      const kept = localStorage.getItem(name)
+      return kept && Number.isFinite(Number(kept)) ? Number(kept) : initial
     } catch {
       return initial
     }
@@ -32,6 +33,16 @@ export function useRemembered(key: string, initial: number): [number, (value: nu
     }
   }
   return [value, change]
+}
+
+/** Some people press keys by accident, or speak to their computer: single keys can be turned off in the help. */
+export const SINGLE_KEYS = 'single-keys'
+const singleKeysOff = () => {
+  try {
+    return localStorage.getItem(`pipelens.${SINGLE_KEYS}`) === '0'
+  } catch {
+    return false
+  }
 }
 
 const typing = (element: EventTarget | null) => element instanceof HTMLElement && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
@@ -56,6 +67,7 @@ export function useKeys(keys: Record<string, () => void>) {
       const mod = event.ctrlKey || event.metaKey
       const act = latest.current[(mod ? 'mod+' : '') + (event.key === ' ' ? 'Space' : event.key)]
       if (!act || event.altKey || event.defaultPrevented || (!mod && typing(event.target)) || covered()) return
+      if (!mod && event.key.length === 1 && singleKeysOff()) return
       // Space on a focused button presses that button.
       if (event.key === ' ' && event.target instanceof HTMLButtonElement) return
       event.preventDefault()

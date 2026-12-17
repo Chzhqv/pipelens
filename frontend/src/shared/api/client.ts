@@ -49,3 +49,16 @@ export function sendJson<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, bod
 }
 
 export const getHealth = () => getJson<Health>('/health')
+
+/** Asks again when the server did not answer or failed inside; a refusal is an answer. For questions that are asked all the time. */
+export async function patiently<T>(ask: () => Promise<T>, tries = 4, pause = 250): Promise<T> {
+  for (let left = tries; ; left--, pause *= 2) {
+    try {
+      return await ask()
+    } catch (error) {
+      const passing = error instanceof ApiError && (error.status === 0 || error.status >= 500)
+      if (!passing || left <= 1) throw error
+      await new Promise((done) => setTimeout(done, pause))
+    }
+  }
+}

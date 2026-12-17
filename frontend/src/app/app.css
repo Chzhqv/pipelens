@@ -78,6 +78,20 @@
   padding-bottom: 12px;
   font: 500 16px / 22px var(--sans);
 }
+.help footer {
+  display: flex;
+  flex-direction: row-reverse; /* the button comes first for the focus: Space must not turn the keys off */
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+}
+.help footer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
 .help dl > div {
   display: flex;
   justify-content: space-between;

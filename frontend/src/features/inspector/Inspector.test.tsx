@@ -82,7 +82,7 @@ it('keeps the keyboard in the panel when the pressed button goes away, and start
   look({ kind: 'part', index: 0 })
   const panel = screen.getByRole('complementary', { name: 'Details' })
   panel.scrollTop = 300
-  const next = section(/Most linked/).getByRole('button', { name: /p0_f1/ })
+  const next = section(/Most connected/).getByRole('button', { name: /p0_f1/ })
   next.focus()
   fireEvent.click(next)
   expect(title()).toHaveTextContent('p0_f1')

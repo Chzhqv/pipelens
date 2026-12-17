@@ -52,3 +52,12 @@ it('goes back to all parts when the open part is hidden', async () => {
   expect(await box(/^part0, /)).toBeVisible()
   expect(screen.queryByRole('button', { name: /^part2/ })).toBeNull()
 })
+
+it('going up to the project leaves the open part, and the focus stays in the diagram', async () => {
+  await open()
+  fireEvent.keyDown(await box(/^part0, /), { key: 'Enter', shiftKey: true })
+  await box(/^file0.py, /)
+  expect(screen.getByRole('group', { name: 'Files of part0' })).toHaveFocus()
+  act(() => useWorkspace.getState().look({ kind: 'project' }))
+  expect(await box(/^part0, /)).toBeVisible()
+})
