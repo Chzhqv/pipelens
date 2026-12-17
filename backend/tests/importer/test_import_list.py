@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from pipelens.api.imports import source_name
+from pipelens.api.imports import shown_source, source_name
 from pipelens.importer.repo import ImportRepo
 from tests.architecture.test_api import TS, start
 
@@ -100,3 +100,35 @@ def test_recordings_are_counted_when_their_file_is_there(client, settings):
 )
 def test_source_name(source, name):
     assert source_name(source) == name
+
+
+FAKE = "not-a-" + "password"
+
+
+@pytest.mark.parametrize(
+    "source, shown",
+    [
+        (f"https://someone:{FAKE}@example.com/owner/repo.git", "https://example.com/owner/repo.git"),
+        (f"https://{FAKE}@example.com/owner/repo.git", "https://example.com/owner/repo.git"),
+        (f"https://someone:a@{FAKE}@example.com:8443/repo", "https://example.com:8443/repo"),
+        (f"ssh://git:{FAKE}@example.com/repo.git", "ssh://git@example.com/repo.git"),
+        ("ssh://git@example.com/repo.git", "ssh://git@example.com/repo.git"),
+        ("git@example.com:owner/repo.git", "git@example.com:owner/repo.git"),
+        ("https://example.com/owner/repo@v1", "https://example.com/owner/repo@v1"),
+        ("/code/a@b", "/code/a@b"),
+    ],
+)
+def test_shown_source(source, shown):
+    assert shown_source(source) == shown
+
+
+def test_a_password_in_a_git_url_does_not_come_back_out(client, settings):
+    import_id, typed = start(client, TS), f"https://someone:{FAKE}@example.com/owner/repo.git"
+    with sqlite3.connect(settings.db_path) as db:
+        db.execute("UPDATE imports SET source = ? WHERE id = ?", (typed, import_id))
+    answers = [client.get(f"/api/imports{path}") for path in ("", f"/{import_id}", f"/{import_id}/graph")]
+    for answer in answers:
+        assert answer.status_code == 200 and FAKE not in answer.text and "someone" not in answer.text
+    for body in (answers[0].json()[0], answers[1].json(), answers[2].json()):
+        assert body["source"] == "https://example.com/owner/repo.git"
+    assert ImportRepo(settings.db_path).get(import_id).source == typed  # the stored value stays

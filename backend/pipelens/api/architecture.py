@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
+from pipelens.api.imports import shown_source
 from pipelens.architecture.build import build_architecture
 from pipelens.architecture.edits import project_key
 from pipelens.architecture.graph import ProjectGraph, build_project_graph
@@ -48,7 +49,7 @@ def get_architecture(import_id: str, request: Request) -> Architecture:
 def get_graph(import_id: str, request: Request) -> ProjectGraph:
     """Every file, function and call of the project, with its parts. Built from what is stored; nothing is run."""
     facts, source = _facts(request, import_id)
-    return build_project_graph(import_id, source, facts, _view(request, facts, source))
+    return build_project_graph(import_id, shown_source(source), facts, _view(request, facts, source))
 
 
 @router.put("/imports/{import_id}/architecture/edits", response_model=Architecture)
