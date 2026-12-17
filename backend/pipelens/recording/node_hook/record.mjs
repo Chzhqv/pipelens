@@ -205,19 +205,21 @@ function install() {
     const rows = table.files[file];
     const bytes = Buffer.from(source, "utf8");
     const inserts = []; // [offset, text]
+    const wrap = (from, before, to, after) => {
+      if (from === to) inserts.push([from, before + after]); // an empty body: one insert, or the two change places
+      else inserts.push([from, before], [to, after]);
+    };
     for (const row of rows) {
       const i = fns.push({ ...row, file }) - 1;
       const args = previews && !row.arrow ? ",arguments" : "";
       if (row.body === "block") {
         if (row.generator) {
-          inserts.push([row.open + 1, `const __f=__pl$.enter(${i});try{`]);
-          inserts.push([row.close, "}catch(__e){__pl$.fail(__f,__e);throw __e}finally{__pl$.exit(__f)}"]);
+          wrap(row.open + 1, `const __f=__pl$.enter(${i});try{`,
+               row.close, "}catch(__e){__pl$.fail(__f,__e);throw __e}finally{__pl$.exit(__f)}");
         } else if (row.is_async) {
-          inserts.push([row.open + 1, `return __pl$.runAsync(${i},async()=>{`]);
-          inserts.push([row.close, `}${args});`]);
+          wrap(row.open + 1, `return __pl$.runAsync(${i},async()=>{`, row.close, `}${args});`);
         } else {
-          inserts.push([row.open + 1, `return __pl$.run(${i},()=>{`]);
-          inserts.push([row.close, `}${args});`]);
+          wrap(row.open + 1, `return __pl$.run(${i},()=>{`, row.close, `}${args});`);
         }
       } else if (row.body === "expr") {
         inserts.push([row.open, row.is_async ? `__pl$.runAsync(${i},async()=>(` : `__pl$.run(${i},()=>(`]);

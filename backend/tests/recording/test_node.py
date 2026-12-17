@@ -296,6 +296,16 @@ async def test_typescript_node_cannot_strip_is_left_alone_with_a_warning(tmp_pat
     ]
 
 
+async def test_functions_with_an_empty_body(tmp_path):
+    (tmp_path / "empty.ts").write_text(
+        "function plain(): void {}\nasync function later(): Promise<void> {}\nfunction* none() {}\n"
+        "plain();\nawait later();\nfor (const _ of none());\n")
+    (tmp_path / "package.json").write_text('{"type": "module"}')
+    recording = as_dict(await run_recording(node_job(tmp_path, tmp_path, "empty.ts")))
+    assert recording["exit_code"] == 0, recording["stderr_tail"]
+    assert tree(recording) == ["plain", "later", "none"]
+
+
 async def test_a_file_changed_since_the_map_is_not_recorded(tmp_path):
     project = copy_project(tmp_path)
     graph_before = await _graph(project)
