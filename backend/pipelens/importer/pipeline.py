@@ -49,9 +49,12 @@ def collect_facts(
     import_id: str,
     include_tests: bool = False,
     after_fetch: Callable[[FetchedProject], None] = lambda project: None,
+    types: bool = False,
 ) -> tuple[FetchedProject, FactGraph]:
-    """Steps 1-6: fetch the project and parse it into a FactGraph. Runs no project code."""
-    project, graph, _ = collect_all(source, imports_dir, import_id, include_tests, after_fetch)
+    """Steps 1-6: fetch the project and parse it into a FactGraph. Runs no project code.
+
+    `types`: also ask each language's type tool (the TypeScript compiler) about the calls. Off by default."""
+    project, graph, _ = collect_all(source, imports_dir, import_id, include_tests, after_fetch, types)
     return project, graph
 
 
@@ -61,14 +64,15 @@ def collect_all(
     import_id: str,
     include_tests: bool = False,
     after_fetch: Callable[[FetchedProject], None] = lambda project: None,
+    types: bool = False,
 ) -> tuple[FetchedProject, FactGraph, ProjectFacts]:
     """Like `collect_facts`, and also the facts of the whole project (not only what the map reaches)."""
     project = fetch_project(source, imports_dir, import_id, include_tests)
     after_fetch(project)
-    parsed = parse_project(project)
+    parsed = parse_project(project, types)
     found = analyse(parsed)
     facts = build_project_facts(parsed, project.files, _file_imports(project, parsed), found)
-    return project, build_fact_graph(parsed), facts
+    return project, build_fact_graph(parsed, found), facts
 
 
 def _file_imports(project: FetchedProject, parsed: ParsedProject) -> list[FileImport]:
@@ -87,6 +91,7 @@ async def import_project(
     *,
     include_snippets: bool = False,
     include_tests: bool = False,
+    types: bool = False,
     python_path: str | None = None,
     llm: LlmComplete | None = None,
     on_status: Callable[[str], None] = lambda status: None,
@@ -103,7 +108,7 @@ async def import_project(
     on_status("parsing")
     # Cloning and parsing block, so they run in a thread to keep the server responsive.
     project, graph, facts = await asyncio.to_thread(
-        collect_all, source, imports_dir, import_id, include_tests, save_location
+        collect_all, source, imports_dir, import_id, include_tests, save_location, types
     )
     on_status("naming")
     source_root = project.root if include_snippets else None

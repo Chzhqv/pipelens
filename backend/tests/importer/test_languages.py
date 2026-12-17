@@ -284,8 +284,48 @@ def test_importer_package_starts_no_process_except_git_clone():
             assert problems == [p for p in problems if "imports subprocess" in p], problems
             assert len(problems) == 1, problems
             _check_fetch_uses_subprocess_only_for_git_clone(path)
+        elif path == IMPORTER / "languages" / "typescript" / "checker" / "runner.py":
+            # the second exception: starts the TypeScript checker (Node), which reads only the listed files
+            assert len(problems) == 1 and "imports subprocess" in problems[0], problems
+            _check_checker_runner_starts_only_the_fixed_script(path)
         else:
             assert problems == [], problems
+
+
+def _check_checker_runner_starts_only_the_fixed_script(path: Path) -> None:
+    tree = ast.parse(path.read_text())
+    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    users = {
+        name
+        for name, function in functions.items()
+        for node in ast.walk(function)
+        if isinstance(node, ast.Name) and node.id == "subprocess"
+    }
+    assert users == {"node_version", "_execute", "_kill"}
+    assert _shell_problems(tree) == []
+    version_runs = [n for n in ast.walk(functions["node_version"]) if isinstance(n, ast.Call) and ast.unparse(n.func) == "subprocess.run"]
+    assert len(version_runs) == 1 and ast.unparse(version_runs[0].args[0]) == "[program, '--version']"
+    execute = ast.unparse(functions["_execute"])
+    assert "cwd=CHECKER_DIR" in execute and "subprocess.Popen(command," in execute
+    # the command comes only from node_command, whose last item is the fixed script of our package
+    assert ast.unparse(functions["node_command"].body[-1]) == "return [*command, str(SCRIPT)]"
+    assert any(ast.unparse(n) == "SCRIPT = CHECKER_DIR / 'check.cjs'" for n in tree.body)
+    calls = [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "_execute"]
+    assert len(calls) == 1 and calls[0].startswith("_execute(command,")
+    assert "command = node_command(program, version, root, memory_mb)" in ast.unparse(functions["run_checker"])
+
+
+def _shell_problems(tree: ast.AST) -> list[str]:
+    """Calls that pass shell=... to anything, or spread **kwargs into a subprocess call."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        in_subprocess = ast.unparse(node.func).startswith("subprocess.")
+        for keyword in node.keywords:
+            if keyword.arg == "shell" or (keyword.arg is None and in_subprocess):
+                found.append(f"line {node.lineno}: {ast.unparse(node.func)} with {keyword.arg or '**kwargs'}")
+    return found
 
 
 def _check_fetch_uses_subprocess_only_for_git_clone(path: Path) -> None:
@@ -302,6 +342,12 @@ def _check_fetch_uses_subprocess_only_for_git_clone(path: Path) -> None:
     runs = [n for n in ast.walk(functions["clone_repo"]) if isinstance(n, ast.Call) and ast.unparse(n.func) == "subprocess.run"]
     assert len(runs) == 1
     assert 'command = ["git", "clone"' in clone.replace("'", '"')
+
+
+def test_the_shell_rule_finds_shell_true_and_spread_keywords():
+    bad = ast.parse("import subprocess\nsubprocess.run(['a'], shell=True)\nsubprocess.Popen(['a'], **opts)\nos.system2('x', shell=False)\n")
+    assert len(_shell_problems(bad)) == 3
+    assert _shell_problems(ast.parse("subprocess.run(['a'], cwd='.')\nf(**opts)\n")) == []
 
 
 def test_the_rule_finds_what_it_forbids(tmp_path):

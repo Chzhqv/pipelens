@@ -5,7 +5,7 @@ from __future__ import annotations
 import posixpath
 from typing import TYPE_CHECKING
 
-from pipelens.importer.facts import FileImport, FunctionFact
+from pipelens.importer.facts import FileImport, FunctionFact, ImportNote
 from pipelens.importer.languages.base import BaseAdapter, Manifests, ParsedProject
 from pipelens.importer.languages.typescript import entry, manifests as manifest_files
 from pipelens.importer.languages.typescript.detect import TABLE
@@ -70,6 +70,12 @@ class TypeScriptAdapter(BaseAdapter):
     def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
         assert isinstance(manifests, TsManifests)
         return ts_file_imports(project, manifests, sorted(manifests.files))
+
+    def check_types(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[ImportNote]:
+        assert isinstance(manifests, TsManifests)
+        from pipelens.importer.languages.typescript.checker.hook import check_types
+
+        return check_types(project, manifests, out)
 
     def is_public(self, function: FunctionFact) -> bool:
         """No part of the name starts with '_' or '#' (exports are not tracked per function)."""

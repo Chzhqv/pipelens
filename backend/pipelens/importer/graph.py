@@ -51,9 +51,9 @@ def analyse(parsed: ParsedProject) -> Analysis:
     return Analysis(index, edges, roots, no_entry_points, _reachable(set(roots), edges))
 
 
-def build_fact_graph(parsed: ParsedProject) -> FactGraph:
-    """Turn all parsed facts into the graph of what the project can reach."""
-    found = analyse(parsed)
+def build_fact_graph(parsed: ParsedProject, found: Analysis | None = None) -> FactGraph:
+    """Turn all parsed facts into the graph of what the project can reach. `found`: the result of `analyse`, if at hand."""
+    found = found or analyse(parsed)
     edges, roots, no_entry_points, keep = found.edges, found.roots, found.no_entry_points, found.keep
 
     functions = [f for f in parsed.functions if f.id in keep]
@@ -102,7 +102,7 @@ class FunctionIndex:
         """The function a dotted name means, or None if it is not in the project."""
         if via == "unresolved":
             return None
-        sure: Confidence = "likely" if via == "typed" else "exact"
+        sure: Confidence = "likely" if via == "typed" else "exact"  # "checked" (the compiler is sure) is exact
         if via == "dynamic":
             sure = "unknown"
         if dotted in self.functions:

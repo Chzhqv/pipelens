@@ -24,6 +24,13 @@ def openrouter_provider(monkeypatch):
     monkeypatch.setenv("PIPELENS_CLAUDE_BIN", "/nonexistent/pipelens-test/claude")
 
 
+@pytest.fixture(autouse=True)
+def no_type_checker(monkeypatch):
+    """Imports in tests do not start the TypeScript checker, so the result is the same on a machine with and
+    without Node and its one-time install. The tests of the checker turn it on themselves."""
+    monkeypatch.setenv("PIPELENS_TYPE_CHECK", "0")
+
+
 @pytest.fixture
 def settings(tmp_path) -> Settings:
     """Each test gets its own empty data dir (DB, token, imports)."""

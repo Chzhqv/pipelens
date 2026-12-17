@@ -1,0 +1,13 @@
+{
+  "name": "pipelens-ts-checker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Asks the TypeScript compiler which project function each call means. Run by pipelens, never by the imported project.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "typescript": "6.0.3"
+  }
+}
