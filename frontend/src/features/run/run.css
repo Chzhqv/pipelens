@@ -163,7 +163,6 @@
 .pl.run-menu {
   position: fixed;
   inset: auto;
-  width: 560px;
   max-width: calc(100vw - 24px);
   padding: 6px;
   border: 0;

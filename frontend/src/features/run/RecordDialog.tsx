@@ -99,7 +99,7 @@ export function RecordDialog({ onClose }: { onClose: () => void }) {
         {refusal && <p className="dock-error" role="alert">{refusal}</p>}
         <footer>
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={!trusted || busy || languages?.length === 0 || (language !== 'rust' && !command.trim())}>{busy ? 'Starting…' : 'Run and record'}</Button>
+          <Button look="main" type="submit" disabled={!trusted || busy || !languages?.length || (language !== 'rust' && !command.trim())}>{busy ? 'Starting…' : 'Run and record'}</Button>
         </footer>
       </form>
     </Dialog>

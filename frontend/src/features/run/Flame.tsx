@@ -111,12 +111,14 @@ export function Flame() {
   }
 
   const calls = script.spans.length
+  const step = useRun((s) => s.step)
+  const now = script.steps[step]
   return (
     <div className="flame" aria-busy={live}>
       <canvas ref={base} aria-hidden="true" />
       <canvas
-        ref={top} tabIndex={0} role="slider" aria-label="Moment of the run. Left and right go from call to call." aria-valuemin={0} aria-valuemax={calls}
-        aria-valuenow={Math.max(0, useRun((s) => s.step) + 1)} aria-valuetext={`Step ${useRun((s) => s.step) + 1} of ${script.steps.length}`}
+        ref={top} tabIndex={0} role="slider" aria-label="Moment of the run. Left and right go from call to call." aria-valuemin={0} aria-valuemax={script.steps.length}
+        aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${script.steps.length}${now ? `, ${graph.functions[now.node].name}` : ''}`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKeyDown}
       />
       {hover?.span && (

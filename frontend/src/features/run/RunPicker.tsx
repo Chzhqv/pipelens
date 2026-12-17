@@ -8,6 +8,7 @@ import type { Recording } from '../../shared/api/types.gen'
 import { ago, duration, plural } from '../../shared/format'
 import { Button, IconButton } from '../../ui/Button'
 
+const WIDTH = 560
 const ENDED: Partial<Record<Recording['status'], string>> = {
   building: 'building', running: 'running now', timeout: 'time ran out', stopped: 'stopped', failed: 'failed', limit: 'cut at the limit', build_failed: 'did not build',
 }
@@ -19,6 +20,7 @@ export function RunPicker({ onRecord }: { onRecord: () => void }) {
   const menu = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const [place, setPlace] = useState({ left: 0, bottom: 0 })
+  const [open, setOpen] = useState(false)
   const id = useId()
 
   const chosen = target.kind === 'function' ? starts.find((s) => s.function === graph.functions[target.index].id) : undefined
@@ -38,13 +40,13 @@ export function RunPicker({ onRecord }: { onRecord: () => void }) {
   }
   const toggle = () => {
     const at = button.current!.getBoundingClientRect()
-    setPlace({ left: at.left, bottom: window.innerHeight - at.top + 6 })
+    setPlace({ left: Math.max(12, Math.min(at.left, window.innerWidth - WIDTH - 12)), bottom: window.innerHeight - at.top + 6 })
     menu.current?.togglePopover?.()
   }
   return (
     <>
-      <Button ref={button} look="solid" icon="trace" aria-haspopup="dialog" aria-controls={id} onClick={toggle}>{shown ? 'Other run' : 'Show a run'}</Button>
-      <div ref={menu} id={id} popover="auto" className="pl run-menu" role="dialog" aria-label="Choose a run" style={place}>
+      <Button ref={button} look="solid" icon="trace" aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={toggle}>{shown ? 'Other run' : 'Show a run'}</Button>
+      <div ref={menu} id={id} popover="auto" className="pl run-menu" role="dialog" aria-label="Choose a run" style={{ ...place, width: WIDTH }} onToggle={(event) => setOpen(event.newState === 'open')}>
         <section>
           <h3>Trace a call</h3>
           <p>Follows the calls as the code is written. Nothing is run.</p>
