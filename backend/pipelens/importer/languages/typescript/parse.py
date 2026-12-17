@@ -39,14 +39,23 @@ from tree_sitter import Node
 from pipelens.importer.facts import CallSite, ClassFact, ExternalCall, FunctionFact, ImportNote, ModuleFact
 from pipelens.importer.languages.base import ParsedProject, fact_id
 from pipelens.importer.languages.typescript import detect
+from pipelens.importer.languages.typescript.choices import ts_choices
 from pipelens.importer.languages.typescript.manifests import Resolved, TsManifests
+from pipelens.importer.languages.typescript.syntax import (
+    WRAPPERS,
+    children,
+    end_line_of,
+    line_of,
+    short,
+    text_of,
+    unwrap,
+)
 from pipelens.importer.source import OutsideProject, resolve_inside
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
 
 TAG = "ts"
-MAX_TEXT_CHARS = 120
 FUNCTION_NODES = frozenset(
     {
         "function_declaration",
@@ -61,8 +70,6 @@ FUNCTION_NODES = frozenset(
 CLASS_NODES = frozenset({"class_declaration", "abstract_class_declaration", "class"})
 SKIP_IN_TOP_LEVEL = FUNCTION_NODES | CLASS_NODES | {"decorator"}
 CALL_NODES = frozenset({"call_expression", "new_expression"})
-WRAPPERS = frozenset({"parenthesized_expression", "await_expression", "non_null_expression", "as_expression",
-                      "satisfies_expression", "type_assertion"})
 LITERALS = frozenset({"string", "template_string", "number", "array", "object", "regex", "true", "false", "null"})
 ROUTE_METHODS = frozenset({"get", "post", "put", "delete", "patch", "head", "options", "all"})
 APP_TYPES = frozenset(
@@ -161,32 +168,11 @@ class FileInfo:
     positions: list[tuple[CallSite, int, int]] = field(default_factory=list)  # site, line, column (UTF-16, from 1)
 
 
-def text_of(node: Node | None) -> str:
-    return (node.text or b"").decode("utf-8", errors="replace") if node is not None else ""
-
-
-def short(node: Node) -> str:
-    return " ".join(text_of(node).split())[:MAX_TEXT_CHARS]
-
-
-def line_of(node: Node) -> int:
-    return node.start_point.row + 1
-
-
 def column_of(source: bytes, node: Node) -> int:
     """Where the node starts on its line, from 1, in UTF-16 units as the TypeScript compiler counts (tree-sitter counts bytes)."""
     line_start = source.rfind(b"\n", 0, node.start_byte) + 1
     prefix = source[line_start : node.start_byte].decode("utf-8", errors="replace")
     return len(prefix.encode("utf-16-le")) // 2 + 1
-
-
-def end_line_of(node: Node) -> int:
-    return node.end_point.row + 1
-
-
-def children(node: Node) -> list[Node]:
-    """Named children, without comments and without parts that did not parse."""
-    return [c for c in node.named_children if c.type not in ("comment", "ERROR")]
 
 
 def walk(node: Node, skip: frozenset[str] = frozenset({"decorator"})) -> Iterator[Node]:
@@ -198,13 +184,6 @@ def walk(node: Node, skip: frozenset[str] = frozenset({"decorator"})) -> Iterato
             continue
         yield current
         stack.extend(reversed(current.named_children))
-
-
-def unwrap(node: Node | None) -> Node | None:
-    while node is not None and node.type in WRAPPERS:
-        inner = children(node)
-        node = inner[0] if inner else None
-    return node
 
 
 def is_function(node: Node | None) -> bool:
@@ -268,6 +247,7 @@ class _FileParser:
         self.module_types: dict[str, Callee | str] = {}
         self.top_nodes: set[int] = set()  # ids of nodes that became facts (not top-level code)
         self.inline_functions: list[Node] = []  # functions written inline in top-level calls
+        self.top_level_nodes: list[Node] = []  # every node of top-level code
         self.route_args: set[int] = set()  # ids of route handlers given by name
         self.reassigned = {
             text_of(n.child_by_field_name("left"))
@@ -860,7 +840,9 @@ class _FileParser:
         body_parts = [c for c in (node.child_by_field_name("parameters"), node.child_by_field_name("body")) if c]
         if not body_parts:
             body_parts = [node]
-        calls = [n for part in body_parts for n in walk(part) if n.type in CALL_NODES or _handed_to_call(n)]
+        nodes = [n for part in body_parts for n in walk(part)]
+        fact.choices = ts_choices(nodes)
+        calls = [n for n in nodes if n.type in CALL_NODES or _handed_to_call(n)]
         self._add_calls(fact, sorted(calls, key=lambda c: c.start_byte), scope)
         return fact
 
@@ -1172,6 +1154,7 @@ class _FileParser:
         """
         calls: list[Node] = []
         self.inline_functions = []
+        self.top_level_nodes = []
         for statement in self.statements:
             if statement.type in SKIP_IN_TOP_LEVEL:
                 continue
@@ -1186,6 +1169,7 @@ class _FileParser:
                     if not _written_in_call(node):
                         continue
                     self.inline_functions.append(node)
+                self.top_level_nodes.append(node)
                 if node.type in CALL_NODES or (_handed_to_call(node) and node.id not in self.route_args):
                     calls.append(node)
                 stack.extend(reversed(node.named_children))
@@ -1225,6 +1209,7 @@ class _FileParser:
             file=self.file,
             line=min(line_of(call) for call in calls),
             end_line=max(end_line_of(call) for call in calls),
+            choices=ts_choices(self.top_level_nodes),
         )
         self.info.function_ids.setdefault("<module>", fact.id)
         self._add_calls(fact, calls, scope)

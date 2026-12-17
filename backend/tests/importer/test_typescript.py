@@ -138,7 +138,7 @@ def test_python_maps_have_no_language_field():
 def test_mixed_app_has_python_and_typescript_boxes():
     graph, flow = map_of(MIXED_APP)
     assert {r.function: r.reasons for r in graph.roots} == {
-        "fn:orders_api.get_order": ["web route"],
+        "fn:orders_api.get_order": ["web route GET /orders/{order_id}"],
         MIXED_ROUTE: ["web route POST /tickets"],
     }
     languages = {s.source_refs[0].symbol: s.settings.language for s in flow.nodes if isinstance(s, StepNode)}

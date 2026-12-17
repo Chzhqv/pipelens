@@ -27,6 +27,7 @@ from pipelens.importer.facts import CallSite, ExternalCall
 from pipelens.importer.languages.base import Match, ParsedProject, match_dotted
 from pipelens.importer.languages.rust import detect
 from pipelens.importer.languages.rust import syntax as rs
+from pipelens.importer.languages.rust.choices import rust_choices
 from pipelens.importer.languages.rust.manifests import Crate, RustManifests
 from pipelens.importer.languages.rust.parse import FileInfo, FnInfo, ImplInfo, Scope, ScopeItems, TraitInfo
 
@@ -473,6 +474,7 @@ class _Linker:
         ctx = Context(fn=fn, module=module, self_type=self._self_type(fn, module))
         self._parameters(ctx)
         nodes = list(rs.walk(body, stop=STOP))
+        fn.fact.choices = rust_choices(nodes)
         for node in nodes:
             self._bind(node, ctx)
         crate = module.view.crate
