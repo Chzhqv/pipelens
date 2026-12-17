@@ -123,3 +123,6 @@ export function spanAt(script: RunScript, time: number, depth: number, slack: nu
   }
   return best
 }
+
+/** Where the run goes after a click at `time` on a call: to that moment. A call too short to hit exactly is still met. */
+export const momentIn = (span: Span, time: number) => Math.min(Math.max(time, span.start + 1), Math.max(span.start + 1, span.end - 1))

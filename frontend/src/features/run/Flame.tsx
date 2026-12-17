@@ -4,7 +4,7 @@ import { clock, stepBy, useRun } from '../../model/run'
 import type { Span } from '../../model/script'
 import { useWorkspace } from '../../model/workspace'
 import { duration, plural } from '../../shared/format'
-import { drawNow, drawSpans, moved, ROW, RULER, runningAt, spanAt, timeOf, type Window, zoomed } from './flame'
+import { drawNow, drawSpans, momentIn, moved, ROW, RULER, runningAt, spanAt, timeOf, type Window, zoomed } from './flame'
 
 interface Hover {
   x: number
@@ -91,10 +91,9 @@ export function Flame() {
     event.currentTarget.setPointerCapture(event.pointerId)
     const { x, span } = find(event)
     clock.pause()
-    if (span) {
-      clock.seek(span.start + 1)
-      useWorkspace.getState().look({ kind: 'function', index: span.node })
-    } else clock.seek(timeOf(x, view, size.width))
+    const time = timeOf(x, view, size.width)
+    clock.seek(span ? momentIn(span, time) : time)
+    if (span) useWorkspace.getState().look({ kind: 'function', index: span.node })
   }
   const onMove = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.buttons === 1) clock.seek(timeOf(event.nativeEvent.offsetX, view, size.width))
