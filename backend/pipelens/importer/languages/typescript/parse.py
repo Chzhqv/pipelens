@@ -26,6 +26,7 @@ Simplifications (v1):
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cache
@@ -241,6 +242,8 @@ class _Scope:
     types: dict[str, Callee | str] = field(default_factory=dict)  # variable -> project type or package dotted
     inner: set[str] = field(default_factory=set)  # functions declared inside
     shadowed: set[str] = field(default_factory=set)  # parameters and local variables
+    dynamic: dict[str, str] = field(default_factory=dict)  # name bound to a dynamic import -> key in info.locals
+    dynamic_clash: set[str] = field(default_factory=set)  # names bound to dynamic imports in two ways: not used
 
 
 class _FileParser:
@@ -371,13 +374,13 @@ class _FileParser:
                     self.info.locals[text_of(alias)] = Local("import", target=target, imported=imported)
 
     def _require_target(self, node: Node | None) -> Resolved | None:
-        """`require("x")` -> what "x" means."""
+        """`require("x")` or `import("x")` -> what "x" means."""
         node = unwrap(node)
         if node is None or node.type != "call_expression":
             return None
         function = node.child_by_field_name("function")
         args = detect.arguments_of(node)
-        if text_of(function) != "require" or len(args) != 1 or args[0].type != "string":
+        if text_of(function) not in ("require", "import") or len(args) != 1 or args[0].type != "string":
             return None
         return self.manifests.resolve(self.file, detect.string_value(args[0]))
 
@@ -386,17 +389,8 @@ class _FileParser:
         value = unwrap(declarator.child_by_field_name("value"))
         required = self._require_target(value)
         if required is not None and name_node is not None:
-            if name_node.type == "identifier":
-                self.info.locals[text_of(name_node)] = Local("import", target=required, imported="*")
-            elif name_node.type == "object_pattern":  # const { a, b: c } = require("x")
-                for part in children(name_node):
-                    if part.type == "shorthand_property_identifier_pattern":
-                        self.info.locals[text_of(part)] = Local("import", target=required, imported=text_of(part))
-                    elif part.type == "pair_pattern":
-                        key, alias = part.child_by_field_name("key"), part.child_by_field_name("value")
-                        if alias is not None and alias.type == "identifier":
-                            local = Local("import", target=required, imported=text_of(key))
-                            self.info.locals[text_of(alias)] = local
+            for name, imported in _import_bindings(name_node):  # const { a, b: c } = require("x")
+                self.info.locals[name] = Local("import", target=required, imported=imported)
             return
         if name_node is None or name_node.type != "identifier" or value is None:
             return
@@ -883,7 +877,42 @@ class _FileParser:
                     pattern = inner.child_by_field_name("pattern") or inner
                     scope.shadowed.add(text_of(pattern))
             self._infer_types(body, types)
+        self._bind_dynamic([node], scope)
         return types
+
+    def _dynamic_key(self, target: Resolved, imported: str) -> str:
+        """A name in `info.locals` for what a dynamic import gives (never a name written in the code)."""
+        key = f"{target[1]}\0{imported}"
+        self.info.locals.setdefault(key, Local("import", target=target, imported=imported))
+        return key
+
+    def _bind_dynamic(self, roots: list[Node], scope: _Scope) -> None:
+        """Names that hold a project file loaded by `import("./x.js")` or `require`, inside these nodes:
+        `const { f } = await import(..)`, `const m = await import(..)` and the first parameter of
+        `import(..).then((m) => ..)`. A name that is declared a second time here is left out."""
+        declared: Counter[str] = Counter()
+        found: list[tuple[str, str]] = []
+        for node in (n for root in roots for n in walk(root)):
+            if node.type == "variable_declarator":
+                pattern = node.child_by_field_name("name")
+                declared.update(_pattern_names(pattern))
+                target = self._require_target(node.child_by_field_name("value"))
+                if target is not None and target[0] == "file":
+                    found += [(name, self._dynamic_key(target, imported)) for name, imported in _import_bindings(pattern)]
+            elif is_function(node):
+                parameters = _parameter_nodes(node)
+                for parameter in parameters:
+                    declared.update(_pattern_names(parameter))
+                module = _then_callback_module(node)
+                target = self._require_target(module) if module is not None else None
+                if target is not None and target[0] == "file" and parameters:
+                    pattern = parameters[0].child_by_field_name("pattern") or parameters[0]
+                    found += [(name, self._dynamic_key(target, imported)) for name, imported in _import_bindings(pattern)]
+        for name, key in found:
+            if declared[name] != 1:
+                continue
+            if scope.dynamic.setdefault(name, key) != key:
+                scope.dynamic_clash.add(name)
 
     def _add_calls(self, fact: FunctionFact, calls: list[Node], scope: _Scope) -> None:
         count = 0
@@ -1034,6 +1063,8 @@ class _FileParser:
             return None, "unresolved"
         if node.type == "identifier":
             name = text_of(node)
+            if name in scope.dynamic and name not in scope.dynamic_clash:  # `f` from `const { f } = await import(..)`
+                return Callee("name", scope.dynamic[name], new=is_new), "name"
             if name in scope.inner:
                 return None, "inner"  # a function written inside this one: part of it
             if name in scope.shadowed or name not in self.info.locals:
@@ -1079,9 +1110,15 @@ class _FileParser:
             if made is None or made.name in scope.shadowed or made.name in scope.types or made.name not in self.info.locals:
                 return None, "unresolved"
             return Callee("name", made.name, made.attrs + tuple(attrs)), "made"
+        if current.type == "call_expression":  # (await import("./x.js")).f()
+            target = self._require_target(current)
+            if target is not None and target[0] == "file":
+                return Callee("name", self._dynamic_key(target, "*"), tuple(attrs), new=is_new), "name"
         if current.type != "identifier":
             return None, "unresolved"
         name = text_of(current)
+        if name in scope.dynamic and name not in scope.dynamic_clash:  # m.f() after `const m = await import(..)`
+            return Callee("name", scope.dynamic[name], tuple(attrs), new=is_new), "name"
         found_type = scope.types.get(name)
         if isinstance(found_type, Callee):
             return Callee(found_type.base, found_type.name, found_type.attrs + tuple(attrs)), "typed"
@@ -1136,6 +1173,7 @@ class _FileParser:
                     conflicts.add(name)
                 types.setdefault(name, found)
         scope.types = {**self.module_types, **{k: v for k, v in types.items() if k not in conflicts}}
+        self._bind_dynamic([s for s in self.statements if s.type not in SKIP_IN_TOP_LEVEL], scope)
         return scope
 
     def _add_module_code(self, calls: list[Node]) -> None:
@@ -1166,6 +1204,53 @@ class _FileParser:
 
 
 # --------------------------------------------------------------------------- helpers
+
+
+def _import_bindings(pattern: Node | None) -> list[tuple[str, str]]:
+    """(local name, what it takes from the module) for `m` ("*") or `{ a, b: c }` ("a", "b")."""
+    if pattern is None:
+        return []
+    if pattern.type == "identifier":
+        return [(text_of(pattern), "*")]
+    found: list[tuple[str, str]] = []
+    if pattern.type == "object_pattern":
+        for part in children(pattern):
+            if part.type == "shorthand_property_identifier_pattern":
+                found.append((text_of(part), text_of(part)))
+            elif part.type == "pair_pattern":
+                key, alias = part.child_by_field_name("key"), part.child_by_field_name("value")
+                if key is not None and alias is not None and alias.type == "identifier":
+                    imported = detect.string_value(key) if key.type == "string" else text_of(key)
+                    found.append((text_of(alias), imported))
+    return found
+
+
+def _pattern_names(pattern: Node | None) -> list[str]:
+    """Every name a parameter or declarator pattern declares (`m`, `{ a, b: c }`, `[x, y]`)."""
+    if pattern is None:
+        return []
+    if pattern.type in ("identifier", "shorthand_property_identifier_pattern"):
+        return [text_of(pattern)]
+    if pattern.type == "pair_pattern":
+        return _pattern_names(pattern.child_by_field_name("value"))
+    if pattern.type in ("required_parameter", "optional_parameter"):
+        return _pattern_names(pattern.child_by_field_name("pattern"))
+    names: list[str] = []
+    for part in children(pattern) if pattern.type in ("object_pattern", "array_pattern", "rest_pattern", "assignment_pattern", "object_assignment_pattern") else []:
+        names += _pattern_names(part)
+    return names
+
+
+def _then_callback_module(function: Node) -> Node | None:
+    """For the first argument of `import("x").then(cb)`: the `import("x")` call, else None."""
+    arguments = function.parent
+    if arguments is None or arguments.type != "arguments" or not arguments.named_children or arguments.named_children[0].id != function.id:
+        return None
+    call = arguments.parent
+    member = call.child_by_field_name("function") if call is not None and call.type == "call_expression" else None
+    if member is None or member.type != "member_expression" or text_of(member.child_by_field_name("property")) != "then":
+        return None
+    return unwrap(member.child_by_field_name("object"))
 
 
 def _package_name(spec: str, imported: str) -> str:
