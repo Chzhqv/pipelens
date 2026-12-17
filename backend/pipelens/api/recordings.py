@@ -130,7 +130,8 @@ async def start_recording(import_id: str, body: RecordingRequest, request: Reque
     except BadCommand as exc:
         raise HTTPException(422, str(exc)) from None
     _finished_map(request, import_id)
-    graph = ImportRepo(request.app.state.settings.db_path).get_facts(import_id)
+    repo = ImportRepo(request.app.state.settings.db_path)
+    graph = repo.get_facts(import_id)
     manager = _manager(request)
     try:
         manager.check_free(import_id)
@@ -160,6 +161,7 @@ async def start_recording(import_id: str, body: RecordingRequest, request: Reque
         timeout_s=body.timeout_s,
         events_dir=manager.store.events_dir(recording.id),
         graph=graph,
+        known=repo.get_project_facts(import_id),
     )
     base_env = child_environment(["PATH", *env_names])
     try:

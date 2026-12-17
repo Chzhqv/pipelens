@@ -60,7 +60,7 @@ function Present() {
 }
 
 export function RunDock() {
-  const { script, title, loading, live, error, shown, recordings, close, stop } = useRun()
+  const { script, title, loading, live, building, error, shown, recordings, close, stop } = useRun()
   const [recording, setRecording] = useState(false)
   const current = recordings.find((r) => r.id === shown)
   return (
@@ -72,7 +72,7 @@ export function RunDock() {
           <p className="dock-title">
             <strong>{title}</strong>
             <span>
-              {loading ? 'loading…' : live ? <b className="run-live">running</b> : script?.source === 'trace' ? 'worked out by reading the code, not a real run' : current?.note ?? 'a recorded run'}
+              {loading ? 'loading…' : live ? <b className="run-live">{building ? 'building the program' : 'running'}</b> : script?.source === 'trace' ? 'worked out by reading the code, not a real run' : current?.note ?? 'a recorded run'}
               {script?.cut && `. ${script.cut}`}
             </span>
           </p>

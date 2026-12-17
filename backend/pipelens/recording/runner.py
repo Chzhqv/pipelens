@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from pipelens.importer.facts import FactGraph
+from pipelens.importer.facts import FactGraph, ProjectFacts
 from pipelens.importer.fetch import SKIP_DIRS
 from pipelens.recording.format import (
     MAX_DEPTH,
@@ -123,6 +123,8 @@ class RecordJob:
     timeout_s: float
     events_dir: Path
     graph: FactGraph | None = None
+    known: FactGraph | ProjectFacts | None = None
+    """Where recorded calls get their function ids: the whole project. Without it, only the functions on the step map."""
     max_events: int = MAX_EVENTS
     max_depth: int = MAX_DEPTH
     child_max_events: int = CHILD_MAX_EVENTS
@@ -136,7 +138,7 @@ class RecordJob:
     live: LiveView = field(init=False)
 
     def __post_init__(self) -> None:
-        self.live = LiveView(self.events_dir, self.graph)
+        self.live = LiveView(self.events_dir, self.known or self.graph)
 
 
 class PrepareFailed(Exception):
@@ -222,7 +224,7 @@ async def run_recording(job: RecordJob) -> Recording:
 def _finish(job: RecordJob, ended: str, pid: int, exit_code: int | None, duration_ms: int, stderr: bytes,
             secrets_: list[str]) -> Recording:
     raw = read_raw(job.events_dir, root_pid=pid)
-    events, dropped, limit_hit, depth_dropped = build_events(raw, job.graph, job.max_events)
+    events, dropped, limit_hit, depth_dropped = build_events(raw, job.known or job.graph, job.max_events)
     warnings = list(dict.fromkeys([*job.warnings, *raw.warnings]))
     external = external_calls(raw, events)
     job.live.close()

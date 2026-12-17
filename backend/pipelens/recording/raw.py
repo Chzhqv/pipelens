@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pipelens.importer.facts import FactGraph, FunctionFact
+from pipelens.importer.facts import FactGraph, FunctionFact, ProjectFacts
 from pipelens.recording.format import MAX_EVENTS, ExternalCallSeen, RecordedEvent
 from pipelens.recording.mask import mask
 
@@ -207,7 +207,7 @@ def _flatten(nodes: list[CallNode], depth: int = 0) -> Iterator[tuple[RawEvent, 
 class FactMatcher:
     """Finds the fact id of a recorded function by its file and first line (or name)."""
 
-    def __init__(self, graph: FactGraph | None):
+    def __init__(self, graph: FactGraph | ProjectFacts | None):
         self.by_line: dict[tuple[str, int], str] = {}
         self.by_file: dict[str, list[FunctionFact]] = {}
         self.ids = {function.id for function in graph.functions} if graph else set()
@@ -271,7 +271,7 @@ def recorded(event: RawEvent, n: int, *, depth: int, thread: int, function: str 
     )
 
 
-def build_events(run: RawRun, graph: FactGraph | None, max_events: int = MAX_EVENTS
+def build_events(run: RawRun, graph: FactGraph | ProjectFacts | None, max_events: int = MAX_EVENTS
                  ) -> tuple[list[RecordedEvent], int, bool, int]:
     """Kept events (all threads, in time order), dropped count, whether the event limit was hit, depth drops."""
     if any(event.cid is not None for events in run.events.values() for event in events):
@@ -311,7 +311,7 @@ def build_events(run: RawRun, graph: FactGraph | None, max_events: int = MAX_EVE
     return events, dropped, limit_hit, run.depth_dropped
 
 
-def _build_by_id(run: RawRun, graph: FactGraph | None, max_events: int
+def _build_by_id(run: RawRun, graph: FactGraph | ProjectFacts | None, max_events: int
                   ) -> tuple[list[RecordedEvent], int, bool, int]:
     """Stage 4 hooks give each call an id and its parent's id. One tree per process (async work may move
     between threads), folded like the Python ones, then played back in the order it was written."""

@@ -94,8 +94,8 @@ export function RecordDialog({ onClose }: { onClose: () => void }) {
         )}
         {language === 'rust' && (
           <div className="record-two">
-            <label>Extra cargo build arguments<input className="field is-code" spellCheck={false} value={buildArgs} placeholder="--features cli" onChange={(e) => setBuildArgs(e.target.value)} /></label>
             <label>Stop the build after (seconds)<input className="field" type="number" min={5} max={1800} value={buildLimit} onChange={(e) => setBuildLimit(e.target.value)} /></label>
+            <label>Extra cargo build arguments<input className="field is-code" spellCheck={false} value={buildArgs} placeholder="--features cli" onChange={(e) => setBuildArgs(e.target.value)} /></label>
           </div>
         )}
         <div className="record-two">

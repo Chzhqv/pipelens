@@ -4,6 +4,9 @@ import { plural } from '../../shared/format'
 import { EditedParts } from './PartEdits'
 import { FunctionRow, Section, ShortList } from './pieces'
 
+/** What a call to a library is, in plain words. */
+const OUTSIDE: Record<string, string> = { llm_call: 'model call', http_call: 'web request' }
+
 export function ProjectDetails({ graph }: { graph: Graph }) {
   const { coverage, externals } = graph.raw.architecture
   const inCode = (f: number) => graph.parts[graph.partOf[f]]?.kind === 'code'
@@ -16,7 +19,9 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
       <header className="inspector-head">
         <h2>{graph.project}</h2>
         <p>{plural(graph.parts.filter((p) => p.kind === 'code').length, 'part')}, {plural(coverage.files, 'file')}, {plural(coverage.functions, 'function')}</p>
-        <p className="inspector-text">{Math.round((known / Math.max(1, coverage.calls)) * 100)}% of the {coverage.calls.toLocaleString('en')} calls are understood. The other {coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.</p>
+        <p className="inspector-text">{coverage.calls_untraced === 0
+            ? `All ${plural(coverage.calls, 'call')} are understood.`
+            : `${Math.floor((known / Math.max(1, coverage.calls)) * 100)}% of the ${coverage.calls.toLocaleString('en')} calls are understood. The other ${coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.`}</p>
       </header>
       <EditedParts graph={graph} />
       {entries.length > 0 && (
@@ -30,7 +35,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
       {externals.length > 0 && (
         <Section title="What it talks to">
           <ul className="inspector-list">
-            {externals.map((e) => <li key={`${e.library}${e.kind}`} className="inspector-row is-plain"><i className="dot is-hollow" /><span>{e.library}</span><small>{plural(e.count, 'call')}</small></li>)}
+            {externals.map((e) => <li key={`${e.library}${e.kind}`} className="inspector-row is-plain"><i className="dot is-hollow" /><span>{e.library}</span><small>{plural(e.count, OUTSIDE[e.kind] ?? 'call')}</small></li>)}
           </ul>
         </Section>
       )}

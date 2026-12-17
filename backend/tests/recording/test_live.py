@@ -10,6 +10,7 @@ import pytest
 from pipelens.recording import live, runner
 from pipelens.recording.live import BadCursor, LiveView, events_after
 from pipelens.recording.runner import run_recording
+from tests.importer.helpers import write_project
 from tests.recording.helpers import FIXTURE_PROJECT, import_folder, record, start
 from tests.recording.node_support import needs_node
 from tests.recording.test_node import node_job
@@ -79,6 +80,19 @@ def test_calls_are_seen_while_the_program_runs_and_go_on_to_the_end(client, fixt
     assert [e["n"] for e in seen + rest] == list(range(1, len(seen + rest) + 1))  # nothing twice, nothing lost
     stored = client.get(f"/api/imports/{fixture_import}/recordings/{running['id']}", params={"events": 1}).json()
     assert ask(client, fixture_import, running["id"])["events"] == stored["events"]  # a newcomer gets the record
+
+
+def test_a_function_the_step_map_does_not_reach_still_has_its_id(client, tmp_path):
+    """The step map keeps only what it can reach by reading. A run also gets to the rest, and the whole map shows it."""
+    files = {"main.py": "import tools\n\ndef main():\n    getattr(tools, 'hid' + 'den')()\n\nif __name__ == '__main__':\n    main()\n",
+             "tools.py": "def hidden():\n    return 1\n"}
+    import_id = import_folder(client, write_project(tmp_path / "project", files))
+    assert "fn:tools.hidden" not in {f["id"] for f in client.get(f"/api/imports/{import_id}/graph").json()["functions"] if f["on_map"]}
+    running = start(client, import_id, "python main.py")
+    seen, _ = follow(client, import_id, running["id"])
+    stored = client.get(f"/api/imports/{import_id}/recordings/{running['id']}?events=true").json()["events"]
+    for events in (seen, stored):
+        assert {e["function"] for e in events if e["name"] == "hidden"} == {"fn:tools.hidden"}
 
 
 def test_a_run_over_the_event_limit_can_be_followed(client, fixture_import):

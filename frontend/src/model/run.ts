@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { ApiError } from '../shared/api/client'
 import { getLiveEvents } from '../shared/api/graph'
 import { getTour, getTourStarts } from '../shared/api/imports'
-import { deleteRecording, getRecording, listRecordings, stopRecording } from '../shared/api/recordings'
+import { deleteRecording, getWholeRecording, listRecordings, stopRecording } from '../shared/api/recordings'
 import { isActive } from '../shared/api/recordingTypes'
 import type { RecordedEvent, Recording, TourStart } from '../shared/api/types.gen'
 import { RunClock } from './clock'
@@ -26,6 +26,8 @@ interface RunState {
   player: SignalPlayer | null
   loading: boolean
   live: boolean
+  /** The program is being built first (Rust): nothing has run yet. */
+  building: boolean
   error: string | null
   /** Number of the last step shown; follows the clock about ten times a second. */
   step: number
@@ -39,7 +41,7 @@ interface RunState {
   reset: () => void
 }
 
-const NOTHING = { shown: null, title: '', script: null, player: null, loading: false, live: false, error: null, step: -1 }
+const NOTHING = { shown: null, title: '', script: null, player: null, loading: false, live: false, building: false, error: null, step: -1 }
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 function explain(error: unknown, fallback: string): string {
@@ -94,14 +96,14 @@ export const useRun = create<RunState>((set, get) => {
     play: (recording) =>
       begin(recording.id, recording.command, async () => {
         const { graph, importId } = needProject()
-        const full = await getRecording(importId, recording.id)
+        const full = await getWholeRecording(importId, recording.id)
         return scriptOfEvents(graph, full.events, full.dropped > 0 ? `${full.dropped} events were not kept.` : null)
       }, 'This recording could not be opened.'),
 
     watch: async (recording) => {
       const { graph, importId } = needProject()
       clock.pause()
-      set({ ...NOTHING, shown: recording.id, title: recording.command, live: true })
+      set({ ...NOTHING, shown: recording.id, title: recording.command, live: true, building: recording.status === 'building' })
       const events: RecordedEvent[] = []
       let after: string | undefined
       const watching = () => get().shown === recording.id && get().live
@@ -110,6 +112,7 @@ export const useRun = create<RunState>((set, get) => {
           const news = await getLiveEvents(importId, recording.id, after)
           if (!watching()) return
           after = news.cursor
+          if (get().building !== (news.status === 'building')) set({ building: news.status === 'building' })
           events.push(...news.events.slice(0, MOST_LIVE_EVENTS - events.length))
           if (news.events.length > 0) {
             const script = scriptOfEvents(graph, events)
