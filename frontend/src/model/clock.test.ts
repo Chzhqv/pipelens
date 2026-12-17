@@ -53,8 +53,8 @@ it('hurries after a live run when it is far behind, and not when it is close', (
   const clock = playing(24_000)
   clock.live = true
   clock.tick(150)
-  expect(clock.time).toBe(600)
-  clock.seek(23_500)
+  expect(clock.time).toBe(2000)
+  clock.seek(23_600)
   clock.tick(200)
-  expect(clock.time).toBe(23_550)
+  expect(clock.time).toBe(23_650)
 })

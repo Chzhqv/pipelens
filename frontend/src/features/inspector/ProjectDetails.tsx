@@ -20,7 +20,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
         <h2>{graph.project}</h2>
         <p>{plural(graph.parts.filter((p) => p.kind === 'code').length, 'part')}, {plural(coverage.files, 'file')}, {plural(coverage.functions, 'function')}</p>
         <p className="inspector-text">{coverage.calls_untraced === 0
-            ? `All ${plural(coverage.calls, 'call')} are understood.`
+            ? `All ${plural(coverage.calls, 'call')} found in the code are understood.`
             : `${Math.floor((known / Math.max(1, coverage.calls)) * 100)}% of the ${coverage.calls.toLocaleString('en')} calls are understood. The other ${coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.`}</p>
       </header>
       <EditedParts graph={graph} />

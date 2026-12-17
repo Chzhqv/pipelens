@@ -32,6 +32,9 @@ export const nodeVertex = /* glsl */ `
     vPixels = max(size * uScale / -view.z, 0.9);
     gl_PointSize = vState.g < 0.004 ? 0.0 : 2.0 * uMargin * vPixels;
     gl_Position = projectionMatrix * view;
+    // Faint points stand behind all bright ones: in front of them they would look like holes.
+    float faint = 1.0 - smoothstep(0.2, 0.5, seen);
+    gl_Position.z = gl_Position.w - (gl_Position.w - gl_Position.z) * mix(1.0, 0.05, faint);
   }
 `
 
@@ -51,8 +54,7 @@ export const bodyFragment = /* glsl */ `
     color = mix(color, uSignal * (0.72 + 0.42 * light), smoothstep(0.0, 0.75, vState.r));
     color = mix(color, vec3(0.97), smoothstep(0.78, 1.0, vState.r) * 0.5);
     float seen = clamp(max(vState.g * vNear, 0.16) + vState.r, 0.0, 1.0);
-    // Faint bodies mix into the ground, which keeps the depth order right; the faintest are also see-through, so that
-    // a speck in front of a bright body does not look like a hole in it.
+    // Faint bodies mix into the ground, which keeps the depth order right; the faintest also let links shine through.
     gl_FragColor = vec4(mix(uGround, color, seen), cover * smoothstep(0.0, 0.5, seen));
   }
 `

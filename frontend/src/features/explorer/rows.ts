@@ -15,7 +15,9 @@ export interface Row {
   open: boolean | null
 }
 
-export const keyOf = (target: Target) => (target.kind === 'project' ? 'project' : `${target.kind}${target.index}`)
+/** Parts by their own key: hiding one gives the others new numbers, and the tree must stay open where it was. */
+export const keyOf = (graph: Graph, target: Target) =>
+  target.kind === 'project' ? 'project' : target.kind === 'part' ? `part ${graph.parts[target.index].key}` : `${target.kind}${target.index}`
 
 const MOST_FOUND = 400
 
@@ -30,8 +32,9 @@ export function commonFolder(paths: string[]): string {
 export function treeRows(graph: Graph, open: ReadonlySet<string>): Row[] {
   const rows: Row[] = []
   graph.parts.forEach((part, p) => {
-    const key = `part${p}`
-    rows.push({ key, target: { kind: 'part', index: p }, level: 1, name: part.name, detail: `${part.counts.functions}`, open: open.has(key) })
+    const target = { kind: 'part', index: p } as const
+    const key = keyOf(graph, target)
+    rows.push({ key, target, level: 1, name: part.name, detail: `${part.counts.functions}`, open: open.has(key) })
     if (!open.has(key)) return
     const common = commonFolder(graph.filesOfPart[p].map((file) => graph.files[file].path))
     for (const file of graph.filesOfPart[p]) {
@@ -53,5 +56,5 @@ export const foundRows = (graph: Graph, text: string): Row[] =>
     const path = graph.files[target.kind === 'file' ? target.index : graph.functions[target.index].file].path
     const [folder, name] = splitPath(path)
     const isFile = target.kind === 'file'
-    return { key: keyOf(target), target, level: 1, name: isFile ? name : graph.functions[target.index].name, detail: isFile ? folder : name, open: null }
+    return { key: keyOf(graph, target), target, level: 1, name: isFile ? name : graph.functions[target.index].name, detail: isFile ? folder : name, open: null }
   })

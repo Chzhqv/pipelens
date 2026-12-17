@@ -22,9 +22,9 @@ export function Explorer() {
 
   // Open the branches above what is looked at, wherever it was chosen.
   useEffect(() => {
-    const above = pathTo(graph, target).slice(0, -1).map(keyOf)
+    const above = pathTo(graph, target).slice(0, -1).map((t) => keyOf(graph, t))
     setOpen((now) => (above.every((key) => now.has(key)) ? now : new Set([...now, ...above])))
-    setCursor(target.kind === 'project' ? null : keyOf(target))
+    setCursor(target.kind === 'project' ? null : keyOf(graph, target))
   }, [graph, target])
 
   const at = rows.findIndex((row) => row.key === cursor)
@@ -61,16 +61,16 @@ export function Explorer() {
       </div>
       <VirtualList
         className="explorer-tree" role="tree" aria-label="Parts, files and functions" tabIndex={0} count={rows.length} rowHeight={ROW} reveal={at}
-        aria-activedescendant={at >= 0 ? `row-${rows[at].key}` : undefined} onKeyDown={onKeyDown}
+        aria-activedescendant={at >= 0 ? `row-${at}` : undefined} onKeyDown={onKeyDown}
       >
         {(i, style) => {
           const row = rows[i]
           const part = row.target.kind === 'part' ? row.target.index : -1
-          const chosen = row.key === keyOf(target)
+          const chosen = row.key === keyOf(graph, target)
           const tint = part >= 0 ? ({ '--tint': cssColor(partTint(part, graph.parts[part].kind)) } as CSSProperties) : undefined
           return (
             <div
-              key={row.key} id={`row-${row.key}`} role="treeitem" aria-level={row.level} aria-selected={chosen} aria-expanded={row.open ?? undefined}
+              key={row.key} id={`row-${i}`} role="treeitem" aria-level={row.level} aria-selected={chosen} aria-expanded={row.open ?? undefined}
               className={`tree-row is-${row.target.kind}${chosen ? ' is-chosen' : ''}${row.key === cursor ? ' is-cursor' : ''}`}
               style={{ ...style, ...tint, paddingLeft: 8 + (row.level - 1) * 14 }} title={row.target.kind === 'file' ? graph.files[row.target.index].path : row.name} onClick={() => choose(row)}
             >

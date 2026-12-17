@@ -18,6 +18,7 @@ export function MissedCalls() {
   if (!missed.length) return null
   const show = (call: MissedCall) => {
     menu.current?.hidePopover?.()
+    clock.pause()
     clock.seek(script.steps[call.step].at + 1)
     useWorkspace.getState().look({ kind: 'function', index: call.to })
   }

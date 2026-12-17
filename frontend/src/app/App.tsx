@@ -29,9 +29,10 @@ function useAddress() {
     const unsubscribe = useWorkspace.subscribe((now, before) => {
       if (now.graph && now.graph !== before.graph) {
         void useRun.getState().loadLists()
-        if (wanted) now.look(findTarget(now.graph, wanted))
+        const first = wanted
         wanted = ''
-        return
+        if (first) return now.look(findTarget(now.graph, first))
+        // No return: an edit of the parts can also move what we look at, when its part is hidden.
       }
       if (!now.graph || (now.target === before.target && now.view === before.view)) return
       const hash = writeRoute({ importId: now.importId, view: now.view, at: nameTarget(now.graph, now.target) })
