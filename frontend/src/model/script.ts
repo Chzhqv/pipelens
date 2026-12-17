@@ -153,6 +153,28 @@ export function stepsOfEvents(graph: Graph, events: RecordedEvent[]): RunStep[] 
 export const scriptOfEvents = (graph: Graph, events: RecordedEvent[], cut: string | null = null) =>
   schedule(stepsOfEvents(graph, events), 'recording', cut)
 
+export interface MissedCall {
+  from: number
+  to: number
+  count: number
+  /** The first step that shows it. */
+  step: number
+}
+
+/** Calls that really happened and have no line on the map, in the order they first happened. A trace has none: it follows the map. */
+export function missedCalls(script: RunScript): MissedCall[] {
+  const found = new Map<string, MissedCall>()
+  if (script.source === 'trace') return []
+  script.steps.forEach((step, i) => {
+    if (step.kind !== 'call' || step.from < 0 || step.link >= 0 || step.from === step.node) return
+    const key = `${step.from}>${step.node}`
+    const known = found.get(key)
+    if (known) known.count += 1
+    else found.set(key, { from: step.from, to: step.node, count: 1, step: i })
+  })
+  return [...found.values()]
+}
+
 /** A trace (the backend's "tour") to steps. A tour says which function we are in after each stop. */
 export function scriptOfTour(graph: Graph, tour: Tour): RunScript {
   const steps: RunStep[] = []

@@ -7,6 +7,7 @@ import { duration } from '../../shared/format'
 import { isActive } from '../../shared/api/recordingTypes'
 import { Button, IconButton } from '../../ui/Button'
 import { Flame } from './Flame'
+import { MissedCalls } from './MissedCalls'
 import { RecordDialog } from './RecordDialog'
 import { RunPicker } from './RunPicker'
 import './run.css'
@@ -77,6 +78,7 @@ export function RunDock() {
           </p>
         )}
         {!shown && <p className="dock-title"><span>See how a call travels through the code.</span></p>}
+        {script && !live && <MissedCalls />}
         {live && current && isActive(current.status) && <Button look="solid" icon="stop" onClick={() => void stop(current)}>Stop the program</Button>}
         {shown && <IconButton icon="close" name="Close the run" onClick={close} />}
       </div>

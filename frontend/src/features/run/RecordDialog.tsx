@@ -14,6 +14,7 @@ const COMMANDS: Record<RecordLanguage, { label: string; example: string; hint: s
   node: { label: 'Command', example: 'node src/cli.ts', hint: 'Start it with node directly; it needs Node 22.15 or newer. There is no shell, so pipes and && do not work.' },
   rust: { label: 'Program arguments', example: 'Where is my order?', hint: 'The project is built first, which also runs its build scripts and macros.' },
 }
+const BUILD_LIMIT = '300'
 const words = (text: string) => text.split(/[\s,]+/).filter(Boolean)
 
 export function RecordDialog({ onClose }: { onClose: () => void }) {
@@ -26,6 +27,8 @@ export function RecordDialog({ onClose }: { onClose: () => void }) {
   const [names, setNames] = useState(recordings[0]?.env_names.join(' ') ?? '')
   const [previews, setPreviews] = useState(false)
   const [network, setNetwork] = useState(false)
+  const [buildArgs, setBuildArgs] = useState('')
+  const [buildLimit, setBuildLimit] = useState(BUILD_LIMIT)
   const [bin, setBin] = useState('')
   const [bins, setBins] = useState<string[]>([])
   const [trusted, setTrusted] = useState(false)
@@ -48,7 +51,10 @@ export function RecordDialog({ onClose }: { onClose: () => void }) {
     try {
       const recording = await startRecording(importId, {
         command: command.trim(), confirm_runs_code: trusted, timeout_s: Number(limit) || 60, previews, env_names: words(names),
-        ...(language !== 'python' && { language }), ...(language === 'rust' && { allow_network: network, ...(bin && { bin }) }),
+        ...(language !== 'python' && { language }),
+        ...(language === 'rust' && {
+          allow_network: network, build_args: buildArgs.split(/\s+/).filter(Boolean), build_time_limit_s: Number(buildLimit) || Number(BUILD_LIMIT), ...(bin && { bin }),
+        }),
       })
       onClose()
       void useRun.getState().loadLists()
@@ -85,6 +91,12 @@ export function RecordDialog({ onClose }: { onClose: () => void }) {
               {bins.map((b) => <option key={b}>{b}</option>)}
             </select>
           </label>
+        )}
+        {language === 'rust' && (
+          <div className="record-two">
+            <label>Extra cargo build arguments<input className="field is-code" spellCheck={false} value={buildArgs} placeholder="--features cli" onChange={(e) => setBuildArgs(e.target.value)} /></label>
+            <label>Stop the build after (seconds)<input className="field" type="number" min={5} max={1800} value={buildLimit} onChange={(e) => setBuildLimit(e.target.value)} /></label>
+          </div>
         )}
         <div className="record-two">
           <label>Stop after (seconds)<input className="field" type="number" min={5} max={600} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>

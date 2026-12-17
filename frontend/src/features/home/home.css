@@ -49,6 +49,26 @@
   margin: 2px 0 0;
   accent-color: var(--text);
 }
+.add-more summary {
+  width: fit-content;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.add-more summary:hover {
+  color: var(--text);
+}
+.add-more label {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 0;
+}
+.add-more .field {
+  font: 12px var(--mono);
+}
+.add-more small {
+  color: var(--text-3);
+  font-size: inherit;
+}
 .add-note,
 .home-none {
   color: var(--text-3);
