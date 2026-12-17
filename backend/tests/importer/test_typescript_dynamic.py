@@ -135,3 +135,46 @@ def test_dynamic_imports_do_not_leave_the_project(tmp_path):
         "main.ts": 'export function a() { import("../outside/x.js").then((m) => m.f()); }\n',
     }))
     assert not graph.edges
+
+
+def test_then_binding_holds_only_inside_the_callback(tmp_path):
+    body = """import { f } from "./a.js";
+export function go() { import("./b.js").then(({ f }) => f()); f(); }
+"""
+    edges = calls_of(tmp_path, body, {"a.ts": "export function f() {}\n", "b.ts": "export function f() {}\n"})
+    assert targets_of(edges, "ts:main.ts:go") == {"ts:a.ts:f", "ts:b.ts:f"}
+
+
+def test_await_binding_holds_only_inside_its_block(tmp_path):
+    body = """import { f } from "./a.js";
+export async function go(x: boolean) {
+  if (x) { const { f } = await import("./b.js"); f(); } else { f(); }
+}
+"""
+    edges = calls_of(tmp_path, body, {"a.ts": "export function f() {}\n", "b.ts": "export function f() {}\n"})
+    assert targets_of(edges, "ts:main.ts:go") == {"ts:a.ts:f", "ts:b.ts:f"}
+
+
+def test_same_name_in_two_sibling_blocks_goes_to_its_own_file(tmp_path):
+    body = """export async function go(x: boolean) {
+  if (x) { const { f } = await import("./a.js"); f(); } else { const { f } = await import("./b.js"); f(); }
+}
+export async function two() { { const m = await import("./a.js"); m.f(); } { const m = await import("./b.js"); m.f(); } }
+"""
+    extra = {"a.ts": "export function f() {}\n", "b.ts": "export function f() {}\n"}
+    edges = calls_of(tmp_path, body, extra)
+    assert targets_of(edges, "ts:main.ts:go") == {"ts:a.ts:f", "ts:b.ts:f"}
+    assert targets_of(edges, "ts:main.ts:two") == {"ts:a.ts:f", "ts:b.ts:f"}
+    one = {(c, t) for c, t, _ in edges if c == "ts:main.ts:go"}
+    assert len(one) == 2
+
+
+def test_inner_parameter_or_variable_shadowing_a_binding_gives_no_arrow(tmp_path):
+    body = """export function a() { import("./x.js").then(({ f }) => { [1].forEach((f: () => void) => f()); }); }
+export async function b() { const { f } = await import("./x.js"); { const f = () => 1; f(); } }
+export function c() { import("./x.js").then(({ f }) => { const g = (f: () => void) => { f(); }; g(() => 1); }); }
+"""
+    edges = calls_of(tmp_path, body)
+    assert targets_of(edges, "ts:main.ts:a") == set()
+    assert targets_of(edges, "ts:main.ts:b") == set()
+    assert targets_of(edges, "ts:main.ts:c") == set()

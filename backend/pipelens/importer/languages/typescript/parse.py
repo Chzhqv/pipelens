@@ -242,8 +242,9 @@ class _Scope:
     types: dict[str, Callee | str] = field(default_factory=dict)  # variable -> project type or package dotted
     inner: set[str] = field(default_factory=set)  # functions declared inside
     shadowed: set[str] = field(default_factory=set)  # parameters and local variables
-    dynamic: dict[str, str] = field(default_factory=dict)  # name bound to a dynamic import -> key in info.locals
-    dynamic_clash: set[str] = field(default_factory=set)  # names bound to dynamic imports in two ways: not used
+    # (name, key in info.locals, declaring node id, start, end) for a dynamic import's names, valid in start..end
+    dynamic: list[tuple[str, str, int, int, int]] = field(default_factory=list)
+    declared: list[tuple[str, int, int, int]] = field(default_factory=list)  # (name, declaring node id, start, end)
 
 
 class _FileParser:
@@ -889,30 +890,47 @@ class _FileParser:
     def _bind_dynamic(self, roots: list[Node], scope: _Scope) -> None:
         """Names that hold a project file loaded by `import("./x.js")` or `require`, inside these nodes:
         `const { f } = await import(..)`, `const m = await import(..)` and the first parameter of
-        `import(..).then((m) => ..)`. A name that is declared a second time here is left out."""
-        declared: Counter[str] = Counter()
-        found: list[tuple[str, str]] = []
+        `import(..).then((m) => ..)`. A binding holds only inside the node that declares it."""
         for node in (n for root in roots for n in walk(root)):
             if node.type == "variable_declarator":
                 pattern = node.child_by_field_name("name")
-                declared.update(_pattern_names(pattern))
+                start, end = _declared_range(node)
+                scope.declared += [(name, node.id, start, end) for name in _pattern_names(pattern)]
                 target = self._require_target(node.child_by_field_name("value"))
                 if target is not None and target[0] == "file":
-                    found += [(name, self._dynamic_key(target, imported)) for name, imported in _import_bindings(pattern)]
+                    for name, imported in _import_bindings(pattern):
+                        scope.dynamic.append((name, self._dynamic_key(target, imported), node.id, start, end))
             elif is_function(node):
                 parameters = _parameter_nodes(node)
                 for parameter in parameters:
-                    declared.update(_pattern_names(parameter))
+                    scope.declared += [(name, parameter.id, node.start_byte, node.end_byte) for name in _pattern_names(parameter)]
                 module = _then_callback_module(node)
                 target = self._require_target(module) if module is not None else None
                 if target is not None and target[0] == "file" and parameters:
                     pattern = parameters[0].child_by_field_name("pattern") or parameters[0]
-                    found += [(name, self._dynamic_key(target, imported)) for name, imported in _import_bindings(pattern)]
-        for name, key in found:
-            if declared[name] != 1:
-                continue
-            if scope.dynamic.setdefault(name, key) != key:
-                scope.dynamic_clash.add(name)
+                    for name, imported in _import_bindings(pattern):
+                        scope.dynamic.append((name, self._dynamic_key(target, imported), parameters[0].id, node.start_byte, node.end_byte))
+            if node.type in ("function_declaration", "generator_function_declaration", "class_declaration"):
+                start, end = _declared_range(node)
+                scope.declared += [(name, node.id, start, end) for name in _pattern_names(node.child_by_field_name("name"))]
+            elif node.type == "for_in_statement":
+                scope.declared += [(name, node.id, node.start_byte, node.end_byte) for name in _pattern_names(node.child_by_field_name("left"))]
+            elif node.type == "catch_clause":
+                scope.declared += [(name, node.id, node.start_byte, node.end_byte) for name in _pattern_names(node.child_by_field_name("parameter"))]
+
+    def _dynamic_at(self, scope: _Scope, name: str, node: Node) -> tuple[str | None, bool]:
+        """(key, around): the dynamic import a name means at this node, and whether any binding surrounds it.
+        Around but no key: the name is declared again or bound twice in that range, so draw nothing."""
+        position = node.start_byte
+        around = [b for b in scope.dynamic if b[0] == name and b[3] <= position < b[4]]
+        if not around:
+            return None, False
+        _, key, owner, start, end = min(around, key=lambda b: b[4] - b[3])
+        tied = [b for b in around if (b[3], b[4]) == (start, end) and b[2] != owner]
+        for other, other_owner, other_start, other_end in scope.declared:
+            if other == name and other_owner != owner and start <= other_start and other_end <= end and other_start <= position < other_end:
+                return None, True
+        return (None, True) if tied else (key, True)
 
     def _add_calls(self, fact: FunctionFact, calls: list[Node], scope: _Scope) -> None:
         count = 0
@@ -1063,8 +1081,9 @@ class _FileParser:
             return None, "unresolved"
         if node.type == "identifier":
             name = text_of(node)
-            if name in scope.dynamic and name not in scope.dynamic_clash:  # `f` from `const { f } = await import(..)`
-                return Callee("name", scope.dynamic[name], new=is_new), "name"
+            key, around = self._dynamic_at(scope, name, node)  # `f` from `const { f } = await import(..)`
+            if around:
+                return (Callee("name", key, new=is_new), "name") if key else (None, "unresolved")
             if name in scope.inner:
                 return None, "inner"  # a function written inside this one: part of it
             if name in scope.shadowed or name not in self.info.locals:
@@ -1117,8 +1136,9 @@ class _FileParser:
         if current.type != "identifier":
             return None, "unresolved"
         name = text_of(current)
-        if name in scope.dynamic and name not in scope.dynamic_clash:  # m.f() after `const m = await import(..)`
-            return Callee("name", scope.dynamic[name], tuple(attrs), new=is_new), "name"
+        key, around = self._dynamic_at(scope, name, current)  # m.f() after `const m = await import(..)`
+        if around:
+            return (Callee("name", key, tuple(attrs), new=is_new), "name") if key else (None, "unresolved")
         found_type = scope.types.get(name)
         if isinstance(found_type, Callee):
             return Callee(found_type.base, found_type.name, found_type.attrs + tuple(attrs)), "typed"
@@ -1239,6 +1259,16 @@ def _pattern_names(pattern: Node | None) -> list[str]:
     for part in children(pattern) if pattern.type in ("object_pattern", "array_pattern", "rest_pattern", "assignment_pattern", "object_assignment_pattern") else []:
         names += _pattern_names(part)
     return names
+
+
+def _declared_range(node: Node) -> tuple[int, int]:
+    """The bytes where a declaration holds: its block (let, const, class, function), or its whole function for `var`."""
+    is_var = node.parent is not None and node.parent.type == "variable_declaration"
+    blocks = () if is_var else ("statement_block", "for_statement", "for_in_statement", "switch_body", "class_body")
+    parent = node.parent
+    while parent is not None and parent.type != "program" and not is_function(parent) and parent.type not in blocks:
+        parent = parent.parent
+    return (parent.start_byte, parent.end_byte) if parent is not None else (node.start_byte, node.end_byte)
 
 
 def _then_callback_module(function: Node) -> Node | None:
