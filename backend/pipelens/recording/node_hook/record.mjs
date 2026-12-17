@@ -55,23 +55,35 @@ function install() {
 
   let buffer = [];
   let lastFlush = performance.now();
+  // The timer below cannot run while the program computes, so a call before a long computation would stay
+  // unseen until its end. So write at once while that is cheap: writing may use 1 % of the time, and at
+  // most 2 ms of it are saved up for a burst. Beyond that, events wait for a full buffer or 0.1 s.
+  const WRITE_SHARE = 0.01;
+  const MAX_CREDIT_MS = 2;
+  let credit = MAX_CREDIT_MS;
+  let lastWrite = lastFlush;
   const state = { count: 0, depthDrop: 0, limitDrop: 0, nextId: 1, dead: false };
   const idBase = threadId * 100_000_000; // call ids stay unique across worker threads of one process
 
   function flush() {
     if (!buffer.length) return;
+    const started = performance.now();
     const text = buffer.join("");
     buffer = [];
-    lastFlush = performance.now();
     try {
       writeSync(out, text);
     } catch {
       state.dead = true;
     }
+    lastFlush = performance.now();
+    credit -= lastFlush - started;
   }
   function write(obj) {
     buffer.push(JSON.stringify(obj) + "\n");
-    if (buffer.length >= 200 || performance.now() - lastFlush > 100) flush();
+    const now = performance.now();
+    credit = Math.min(MAX_CREDIT_MS, credit + (now - lastWrite) * WRITE_SHARE);
+    lastWrite = now;
+    if (credit > 0 || buffer.length >= 200 || now - lastFlush > 100) flush();
   }
   function summary() {
     if (state.depthDrop || state.limitDrop) write({ dd: state.depthDrop, ld: state.limitDrop });
@@ -205,19 +217,21 @@ function install() {
     const rows = table.files[file];
     const bytes = Buffer.from(source, "utf8");
     const inserts = []; // [offset, text]
+    const wrap = (from, before, to, after) => {
+      if (from === to) inserts.push([from, before + after]); // an empty body: one insert, or the two change places
+      else inserts.push([from, before], [to, after]);
+    };
     for (const row of rows) {
       const i = fns.push({ ...row, file }) - 1;
       const args = previews && !row.arrow ? ",arguments" : "";
       if (row.body === "block") {
         if (row.generator) {
-          inserts.push([row.open + 1, `const __f=__pl$.enter(${i});try{`]);
-          inserts.push([row.close, "}catch(__e){__pl$.fail(__f,__e);throw __e}finally{__pl$.exit(__f)}"]);
+          wrap(row.open + 1, `const __f=__pl$.enter(${i});try{`,
+               row.close, "}catch(__e){__pl$.fail(__f,__e);throw __e}finally{__pl$.exit(__f)}");
         } else if (row.is_async) {
-          inserts.push([row.open + 1, `return __pl$.runAsync(${i},async()=>{`]);
-          inserts.push([row.close, `}${args});`]);
+          wrap(row.open + 1, `return __pl$.runAsync(${i},async()=>{`, row.close, `}${args});`);
         } else {
-          inserts.push([row.open + 1, `return __pl$.run(${i},()=>{`]);
-          inserts.push([row.close, `}${args});`]);
+          wrap(row.open + 1, `return __pl$.run(${i},()=>{`, row.close, `}${args});`);
         }
       } else if (row.body === "expr") {
         inserts.push([row.open, row.is_async ? `__pl$.runAsync(${i},async()=>(` : `__pl$.run(${i},()=>(`]);

@@ -21,12 +21,15 @@ from pipelens.recording.format import (
     MAX_TIMEOUT_S,
     MIN_BUILD_TIME_S,
     MIN_TIMEOUT_S,
+    LiveEvents,
     Overlay,
+    RecordedEvent,
     RecordedTour,
     Recorder,
     Recording,
 )
 from pipelens.recording import node as node_recorder
+from pipelens.recording.live import BadCursor, events_after
 from pipelens.recording.overlay import build_overlay
 from pipelens.recording.runner import (
     BadCommand,
@@ -206,7 +209,29 @@ def delete_recording(import_id: str, recording_id: str, request: Request) -> Res
     if recording.status in ("running", "building"):
         raise HTTPException(409, "The recording is still running. Stop it first.")
     _store(request).delete(recording_id)
+    _manager(request).forget(recording_id)
     return Response(status_code=204)
+
+
+@router.get("/imports/{import_id}/recordings/{recording_id}/events", response_model=LiveEvents)
+def get_events(import_id: str, recording_id: str, request: Request, after: str | None = Query(None)) -> LiveEvents:
+    """The calls, returns and errors after a cursor, about 2,000 at a time, also while the program runs.
+
+    While it runs, and to the end for who started then, this is the live view: every call is an event of its
+    own (repeats are not joined), the numbers `n`, `call` and `parent` are not those of the stored recording,
+    the order between threads and processes can differ a little, and it ends after 100,000 events. The live
+    view is for looking; the stored recording is the record. Without a cursor, a recording that has ended
+    gives its stored events."""
+    recording = _one(request, import_id, recording_id)  # before the events, so an ended status means "that was all"
+
+    def stored() -> list[RecordedEvent]:
+        whole = _store(request).get(import_id, recording_id, events=True)
+        return whole.events if whole is not None else []
+
+    try:
+        return events_after(recording, _manager(request).live_view(recording_id), stored, after)
+    except BadCursor as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 def _ended(request: Request, import_id: str, recording_id: str) -> Recording:

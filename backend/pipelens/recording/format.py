@@ -125,6 +125,17 @@ class Recording(BaseModel):
         )
 
 
+class LiveEvents(BaseModel):
+    """What is new in a recording since the last time somebody asked, also while the program runs.
+
+    Seen live, repeats are not joined and `n`, `call` and `parent` are numbers of the live view only."""
+
+    status: RecordingStatus
+    cursor: str = Field(description="Opaque. Pass it back as 'after' to get only what is new.")
+    events: list[RecordedEvent]
+    more: bool = Field(description="True when there is more to read right now.")
+
+
 class RecordedStop(TourStop):
     """A stage 1 tour stop, plus what only a recording knows."""
 
