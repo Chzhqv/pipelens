@@ -163,7 +163,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/bot.rs:Bot::handle_ticket",
@@ -208,7 +209,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/bot.rs:Bot::log",
@@ -227,7 +229,8 @@
       "file": "src/bot.rs",
       "line": 34,
       "end_line": 36,
-      "calls": []
+      "calls": [],
+      "choices": []
     },
     {
       "id": "fn:rs:src/faq.rs:search",
@@ -340,7 +343,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/faq.rs:score",
@@ -390,7 +394,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/handlers/billing.rs:Billing::handle",
@@ -418,7 +423,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/handlers/mod.rs:route",
@@ -465,7 +471,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/handlers/mod.rs:run",
@@ -496,7 +503,8 @@
           ],
           "via": "dynamic"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/handlers/other.rs:Other::handle",
@@ -524,7 +532,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/handlers/shipping.rs:Shipping::handle",
@@ -574,7 +583,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/llm/answer.rs:build_reply",
@@ -683,7 +693,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/llm/classify.rs:Category::from_reply",
@@ -728,7 +739,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/llm/classify.rs:classify_ticket",
@@ -788,7 +800,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/main.rs:main",
@@ -865,7 +878,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/tools.rs:find_order_id",
@@ -934,7 +948,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:rs:src/tools.rs:fetch_order_status",
@@ -1004,7 +1019,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     }
   ],
   "external_calls": [

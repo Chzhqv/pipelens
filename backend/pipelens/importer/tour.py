@@ -53,6 +53,17 @@ class Tour(BaseModel):
     source: Literal["static"] = Field(description="'static' = worked out by reading the code.")
     stops: list[TourStop]
     cut: str | None = Field(description="Why the tour was shortened, if it was.")
+    task: str | None = Field(default=None, description="Label of the one task that is shown; None for the whole tour.")
+
+
+class TourTask(BaseModel):
+    """One of the things an entry point can be asked to do: a branch that calls something on the map."""
+
+    id: str = Field(description="Opaque; the same for the same import.")
+    label: str = Field(description="e.g. 'post'; several labels are joined with ', '.")
+    function: str = Field(description="Id of the function that chooses.")
+    line: int = Field(description="Line of the branch.")
+    calls: list[str] = Field(description="Ids of the functions on the map called in this branch, in line order.")
 
 
 class TourStart(BaseModel):
@@ -62,6 +73,8 @@ class TourStart(BaseModel):
     node_id: str
     label: str = Field(description="e.g. 'main (support_bot/main.py)'.")
     reasons: list[str] = Field(description="Why it is an entry point; empty for other functions.")
+    tasks: list[TourTask] = Field(default_factory=list, description="What it can be asked to do; a tour can show one.")
+    route: str | None = Field(default=None, description="e.g. 'GET /imports/{import_id}' for a web route.")
 
 
 class UnknownStart(Exception):

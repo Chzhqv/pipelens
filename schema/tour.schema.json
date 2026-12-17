@@ -139,6 +139,48 @@
       "title": "TourStop",
       "type": "object"
     },
+    "TourTask": {
+      "description": "One of the things an entry point can be asked to do: a branch that calls something on the map.",
+      "properties": {
+        "id": {
+          "description": "Opaque; the same for the same import.",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "description": "e.g. 'post'; several labels are joined with ', '.",
+          "title": "Label",
+          "type": "string"
+        },
+        "function": {
+          "description": "Id of the function that chooses.",
+          "title": "Function",
+          "type": "string"
+        },
+        "line": {
+          "description": "Line of the branch.",
+          "title": "Line",
+          "type": "integer"
+        },
+        "calls": {
+          "description": "Ids of the functions on the map called in this branch, in line order.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Calls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "function",
+        "line",
+        "calls"
+      ],
+      "title": "TourTask",
+      "type": "object"
+    },
     "TourStart": {
       "description": "A function a tour can start from.",
       "properties": {
@@ -162,6 +204,27 @@
           },
           "title": "Reasons",
           "type": "array"
+        },
+        "tasks": {
+          "description": "What it can be asked to do; a tour can show one.",
+          "items": {
+            "$ref": "#/$defs/TourTask"
+          },
+          "title": "Tasks",
+          "type": "array"
+        },
+        "route": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. 'GET /imports/{import_id}' for a web route.",
+          "title": "Route"
         }
       },
       "required": [
@@ -209,6 +272,19 @@
       ],
       "description": "Why the tour was shortened, if it was.",
       "title": "Cut"
+    },
+    "task": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Label of the one task that is shown; None for the whole tour.",
+      "title": "Task"
     }
   },
   "required": [

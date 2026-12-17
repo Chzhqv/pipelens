@@ -75,6 +75,23 @@ class ClassFact(BaseModel):
     end_line: int
 
 
+class Branch(BaseModel):
+    """One way through a choice."""
+
+    labels: list[str] = Field(default_factory=list, description="The names that lead here; empty for default / else / _.")
+    line: int = Field(description="First line of the branch, with its `case`.")
+    end_line: int
+
+
+class Choice(BaseModel):
+    """The code goes one of several ways, by a name."""
+
+    on: str = Field(description="The value that is compared, as written, e.g. 'parsed.kind'.")
+    line: int
+    end_line: int
+    branches: list[Branch]
+
+
 class FunctionFact(BaseModel):
     """A function, a method, or the top-level code of a script (kind 'module')."""
 
@@ -92,6 +109,7 @@ class FunctionFact(BaseModel):
     line: int
     end_line: int
     calls: list[CallSite] = Field(default_factory=list)
+    choices: list[Choice] = Field(default_factory=list, description="Where the code goes one of several ways, by a name.")
 
 
 class ExternalCall(BaseModel):

@@ -72,7 +72,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:textlib.clean.slugify",
@@ -113,7 +114,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:textlib.clean._strip_tags",
@@ -140,7 +142,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:textlib.stats.word_count",
@@ -173,7 +176,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:textlib.stats.top_words",
@@ -219,7 +223,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:textlib.stats._tokenise",
@@ -260,7 +265,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     }
   ],
   "external_calls": [],

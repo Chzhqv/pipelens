@@ -139,7 +139,8 @@
           ],
           "via": "typed"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.classify.classify_ticket",
@@ -180,7 +181,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.classify._normalise",
@@ -217,7 +219,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.main.handle_ticket",
@@ -252,7 +255,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.main.main",
@@ -289,7 +293,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.retrieve.load_faq",
@@ -320,7 +325,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.retrieve.search",
@@ -404,7 +410,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.router.route",
@@ -446,7 +453,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.router.handle_billing",
@@ -473,7 +481,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.router.handle_shipping",
@@ -516,7 +525,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.router.handle_other",
@@ -543,7 +553,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.tools.find_order_id",
@@ -578,7 +589,8 @@
           ],
           "via": "typed"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:support_bot.tools.fetch_order_status",
@@ -621,7 +633,8 @@
           ],
           "via": "typed"
         }
-      ]
+      ],
+      "choices": []
     }
   ],
   "external_calls": [

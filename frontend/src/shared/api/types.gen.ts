@@ -497,6 +497,10 @@ export interface Tour {
    * Why the tour was shortened, if it was.
    */
   cut: string | null;
+  /**
+   * Label of the one task that is shown; None for the whole tour.
+   */
+  task?: string | null;
 }
 /**
  * One step of the walkthrough. The dot moves, or stays, once per stop.
@@ -557,6 +561,34 @@ export interface TourStop {
   text: string;
 }
 /**
+ * One of the things an entry point can be asked to do: a branch that calls something on the map.
+ *
+ * This interface was referenced by `Tour`'s JSON-Schema
+ * via the `definition` "TourTask".
+ */
+export interface TourTask {
+  /**
+   * Opaque; the same for the same import.
+   */
+  id: string;
+  /**
+   * e.g. 'post'; several labels are joined with ', '.
+   */
+  label: string;
+  /**
+   * Id of the function that chooses.
+   */
+  function: string;
+  /**
+   * Line of the branch.
+   */
+  line: number;
+  /**
+   * Ids of the functions on the map called in this branch, in line order.
+   */
+  calls: string[];
+}
+/**
  * A function a tour can start from.
  *
  * This interface was referenced by `Tour`'s JSON-Schema
@@ -573,6 +605,14 @@ export interface TourStart {
    * Why it is an entry point; empty for other functions.
    */
   reasons: string[];
+  /**
+   * What it can be asked to do; a tour can show one.
+   */
+  tasks?: TourTask[];
+  /**
+   * e.g. 'GET /imports/{import_id}' for a web route.
+   */
+  route?: string | null;
 }
 
 /**

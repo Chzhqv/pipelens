@@ -56,9 +56,11 @@ def build_schemas() -> dict[str, str]:
     errors = FlowError.model_json_schema()
     errors["$id"] = "https://pipelens.local/schema/flow-error.json"
 
-    # One file for the walkthrough: Tour is the root, TourStart rides along in $defs.
+    # One file for the walkthrough: Tour is the root, TourStart and its tasks ride along in $defs.
     tour = Tour.model_json_schema()
-    tour["$defs"]["TourStart"] = TourStart.model_json_schema()
+    start = TourStart.model_json_schema()
+    tour["$defs"].update(start.pop("$defs", {}))
+    tour["$defs"]["TourStart"] = start
     tour["$id"] = "https://pipelens.local/schema/tour.json"
     tour["title"] = "Tour"
 

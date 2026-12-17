@@ -103,7 +103,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:bot.ts:orderStatus",
@@ -134,7 +135,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:orders_api.get_order",
@@ -163,7 +165,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:orders_api.lookup",
@@ -188,7 +191,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:server.ts:POST /tickets",
@@ -228,7 +232,8 @@
           "targets": [],
           "via": "unresolved"
         }
-      ]
+      ],
+      "choices": []
     }
   ],
   "external_calls": [

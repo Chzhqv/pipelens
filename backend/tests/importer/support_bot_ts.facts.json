@@ -204,7 +204,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/classify.ts:classifyTicket",
@@ -237,7 +238,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/classify.ts:normalise",
@@ -280,7 +282,8 @@
           "targets": [],
           "via": "unresolved"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/cli.ts:main",
@@ -323,7 +326,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/handlers.ts:handleBilling",
@@ -350,7 +354,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/handlers.ts:handleShipping",
@@ -393,7 +398,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/handlers.ts:handleOther",
@@ -420,7 +426,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/lib/answer.ts:buildReply",
@@ -474,7 +481,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/lib/retrieve.ts:search",
@@ -552,7 +560,8 @@
           ],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/lib/retrieve.ts:overlap",
@@ -596,7 +605,8 @@
           "targets": [],
           "via": "unresolved"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/orderId.cjs:findOrderId",
@@ -621,7 +631,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/router.ts:route",
@@ -651,7 +662,8 @@
           ],
           "via": "dynamic"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/server.ts:POST /tickets",
@@ -691,7 +703,8 @@
           "targets": [],
           "via": "unresolved"
         }
-      ]
+      ],
+      "choices": []
     },
     {
       "id": "fn:ts:src/tools.ts:fetchOrderStatus",
@@ -728,7 +741,8 @@
           "targets": [],
           "via": "name"
         }
-      ]
+      ],
+      "choices": []
     }
   ],
   "external_calls": [
