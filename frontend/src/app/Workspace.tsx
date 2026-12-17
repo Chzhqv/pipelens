@@ -37,7 +37,7 @@ export function Workspace() {
   useKeys(Object.fromEntries([...list, { ...list[0], key: '/' }].filter((s) => s.key).map((s) => [s.key, s.act])))
   const Stage = STAGES[view]
   return (
-    <div className="workspace" style={{ gridTemplateColumns: `${left}px 5px minmax(320px, 1fr) 5px ${right}px` }}>
+    <div className="workspace" style={{ gridTemplateColumns: `minmax(0, ${left}px) 5px minmax(320px, 1fr) 5px minmax(0, ${right}px)` }}>
       <header className="topbar">
         <a className="topbar-home" href="#/" title="All projects">pipelens</a>
         <span className="topbar-project">{graph?.project}</span>
