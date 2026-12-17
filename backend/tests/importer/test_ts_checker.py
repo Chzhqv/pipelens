@@ -475,6 +475,20 @@ def test_a_short_limit_keeps_the_finished_files_and_says_how_many(tmp_path):
     assert result.warning == "The TypeScript checker ran out of time: it answered for 1 of 3 files."
 
 
+def test_declaration_files_neither_count_nor_use_up_the_time(tmp_path):
+    files = {f"types/t{i}.d.ts": f"export declare const v{i}: number;\n" for i in range(3)}
+    files |= {"types/tsconfig.json": json.dumps({"compilerOptions": {"strict": True}}), "app/tsconfig.json": "{}"}
+    files["app/x.ts"] = "export function g() {}\nexport function r() { g(); }\n"
+    root = write_project(tmp_path / "proj", files)
+    declared = sorted(f for f in files if f.endswith(".d.ts"))
+    groups = [("types/tsconfig.json", declared), ("app/tsconfig.json", ["app/x.ts"])]
+    for extra in ({}, {"deadline_ms": 1}):  # with a limit: the only file is finished, so nothing is missing
+        result = run_checker(root, [*declared, "app/x.ts"], groups=groups, request_extra=extra,
+                             configs=["app/tsconfig.json", "types/tsconfig.json"])
+        assert [c.text for c in result.calls] == ["g"] and result.warning is None
+        assert result.stats["programs"] == result.stats["files_done"] == result.stats["files_total"] == 1
+
+
 def test_the_biggest_group_goes_first_whatever_the_order_asked(tmp_path):
     files = {"big/tsconfig.json": json.dumps({"compilerOptions": {"strict": True}}), "small/tsconfig.json": "{}"}
     for i in range(3):

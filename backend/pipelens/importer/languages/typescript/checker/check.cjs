@@ -44,17 +44,20 @@ function main(req) {
   const configs = new Set((req.configs || []).map((rel) => path.resolve(root, rel)).filter((p) => p.startsWith(root + path.sep)));
   const host = makeHost(root, allowed, dirs);
 
-  const programs = programsOf(req, root, configs, notes, allowed.size);
+  const answerable = new Set([...allowed.values()].filter((rel) => !ts.isDeclarationFileName(rel)));
+  const programs = programsOf(req, root, configs, notes, answerable);
   const deadline = req.deadline_ms ? started + req.deadline_ms : Infinity;
   const calls = [];
   const stats = { files: allowed.size, calls_seen: 0, calls_answered: 0, programs: 0, files_total: 0, files_done: 0 };
-  for (const entry of programs) stats.files_total += entry.analyze ? entry.analyze.size : allowed.size;
+  for (const entry of programs) stats.files_total += entry.analyze.size;
+  let late = false;
   for (const entry of programs) {
-    if (stats.programs > 0 && Date.now() > deadline) break; // out of time: the files of the later programs are not answered
+    late = late || (stats.programs > 0 && Date.now() > deadline);
+    if (late) break; // the files of the later programs are not answered
     stats.programs += 1;
-    scanProgram(entry, root, allowed, host, calls, stats, deadline, !!req.explain);
-    if (stats.partial) break;
+    late = scanProgram(entry, root, allowed, host, calls, stats, deadline, !!req.explain);
   }
+  if (late && stats.files_done < stats.files_total) stats.partial = "time";
   calls.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.col - b.col || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
   stats.calls_answered = calls.length;
   stats.sources_parsed = host.sourceCount();
@@ -102,22 +105,21 @@ function makeHost(root, allowed, dirs) {
   };
 }
 
-/** The groups of the request (tsconfig and the files it owns), merged where the compiler options are the same. */
-function programsOf(req, root, configs, notes, total) {
+/** The groups of the request (tsconfig and the files it owns), merged where the compiler options are the same.
+ *  Only files that can get an answer count; a group with none of them needs no program. */
+function programsOf(req, root, configs, notes, answerable) {
   const groups = req.groups || [{ tsconfig: req.tsconfig || null, analyze: req.analyze || null }];
   const byKey = new Map();
   for (const group of groups) {
     const options = compilerOptions(group.tsconfig, root, configs, notes);
     const key = optionsKey(options);
-    if (!byKey.has(key)) byKey.set(key, { key, options, analyze: new Set(), all: false });
+    if (!byKey.has(key)) byKey.set(key, { key, options, analyze: new Set() });
     const entry = byKey.get(key);
-    if (group.analyze) for (const file of group.analyze) entry.analyze.add(file);
-    else entry.all = true;
+    for (const file of group.analyze || answerable) if (answerable.has(file)) entry.analyze.add(file);
   }
-  const programs = [...byKey.values()].map((e) => ({ ...e, analyze: e.all ? null : e.analyze }));
-  const size = (e) => (e.analyze ? e.analyze.size : total);
+  const programs = [...byKey.values()].filter((entry) => entry.analyze.size > 0);
   // the biggest first, then by key: the order never depends on timing
-  return programs.sort((a, b) => size(b) - size(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return programs.sort((a, b) => b.analyze.size - a.analyze.size || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
 /** The options as one string, with paths and baseUrl absolute, so equal options give equal strings. */
@@ -127,16 +129,18 @@ function optionsKey(options) {
   return JSON.stringify(sorted);
 }
 
+/** Adds the answers for one program's files. True when the time ran out; the files finished so far are kept. */
 function scanProgram(entry, root, allowed, host, calls, stats, deadline, explain) {
   const program = ts.createProgram({ rootNames: [...allowed.keys()], options: entry.options, host });
   const analysis = new Analysis(program, program.getTypeChecker(), root, allowed, explain);
   for (const sf of program.getSourceFiles()) {
     const rel = allowed.get(sf.fileName);
-    if (rel === undefined || sf.isDeclarationFile || (entry.analyze && !entry.analyze.has(rel))) continue;
+    if (rel === undefined || sf.isDeclarationFile || !entry.analyze.has(rel)) continue;
     analysis.scan(sf, calls, stats);
     stats.files_done += 1;
-    if (Date.now() > deadline) { stats.partial = "time"; return; } // the files finished so far are kept
+    if (Date.now() > deadline) return true;
   }
+  return false;
 }
 
 function compilerOptions(tsconfig, root, configs, notes) {
