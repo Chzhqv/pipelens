@@ -21,7 +21,7 @@ MIN_UNIT = 2  # ... and never smaller than this many functions
 TEST_DIRS = frozenset({"test", "tests", "__tests__", "spec", "specs", "e2e", "__mocks__", "fixtures", "testdata"})
 # Tooling folders count at the top of the project (an app's own `src/agent/tools` is code); `scripts` anywhere.
 TOOLING_DIRS = frozenset(
-    {"scripts", "script", "tools", "tooling", "bench", "benches", "benchmark", "benchmarks", "examples", "example",
+    {"scripts", "script", "tools", "tooling", "bench", "benches", "benchmark", "benchmarks", "examples", "example", "samples", "sample", "demo", "demos",
      "docs", "doc", "ci", ".github", ".husky", "migrations", "e2e-tools"}
 )
 TEST_MARKS = (".test.", ".spec.", "_test.", "_spec.")
