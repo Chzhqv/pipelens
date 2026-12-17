@@ -81,6 +81,22 @@ class ImportView(BaseModel):
         return data
 
 
+class ImportListItem(BaseModel):
+    """One import in the list of projects."""
+
+    id: str
+    name: str = Field(description="The last part of the folder or the repository's name.")
+    source: str
+    status: ImportStatus
+    created_at: str | None
+    error: str | None
+    has_graph: bool = Field(description="False for an import without whole-project facts: `/graph` answers 409.")
+    functions: int = Field(description="0 when not known.")
+    files: int = Field(description="0 when not known.")
+    languages: list[str]
+    recordings: int
+
+
 def map_language(flow: Flow | None) -> str | None:
     """None for a Python-only map (steps of older imports count as Python). Else: 'mixed' for Python with
     other languages; the one language ('typescript' also with some JavaScript); or several joined by '+'."""
@@ -175,6 +191,31 @@ async def run_import_job(
         log.exception("Import %s failed", record.id)
         message = f"Import failed unexpectedly ({type(exc).__name__}: {exc}). The server log has the details."
         repo.fail(record.id, message)
+
+
+def source_name(source: str) -> str:
+    """'my_app' for '/code/my_app', 'repo' for 'https://host/owner/repo.git' and 'git@host:repo'."""
+    name = source.rstrip("/").rsplit("/", 1)[-1]
+    if is_git_url(source):
+        name = name.rsplit(":", 1)[-1].removesuffix(".git")
+    return name or source
+
+
+@router.get("/imports", response_model=list[ImportListItem])
+def list_imports(request: Request) -> list[ImportListItem]:
+    """Every import, newest first. Reads only small stored columns, so it stays quick with many large imports."""
+    repo = ImportRepo(request.app.state.settings.db_path)
+    recordings, file_of = repo.recording_ids(), request.app.state.recordings.store.file_of
+    return [
+        ImportListItem(
+            **row.model_dump(exclude={"summary"}),
+            **row.summary.model_dump(),
+            name=source_name(row.source),
+            # A recording whose file is gone is not listed, so it is not counted.
+            recordings=sum(file_of(recording_id).is_file() for recording_id in recordings.get(row.id, [])),
+        )
+        for row in repo.list()
+    ]
 
 
 def _find(request: Request, import_id: str) -> ImportRecord:
