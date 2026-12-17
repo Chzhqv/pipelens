@@ -82,6 +82,7 @@ class TsConfig:
     paths: list[tuple[str, list[str]]] = field(default_factory=list)  # pattern -> project paths with "*"
     out_dir: str | None = None
     root_dir: str | None = None
+    name: str = "tsconfig.json"  # the file this was read from
 
 
 @dataclass
@@ -97,6 +98,7 @@ class TsManifests(Manifests):
 
     files: frozenset[str] = frozenset()  # the project's TS/JS files
     configs: dict[str, TsConfig] = field(default_factory=dict)  # folder -> config
+    build_configs: dict[str, list[TsConfig]] = field(default_factory=dict)  # folder -> every tsconfig*.json, tsconfig.json first
     packages: list[Package] = field(default_factory=list)
     run_files: dict[str, list[str]] = field(default_factory=dict)  # file -> reasons (package.json bin/main/scripts)
     notes: list[ImportNote] = field(default_factory=list)
@@ -177,15 +179,28 @@ class TsManifests(Manifests):
         found = self._probe(path)
         if found:
             return found
-        config = self.config_for(path)
-        if config is None or not config.out_dir:
-            return None
-        prefix = config.out_dir + "/" if config.out_dir else ""
-        if not path.startswith(prefix):
-            return None
-        root_dir = config.root_dir if config.root_dir is not None else self._common_folder(config)
-        stem = posixpath.splitext(_join(root_dir, path[len(prefix) :]))[0]
-        return self._probe(stem)
+        for config in self._configs_with_out_dir_of(path):
+            prefix = config.out_dir + "/"  # type: ignore[operator]
+            root_dir = config.root_dir if config.root_dir is not None else self._common_folder(config)
+            stem = posixpath.splitext(_join(root_dir, path[len(prefix) :]))[0]
+            found = self._probe(stem)
+            if found:
+                return found
+        return None
+
+    def _configs_with_out_dir_of(self, path: str) -> list[TsConfig]:
+        """The tsconfig*.json files whose outDir holds `path`, nearest folder first.
+
+        In one folder tsconfig.json wins a tie, then the file name order (tsconfig.build.json, ...)."""
+        found: list[TsConfig] = []
+        folder = posixpath.dirname(path)
+        while True:
+            for config in self.build_configs.get(folder, []):
+                if config.out_dir and path.startswith(config.out_dir + "/"):
+                    found.append(config)
+            if not folder:
+                return found
+            folder = posixpath.dirname(folder)
 
     def _common_folder(self, config: TsConfig) -> str:
         """TypeScript's default rootDir: the common folder of the config's .ts files."""
@@ -222,6 +237,9 @@ def read_manifests(project: FetchedProject) -> TsManifests:
         config = _read_config(project.root, folder, manifests.notes)
         if config is not None:
             manifests.configs[folder] = config
+        built = _read_build_configs(project.root, folder, manifests.notes)
+        if built:
+            manifests.build_configs[folder] = built
         package = _read_package(project.root, folder)
         if package is not None:
             manifests.packages.append(package)
@@ -268,9 +286,33 @@ def _read_config(root: Path, folder: str, notes: list[ImportNote]) -> TsConfig |
     name = next((n for n in CONFIG_NAMES if read_inside(root, _join(folder, n)) is not None), None)
     if name is None:
         return None
-    config = TsConfig(folder=folder)
+    config = TsConfig(folder=folder, name=name)
     _apply_config(root, _join(folder, name), config, notes, seen=set())
     return config
+
+
+def _read_build_configs(root: Path, folder: str, notes: list[ImportNote]) -> list[TsConfig]:
+    """Every tsconfig*.json of the folder (tsconfig.json first, then by name): they say where built files come from."""
+    configs: list[TsConfig] = []
+    for name in _config_file_names(root, folder):
+        config = TsConfig(folder=folder, name=name)
+        _apply_config(root, _join(folder, name), config, [], seen=set())  # warnings come from the main config only
+        configs.append(config)
+    return configs
+
+
+def _config_file_names(root: Path, folder: str) -> list[str]:
+    """The names of the tsconfig*.json files in a project folder (not through a symlink)."""
+    try:
+        base = root.resolve()
+        joined = Path(os.path.normpath(base / folder))
+        if not joined.resolve().is_relative_to(base) or joined.resolve() != joined:
+            return []
+        names = [e.name for e in os.scandir(joined) if e.is_file(follow_symlinks=False)]
+    except (OSError, ValueError, RuntimeError):
+        return []
+    found = [n for n in names if n.startswith("tsconfig") and n.endswith(".json")]
+    return sorted(found, key=lambda n: (n != "tsconfig.json", n))
 
 
 def _apply_config(root: Path, rel: str, config: TsConfig, notes: list[ImportNote], seen: set[str]) -> None:
