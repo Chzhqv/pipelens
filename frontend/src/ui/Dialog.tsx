@@ -3,12 +3,13 @@ import { type ReactNode, useEffect, useRef } from 'react'
 
 export function Dialog({ label, className = '', onClose, children }: { label: string; className?: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null)
+  const opener = useRef<Element | null>(null)
   useEffect(() => {
-    const before = document.activeElement
+    opener.current ??= document.activeElement // once: React runs this twice while developing
     if (!box.current!.open) box.current!.showModal?.()
     return () => {
       // Closing it here would report a close nobody asked for. Removing it is enough; only the focus must go back.
-      if (before instanceof HTMLElement) before.focus()
+      if (opener.current instanceof HTMLElement) opener.current.focus()
     }
   }, [])
   return (

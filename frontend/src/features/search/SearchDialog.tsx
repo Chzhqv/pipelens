@@ -63,7 +63,7 @@ export function SearchDialog({ commands, onClose }: { commands: Command[]; onClo
     <Dialog label="Search" className="search" onClose={onClose}>
       <div className="search-field">
         <Icon name="search" />
-        <input autoFocus spellCheck={false} placeholder="Find a function, file, part or command" aria-label="Find a function, file, part or command" role="combobox" aria-expanded="true" aria-controls="search-items"
+        <input spellCheck={false} placeholder="Find a function, file, part or command" aria-label="Find a function, file, part or command" role="combobox" aria-expanded="true" aria-controls="search-items"
           aria-activedescendant={items[chosen] ? `found-${chosen}` : undefined} value={text} onChange={(event) => { setText(event.target.value); setAt(0) }} onKeyDown={onKeyDown} />
       </div>
       <ul id="search-items" role="listbox" aria-label="Found">

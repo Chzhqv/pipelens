@@ -36,7 +36,16 @@ export function useRemembered(key: string, initial: number): [number, (value: nu
 
 const typing = (element: EventTarget | null) => element instanceof HTMLElement && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
 
-/** Keys that work anywhere on the page, but not while typing or while a dialog is open. "mod+k" is Ctrl+K or Cmd+K. */
+/** A dialog or an open menu takes the keys: Escape closes it, and does nothing else. */
+function covered(): boolean {
+  try {
+    return document.querySelector('dialog[open], [popover]:popover-open') !== null
+  } catch {
+    return document.querySelector('dialog[open]') !== null // a browser without popovers
+  }
+}
+
+/** Keys that work anywhere on the page, but not while typing or while a dialog or a menu is open. "mod+k" is Ctrl+K or Cmd+K. */
 export function useKeys(keys: Record<string, () => void>) {
   const latest = useRef(keys)
   useEffect(() => {
@@ -46,7 +55,7 @@ export function useKeys(keys: Record<string, () => void>) {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey
       const act = latest.current[(mod ? 'mod+' : '') + (event.key === ' ' ? 'Space' : event.key)]
-      if (!act || event.altKey || event.defaultPrevented || (!mod && typing(event.target)) || document.querySelector('dialog[open]')) return
+      if (!act || event.altKey || event.defaultPrevented || (!mod && typing(event.target)) || covered()) return
       // Space on a focused button presses that button.
       if (event.key === ' ' && event.target instanceof HTMLButtonElement) return
       event.preventDefault()
