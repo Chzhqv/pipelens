@@ -164,8 +164,11 @@ def test_the_overlay_marks_only_the_handler_that_ran(sample):
 
 
 def test_previews_off_leave_no_value_in_the_file(sample):
-    stored = json.dumps(sample["file"]["events"])
-    assert "preview" not in stored and "Where is my order" not in stored and "1234" not in stored
+    events = [dict(event) for event in sample["file"]["events"]]
+    assert all(type(event.pop("t_us")) is int for event in events)  # a time may hold the digits 1234 by chance
+    stored = json.dumps(events)
+    for value in ("preview", "Where is my order", "1234"):
+        assert value not in stored
     assert "external_calls" not in sample["file"] and "warnings" not in sample["file"]
 
 
