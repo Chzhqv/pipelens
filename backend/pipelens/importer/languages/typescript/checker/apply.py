@@ -1,9 +1,10 @@
 """Put the compiler's answers on the parser's call sites.
 
-A call site is matched by its file, its line and the callee text as written, and by order when the same text
-appears twice on a line (the parser has no column). The compiler's answer replaces what the parser worked out
-(`via` becomes "checked" when the target is certain, "typed" when it is one of several, as for an
-interface method); a site the compiler has no answer for stays as it is. A target that is not a function the
+A call site is matched by its exact position: file, line, column (the parser notes it in `FileInfo.positions`,
+in UTF-16 units as the compiler counts) and the callee text, which tells `a.b().c()` from the `a.b()` inside it.
+The compiler's answer replaces what the parser worked out (`via` becomes "checked" when the target is certain,
+"typed" when it is one of several, as for an interface method). A site where the parser already has the same
+targets stays as it is, and so does a site the compiler has no answer for. A target that is not a function the
 parser found is dropped: no guess.
 """
 
@@ -35,14 +36,12 @@ def _norm(text: str) -> str:
     return " ".join(text.split())[:MAX_TEXT_CHARS]
 
 
-def _sites_by_position(out: ParsedProject) -> dict[tuple[str, int, str], list[CallSite]]:
-    found: dict[tuple[str, int, str], list[CallSite]] = defaultdict(list)
-    for module in out.modules:
-        for site in module.entry_calls:
-            found[(module.file, site.line, _norm(site.text))].append(site)
-    for function in out.functions:
-        for site in function.calls:
-            found[(function.file, site.line, _norm(site.text))].append(site)
+def _sites_by_position(out: ParsedProject) -> dict[tuple[str, int, int, str], CallSite]:
+    found: dict[tuple[str, int, int, str], CallSite] = {}
+    manifests = out.manifests.get("typescript")
+    for file, info in sorted(getattr(manifests, "infos", {}).items()):
+        for site, line, column in info.positions:
+            found[(file, line, column, _norm(site.text))] = site
     return found
 
 
@@ -52,21 +51,17 @@ def apply_answers(out: ParsedProject, result: CheckerResult, *, kinds: tuple[str
     for f in out.functions:
         known[(f.file, f.qualname)].append((f.id.removeprefix("fn:"), f.line))
     sites = _sites_by_position(out)
-    used: dict[tuple[str, int, str], int] = defaultdict(int)
     applied = Applied()
     for call in result.calls:
         if call.kind not in kinds:
             continue
         applied.answers += 1
-        key = (call.file, call.line, _norm(call.text))
-        found = sites.get(key, [])
-        index = used[key]
-        used[key] += 1
-        if index >= len(found):
+        site = sites.get((call.file, call.line, call.col, _norm(call.text)))
+        if site is None:
             applied.unmatched += 1
             continue
         applied.matched += 1
-        _set_site(found[index], call, known, applied)
+        _set_site(site, call, known, applied)
     return applied
 
 

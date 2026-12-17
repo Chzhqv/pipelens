@@ -26,7 +26,6 @@ Simplifications (v1):
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cache
@@ -159,6 +158,7 @@ class FileInfo:
     use_server: bool = False  # a 'use server' file
     server_functions: list[str] = field(default_factory=list)  # functions with 'use server' in their body
     function_ids: dict[str, str] = field(default_factory=dict)  # qualname -> fact id
+    positions: list[tuple[CallSite, int, int]] = field(default_factory=list)  # site, line, column (UTF-16, from 1)
 
 
 def text_of(node: Node | None) -> str:
@@ -171,6 +171,13 @@ def short(node: Node) -> str:
 
 def line_of(node: Node) -> int:
     return node.start_point.row + 1
+
+
+def column_of(source: bytes, node: Node) -> int:
+    """Where the node starts on its line, from 1, in UTF-16 units as the TypeScript compiler counts (tree-sitter counts bytes)."""
+    line_start = source.rfind(b"\n", 0, node.start_byte) + 1
+    prefix = source[line_start : node.start_byte].decode("utf-8", errors="replace")
+    return len(prefix.encode("utf-16-le")) // 2 + 1
 
 
 def end_line_of(node: Node) -> int:
@@ -222,7 +229,7 @@ def parse_ts_file(project: FetchedProject, manifests: TsManifests, file: str, ou
         out.warnings.append(ImportNote(code="syntax_error", file=file, line=line_of(broken), message=message))
     info = FileInfo(file=file)
     manifests.infos[file] = info
-    _FileParser(manifests, info, out, root, file).run()
+    _FileParser(manifests, info, out, root, file, source).run()
 
 
 def _walk_all(node: Node) -> Iterator[Node]:
@@ -248,7 +255,8 @@ class _Scope:
 
 
 class _FileParser:
-    def __init__(self, manifests: TsManifests, info: FileInfo, out: ParsedProject, root: Node, file: str):
+    def __init__(self, manifests: TsManifests, info: FileInfo, out: ParsedProject, root: Node, file: str, source: bytes = b""):
+        self.source = source
         self.manifests = manifests
         self.info = info
         self.out = out
@@ -973,6 +981,10 @@ class _FileParser:
 
     # ---- what a call points to
 
+    def _note_position(self, site: CallSite, node: Node) -> None:
+        """Remember where the call starts, for matching the compiler's answers by exact position."""
+        self.info.positions.append((site, line_of(node), column_of(self.source, node)))
+
     def _handed_site(self, node: Node, scope: _Scope) -> CallSite | None:
         """`server.on("message", handleMessage)`, `streamText({ tools: { getWeather } })`: a project
         function handed to a call by name. Kept only if `link` finds exactly that one project function
@@ -986,6 +998,7 @@ class _FileParser:
         if local.kind == "import" and (local.target is None or local.target[0] != "file"):
             return None
         site = CallSite(text=name, line=line_of(node), via="unresolved", targets=[])
+        self._note_position(site, node)
         self.info.pending.append((site, Callee("name", name), "handed"))
         return site
 
@@ -999,6 +1012,7 @@ class _FileParser:
             return None, None  # loading a module is not a call of the program
         text = ("new " if is_new else "") + short(function)
         site = CallSite(text=text, line=line_of(call), via="unresolved", targets=[])
+        self._note_position(site, call)
         dotted = self._package_dotted(function, scope)
         if dotted is not None:
             site.via = "name"  # a package or a global: known, not part of the project

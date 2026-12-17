@@ -353,10 +353,34 @@ def test_a_site_without_an_answer_stays_as_the_parser_left_it(tmp_path):
     assert after[1][0] == "run2" and after[1][1] == ["ts:a.ts:run2"]
 
 
-def test_two_calls_with_the_same_text_on_one_line_are_paired_in_order(tmp_path):
+def test_two_calls_with_the_same_text_on_one_line_are_matched_by_position(tmp_path):
     project, parsed = parsed_project(tmp_path, {"a.ts": "function f() {}\nexport function run() { f(); f(); }\n"})
     applied = apply_answers(parsed, run_checker(project.root, ["a.ts"]))
     assert [s.targets for s in sites_of(parsed, "run")] == [["ts:a.ts:f"], ["ts:a.ts:f"]] and applied.unmatched == 0
+
+
+def test_a_column_after_an_emoji_and_an_accent_still_matches(tmp_path):
+    project, parsed = parsed_project(tmp_path, {"a.ts": (
+        "function f() {}\nfunction g() {}\n"
+        "export function run() { const s = '😀é'; f(); const t = '😀😀'; g(); }\n"
+    )})
+    applied = apply_answers(parsed, run_checker(project.root, ["a.ts"]))
+    assert applied.unmatched == 0 and applied.matched == 2
+    assert [s.targets for s in sites_of(parsed, "run")] == [["ts:a.ts:f"], ["ts:a.ts:g"]]
+
+
+def test_a_namespace_import_and_a_shadowing_dynamic_import_both_get_their_arrow(tmp_path):
+    project, parsed = parsed_project(tmp_path, {
+        "a.ts": "export function run() {}\n",
+        "b.ts": "export function run() {}\n",
+        "main.ts": (
+            "import * as m from './a.js';\n"
+            "export function go() { import('./b.js').then((m) => m.run()); m.run(); }\n"
+        ),
+    })
+    apply_answers(parsed, run_checker(project.root, sorted({mod.file for mod in parsed.modules})))
+    targets = sorted(t for s in sites_of(parsed, "go") if s.text == "m.run" for t in s.targets)
+    assert targets == ["ts:a.ts:run", "ts:b.ts:run"]
 
 
 def test_a_target_the_parser_did_not_find_is_dropped(tmp_path):
