@@ -1,6 +1,6 @@
 """Step 1: get the project's source files (every extension a language adapter reads).
 
-A folder is read in place. A git URL is cloned (depth 1) into
+A folder is read in place, without what its own `.gitignore` files ignore. A git URL is cloned (depth 1) into
 `<imports_dir>/<import_id>/src/`. Nothing from the project is ever imported or run.
 
 `<imports_dir>/<import_id>/project.json` tells the runner where the project is,
@@ -18,11 +18,13 @@ from pathlib import Path
 
 from pipelens.importer import languages
 from pipelens.importer.facts import ImportNote
+from pipelens.importer.gitignore import GitIgnore
 from pipelens.importer.languages.base import HEAD_BYTES
 from pipelens.importer.languages.python.adapter import find_import_root, module_path
 
 MAX_FILES = 2_000  # source files of all languages together
 MAX_TOTAL_BYTES = 20 * 1024 * 1024
+MAX_NAMED_FOLDERS = 5  # ignored folders named in the warning
 CLONE_TIMEOUT_S = 120
 SKIP_DIRS = frozenset({".git", "node_modules", "build", "dist"})  # plus each adapter's skip_dirs
 
@@ -100,10 +102,12 @@ def fetch_project(source: str, imports_dir: Path, import_id: str, include_tests:
     else:
         root = check_folder(source)
         name = root.name
-    files, warnings = list_source_files(root, include_tests)
+    # A clone holds only committed files, and git does not ignore those even when a rule matches them.
+    use_gitignore = not from_git and not _is_in_own_clone(root)
+    files, warnings, left_out = _list_files(root, include_tests, use_gitignore)
     if not files:
         where = "that repository" if from_git else str(root)
-        raise FetchError(_no_files_message(where))
+        raise FetchError(" ".join(filter(None, [_no_files_message(where), left_out.message()])))
     import_root = find_import_root(root, files, may_be_package=not from_git)
     return FetchedProject(name or "project", root, files, import_root, warnings)
 
@@ -150,27 +154,120 @@ def _no_files_message(where: str) -> str:
     )
 
 
+def _is_in_own_clone(root: Path) -> bool:
+    """Is this (a folder in) the clone of an earlier import? A recording reads that folder again and must
+    find the same files. Told by the `project.json` the import wrote beside its `src/`."""
+    for folder in (root, *root.parents):
+        if folder.name != "src":
+            continue
+        try:
+            info = json.loads((folder.parent / "project.json").read_bytes())
+            if "python_path" in info and Path(info["root"]).is_relative_to(folder):
+                return True
+        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+            continue
+    return False
+
+
+@dataclass
+class _LeftOut:
+    """What `.gitignore` files kept out of an import."""
+
+    files: int = 0  # ignored source files in folders that are not ignored
+    folders: list[tuple[int, int, str]] = field(default_factory=list)  # (source files, folders, path)
+
+    def add_folder(self, root: Path, rel: str, skip: frozenset[str], include_tests: bool) -> None:
+        """Look at the names directly inside an ignored folder, and no deeper."""
+        try:
+            with os.scandir(root / rel) as entries:
+                found = [(e.name, e.is_dir(follow_symlinks=False), e.is_file(follow_symlinks=False)) for e in entries]
+        except OSError:
+            return
+        sources = sum(is_file and _is_wanted(f"{rel}/{name}", include_tests) for name, _, is_file in found)
+        inner = sum(is_dir and name not in skip for name, is_dir, _ in found)
+        if sources or inner:
+            self.folders.append((sources, inner, rel))
+
+    def message(self) -> str:
+        """One or more sentences for the user. "" if nothing that matters was left out."""
+        counts = []
+        if self.folders:
+            counts.append(_count(len(self.folders), "folder"))
+        if self.files:
+            counts.append(_count(self.files, "source file"))
+        if not counts:
+            return ""
+        text = f"Left out because the project's .gitignore ignores them: {' and '.join(counts)}."
+        if self.folders:
+            biggest = sorted(self.folders, key=lambda f: (-f[0], -f[1], f[2]))
+            named = [_describe_folder(*folder) for folder in biggest[:MAX_NAMED_FOLDERS]]
+            more = len(biggest) - len(named)
+            named += [f"and {more} more"] if more else []
+            text += (
+                f" Folders: {', '.join(named)}. Only the top level of these folders was looked at, so they may "
+                "hold more. To read one of them, import that folder by itself."
+            )
+        return text
+
+
+def _count(number: int, word: str) -> str:
+    return f"{number} {word}{'' if number == 1 else 's'}"
+
+
+def _describe_folder(sources: int, inner: int, rel: str) -> str:
+    holds = [_count(n, word) for n, word in ((sources, "source file"), (inner, "folder")) if n]
+    return f"{rel}/ ({' and '.join(holds)} inside)"
+
+
+def _is_wanted(rel: str, include_tests: bool) -> bool:
+    """Does an adapter read this file, and is it no test file (unless those are asked for)?"""
+    adapter = languages.adapter_for(rel.rpartition("/")[2])
+    return adapter is not None and (include_tests or not adapter.is_test_file(rel))
+
+
 def list_source_files(root: Path, include_tests: bool = False) -> tuple[list[str], list[ImportNote]]:
     """All files some language adapter reads, within the size limits. Symlinks are not followed.
 
+    What the project's own `.gitignore` files ignore is left out, with one warning for all of it.
     An adapter's `skip_file` reason becomes a warning; test files and folders are skipped
     silently unless `include_tests`.
     """
+    files, warnings, _ = _list_files(root, include_tests, use_gitignore=True)
+    return files, warnings
+
+
+def _list_files(root: Path, include_tests: bool, use_gitignore: bool) -> tuple[list[str], list[ImportNote], _LeftOut]:
+    """`list_source_files`, and what `.gitignore` files left out."""
     adapters = languages.adapters()
     skip = SKIP_DIRS.union(*(a.skip_dirs for a in adapters))
     if not include_tests:
         skip = skip.union(*(a.test_dirs for a in adapters))
+    ignore = GitIgnore(root)
+    left_out = _LeftOut()
     files: list[str] = []
     warnings: list[ImportNote] = []
     total = 0
     for folder, dirs, names in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in skip)
+        inside = Path(folder).relative_to(root).as_posix()
+        prefix = "" if inside == "." else f"{inside}/"
+        if use_gitignore:
+            ignore.enter(prefix.removesuffix("/"))
+        keep = []
+        for name in sorted(d for d in dirs if d not in skip):
+            if ignore.ignores(prefix + name, is_dir=True) and not (Path(folder) / name).is_symlink():
+                left_out.add_folder(root, prefix + name, skip, include_tests)
+            else:
+                keep.append(name)
+        dirs[:] = keep
         for name in sorted(names):
             adapter = languages.adapter_for(name)
             if adapter is None:
                 continue
             path = Path(folder) / name
-            rel = path.relative_to(root).as_posix()
+            rel = prefix + name
+            if ignore.ignores(rel, is_dir=False):
+                left_out.files += _is_wanted(rel, include_tests)
+                continue
             if path.is_symlink() or not path.is_file():
                 warnings.append(ImportNote(code="file_skipped", file=rel, message="Skipped: not a regular file."))
                 continue
@@ -183,7 +280,12 @@ def list_source_files(root: Path, include_tests: bool = False) -> tuple[list[str
             files.append(rel)
             total += path.stat().st_size
             _check_limits(len(files), total)
-    return sorted(files), warnings
+    for rel, reason in ignore.unread:
+        message = f"This .gitignore was not read, because {reason}. Files it ignores may be in the import."
+        warnings.append(ImportNote(code="file_skipped", file=rel, message=message))
+    if left_out.message():
+        warnings.append(ImportNote(code="file_skipped", message=left_out.message()))
+    return sorted(files), warnings, left_out
 
 
 def list_python_files(root: Path, include_tests: bool = False) -> tuple[list[str], list[ImportNote]]:
