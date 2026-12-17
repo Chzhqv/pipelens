@@ -14,17 +14,18 @@ export const withEdit = (edits: Edit[], edit: Edit): Edit[] => [
 
 export function useEdit(graph: Graph) {
   const edit = useWorkspace((s) => s.edit)
-  const [busy, setBusy] = useState(false)
+  const busy = useWorkspace((s) => s.saving)
   const [failed, setFailed] = useState(false)
-  const save = async (edits: Edit[]) => {
-    setBusy(true)
+  /** Resolves true when the change was saved. */
+  const save = async (edits: Edit[]): Promise<boolean> => {
     setFailed(false)
     try {
       await edit(edits)
+      return true
     } catch {
       setFailed(true)
+      return false
     }
-    setBusy(false)
   }
   return { save, busy, failed, edits: graph.raw.architecture.edits }
 }

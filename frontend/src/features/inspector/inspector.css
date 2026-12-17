@@ -57,6 +57,7 @@
   padding-top: 4px;
   color: var(--text-2);
   font-size: var(--size-m);
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .inspector-section {

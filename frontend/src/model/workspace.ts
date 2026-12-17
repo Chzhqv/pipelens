@@ -20,6 +20,8 @@ interface Workspace {
   target: Target
   view: View
   history: Target[]
+  /** A change to the parts is on its way. The next one waits: it is made from the answer to this one. */
+  saving: boolean
   open: (importId: string) => Promise<void>
   close: () => void
   look: (target: Target) => void
@@ -42,6 +44,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   ...CLOSED,
   history: [],
   view: 'map',
+  saving: false,
 
   open: async (importId) => {
     set({ ...CLOSED, history: [], importId, status: 'loading' })
@@ -67,11 +70,17 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   },
   show: (view) => set({ view }),
   edit: async (edits) => {
-    const { importId, graph: before, target } = get()
-    if (!importId || !before) return
-    await putEdits(importId, edits)
-    const graph = buildGraph(await getGraph(importId))
-    const layout = await layoutOf(graph)
-    if (get().importId === importId) set({ graph, layout, history: [], target: findTarget(graph, nameTarget(before, target)) })
+    const { importId, saving } = get()
+    if (!importId || saving) return
+    set({ saving: true })
+    try {
+      await putEdits(importId, edits)
+      const graph = buildGraph(await getGraph(importId))
+      const layout = await layoutOf(graph)
+      const { importId: open, graph: before, target } = get() // the person may have gone elsewhere meanwhile
+      if (open === importId && before) set({ graph, layout, history: [], target: findTarget(graph, nameTarget(before, target)) })
+    } finally {
+      set({ saving: false })
+    }
   },
 }))

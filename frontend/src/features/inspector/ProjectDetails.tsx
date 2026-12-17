@@ -16,7 +16,7 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
       <header className="inspector-head">
         <h2>{graph.project}</h2>
         <p>{plural(graph.parts.filter((p) => p.kind === 'code').length, 'part')}, {plural(coverage.files, 'file')}, {plural(coverage.functions, 'function')}</p>
-        <p className="inspector-text">{Math.round((known / Math.max(1, coverage.calls)) * 100)}% of the {coverage.calls.toLocaleString('en')} calls are understood. The other {coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.</p>
+        <p className="inspector-text">{coverage.calls === 0 ? 'No calls were found in this code.' : <>{Math.round((known / Math.max(1, coverage.calls)) * 100)}% of the {coverage.calls.toLocaleString('en')} calls are understood. The other {coverage.calls_untraced.toLocaleString('en')} could not be traced by reading the code.</>}</p>
       </header>
       <EditedParts graph={graph} />
       {entries.length > 0 && (
@@ -24,9 +24,11 @@ export function ProjectDetails({ graph }: { graph: Graph }) {
           <ShortList items={entries}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={graph.files[graph.functions[f].file].path} />}</ShortList>
         </Section>
       )}
-      <Section title="What most code goes through">
-        <ShortList items={hubs}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'link')} />}</ShortList>
-      </Section>
+      {hubs.length > 0 && (
+        <Section title="What most code goes through">
+          <ShortList items={hubs}>{(f) => <FunctionRow key={f} graph={graph} index={f} detail={plural(graph.degree[f], 'link')} />}</ShortList>
+        </Section>
+      )}
       {externals.length > 0 && (
         <Section title="What it talks to">
           <ul className="inspector-list">

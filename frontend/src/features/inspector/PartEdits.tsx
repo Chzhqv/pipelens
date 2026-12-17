@@ -15,13 +15,17 @@ export function PartEdits({ graph, index }: { graph: Graph; index: number }) {
     let next = edits
     if (name.trim() && name.trim() !== part.name) next = withEdit(next, { op: 'rename', part: part.key, name: name.trim() })
     if (summary.trim() !== part.summary) next = withEdit(next, { op: 'summary', part: part.key, summary: summary.trim() })
-    if (next !== edits) await save(next)
-    setOpen(false)
+    if (next === edits || (await save(next))) setOpen(false)
+  }
+  const start = () => {
+    setName(part.name)
+    setSummary(part.summary)
+    setOpen(true)
   }
   if (!open) {
     return (
       <div className="inspector-acts">
-        <Button look="solid" onClick={() => setOpen(true)}>Rename or describe</Button>
+        <Button look="solid" onClick={start}>Rename or describe</Button>
         <Button disabled={busy} onClick={() => void save([...edits, { op: 'hide', part: part.key }])}>Hide</Button>
         {failed && <span role="alert">The change was not saved.</span>}
       </div>
@@ -32,6 +36,7 @@ export function PartEdits({ graph, index }: { graph: Graph; index: number }) {
       <label>Name<input className="field" autoFocus value={name} maxLength={80} onChange={(event) => setName(event.target.value)} /></label>
       <label>Description<textarea className="field" rows={3} value={summary} maxLength={400} onChange={(event) => setSummary(event.target.value)} /></label>
       <div><Button look="main" type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save'}</Button><Button onClick={() => setOpen(false)}>Cancel</Button></div>
+      {failed && <span role="alert">The change was not saved.</span>}
     </form>
   )
 }
@@ -61,7 +66,7 @@ export function EditedParts({ graph }: { graph: Graph }) {
       {hidden.map((part) => (
         <Button key={part.key} look="solid" disabled={busy} onClick={() => void save(edits.filter((e) => !(e.op === 'hide' && e.part === part.key)))}>Show {part.name} again</Button>
       ))}
-      <Button disabled={busy} onClick={() => void save([])}>Undo all {edits.length} changes</Button>
+      <Button disabled={busy} onClick={() => void save([])}>{edits.length === 1 ? 'Undo the change' : `Undo all ${edits.length} changes`}</Button>
       {failed && <span role="alert">The change was not saved.</span>}
     </div>
   )
