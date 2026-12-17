@@ -13,6 +13,7 @@ from typing import Any
 
 from pipelens.flow.schema import SCHEMA_VERSION, Flow
 from pipelens.flow.validate import FlowError
+from pipelens.architecture.graph import ProjectGraph
 from pipelens.architecture.models import Architecture
 from pipelens.importer.tour import Tour, TourStart
 from pipelens.recording.format import MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording
@@ -76,8 +77,14 @@ def build_schemas() -> dict[str, str]:
     architecture["$id"] = "https://pipelens.local/schema/architecture.json"
     architecture["title"] = "Architecture"
 
+    graph = ProjectGraph.model_json_schema()
+    graph["$defs"] = dict(sorted(graph["$defs"].items()))
+    graph["$id"] = "https://pipelens.local/schema/project-graph.json"
+    graph["title"] = "ProjectGraph"
+
     return {
         "architecture.schema.json": _dump(architecture),
+        "project-graph.schema.json": _dump(graph),
         "flow.schema.json": _dump(flow),
         "run-events.schema.json": _dump(events),
         "flow-error.schema.json": _dump(errors),

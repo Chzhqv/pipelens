@@ -1044,3 +1044,88 @@ export interface UnmatchedEdit {
   edit: RenameEdit | SummaryEdit | MoveEdit | MergeEdit | HideEdit;
   reason: string;
 }
+
+export interface ProjectGraph {
+  import_id: string;
+  project: string;
+  source: string;
+  architecture: Architecture;
+  files: GraphFile[];
+  /**
+   * In source order: by file, then as written.
+   */
+  functions: GraphFunction[];
+  calls: GraphCalls;
+  externals: GraphExternal[];
+}
+export interface GraphFile {
+  path: string;
+  /**
+   * Index into architecture.parts; -1 when the file's part is hidden.
+   */
+  part: number;
+  language: string;
+}
+export interface GraphFunction {
+  id: string;
+  /**
+   * The qualified name, e.g. 'ChatService.send'.
+   */
+  name: string;
+  /**
+   * Index into files.
+   */
+  file: number;
+  line: number;
+  end_line: number;
+  /**
+   * 'module': the top-level code of a file.
+   */
+  kind: "function" | "method" | "module";
+  /**
+   * The flow map shows it.
+   */
+  on_map: boolean;
+  /**
+   * The map starts from it.
+   */
+  entry: boolean;
+  /**
+   * First line of the docstring; empty without one.
+   */
+  doc: string;
+}
+/**
+ * Every call edge, as columns of the same length: call n is the n-th item of each.
+ */
+export interface GraphCalls {
+  /**
+   * Index into functions.
+   */
+  caller: number[];
+  /**
+   * Index into functions.
+   */
+  callee: number[];
+  /**
+   * Line of the call, in the caller's file.
+   */
+  line: number[];
+  /**
+   * 0 exact, 1 likely, 2 unknown.
+   */
+  confidence: number[];
+}
+/**
+ * One LLM or HTTP call.
+ */
+export interface GraphExternal {
+  /**
+   * Index into functions: where the call is written.
+   */
+  function: number;
+  kind: "llm_call" | "http_call";
+  library: string;
+  api: string;
+  line: number;
+}
