@@ -892,3 +892,155 @@ export interface RecordedTour {
    */
   cut: string | null;
 }
+
+export interface Architecture {
+  project: string;
+  parts: Part[];
+  links: Link[];
+  externals: External[];
+  coverage: Coverage;
+  /**
+   * Parts the person hid; they and their links are left out above.
+   */
+  hidden_parts: PartRef[];
+  /**
+   * The stored edits, in the order they are applied.
+   */
+  edits: (RenameEdit | SummaryEdit | MoveEdit | MergeEdit | HideEdit)[];
+  /**
+   * Edits that matched nothing in this import; kept, not applied.
+   */
+  edits_unmatched: UnmatchedEdit[];
+}
+export interface Part {
+  /**
+   * Stable name of the part, made from a folder: 'dir:src/board', 'tests', 'human:core'.
+   */
+  key: string;
+  name: string;
+  summary: string;
+  kind: "code" | "tests" | "tooling";
+  origin: "folder" | "ai" | "human";
+  files: string[];
+  counts: PartCounts;
+}
+export interface PartCounts {
+  files: number;
+  functions: number;
+  classes: number;
+  /**
+   * Functions of this part that the map (the flow) shows.
+   */
+  on_map: number;
+  /**
+   * LLM and HTTP calls written in this part.
+   */
+  external_calls: number;
+}
+export interface Link {
+  source: string;
+  target: string;
+  calls: number;
+  imports: number;
+  /**
+   * The weakest confidence among the calls; imports are exact.
+   */
+  confidence: "exact" | "likely" | "unknown";
+  origin?: "parsed" | "ai";
+  /**
+   * Up to 5 pieces: calls first, at most 3, then imports.
+   */
+  evidence: Evidence[];
+}
+/**
+ * One place in the code a person can open to see why two parts are linked.
+ */
+export interface Evidence {
+  kind: "call" | "import";
+  /**
+   * A call: the id of the calling function. An import: the importing file.
+   */
+  caller: string;
+  /**
+   * A call: the id of the function called. An import: the imported file.
+   */
+  callee: string;
+  /**
+   * The file the call or import is written in.
+   */
+  file: string;
+  line: number;
+  /**
+   * The call or import as written.
+   */
+  text: string;
+}
+export interface External {
+  library: string;
+  kind: "llm_call" | "http_call";
+  count: number;
+  /**
+   * Keys of the parts that make these calls.
+   */
+  parts: string[];
+}
+/**
+ * How much of the project the parts and links cover.
+ *
+ * The three call counts add up to `calls`. `calls_outside`: parsing named the callee as a package, a global or a
+ * local helper, so no arrow is right. `calls_untraced`: parsing cannot tell what is called (also a dotted name that
+ * is no project function: today's data does not always tell a package from a method it missed).
+ */
+export interface Coverage {
+  functions: number;
+  functions_on_map: number;
+  files: number;
+  calls: number;
+  calls_linked: number;
+  calls_outside: number;
+  calls_untraced: number;
+}
+export interface PartRef {
+  key: string;
+  name: string;
+}
+export interface RenameEdit {
+  op: "rename";
+  part: string;
+  name: string;
+}
+export interface SummaryEdit {
+  op: "summary";
+  part: string;
+  summary: string;
+}
+/**
+ * Move a file, or every file under a folder, into an existing part (`to`) or a new part of the person's (`to_new`).
+ */
+export interface MoveEdit {
+  op: "move";
+  path: string;
+  to?: string | null;
+  to_new?: string | null;
+}
+export interface MergeEdit {
+  op: "merge";
+  /**
+   * @minItems 2
+   * @maxItems 50
+   */
+  parts: [string, string, ...string[]];
+  into: string;
+}
+export interface HideEdit {
+  op: "hide";
+  part: string;
+}
+export interface UnmatchedEdit {
+  /**
+   * Position in the list of edits, from 0.
+   */
+  index: number;
+  edit: RenameEdit | SummaryEdit | MoveEdit | MergeEdit | HideEdit;
+  reason: string;
+}

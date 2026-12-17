@@ -12,14 +12,35 @@ Confidence of an edge:
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 
 from pipelens.importer import languages
-from pipelens.importer.facts import CallEdge, CallSite, Confidence, FactGraph, FunctionFact, Root
+from pipelens.importer.facts import (
+    CallEdge,
+    CallSite,
+    Confidence,
+    FactGraph,
+    FileImport,
+    FunctionFact,
+    ProjectFacts,
+    Root,
+)
 from pipelens.importer.languages.base import ParsedProject
 
 
-def build_fact_graph(parsed: ParsedProject) -> FactGraph:
-    """Turn all parsed facts into the graph of what the project can reach."""
+@dataclass
+class Analysis:
+    """The call graph of the whole project and what the entry points reach."""
+
+    index: "FunctionIndex"
+    edges: list[CallEdge]
+    roots: dict[str, list[str]]
+    no_entry_points: bool
+    keep: set[str]
+
+
+def analyse(parsed: ParsedProject) -> Analysis:
+    """Edges, entry points and the set of reachable functions. Shared by the map and the whole-project facts."""
     index = FunctionIndex(parsed)
     edges = _build_edges(parsed, index)
     roots = _find_entry_points(parsed, index)
@@ -27,7 +48,13 @@ def build_fact_graph(parsed: ParsedProject) -> FactGraph:
     if no_entry_points:
         roots = {f.id: ["public function"] for f in parsed.functions if _is_public(f)}
     _add_script_roots(parsed, roots)
-    keep = _reachable(set(roots), edges)
+    return Analysis(index, edges, roots, no_entry_points, _reachable(set(roots), edges))
+
+
+def build_fact_graph(parsed: ParsedProject) -> FactGraph:
+    """Turn all parsed facts into the graph of what the project can reach."""
+    found = analyse(parsed)
+    edges, roots, no_entry_points, keep = found.edges, found.roots, found.no_entry_points, found.keep
 
     functions = [f for f in parsed.functions if f.id in keep]
     return FactGraph(
@@ -39,6 +66,27 @@ def build_fact_graph(parsed: ParsedProject) -> FactGraph:
         edges=[e for e in edges if e.caller in keep],
         roots=[Root(function=f.id, reasons=roots[f.id]) for f in functions if f.id in roots],
         no_entry_points=no_entry_points,
+        warnings=parsed.warnings,
+    )
+
+
+def build_project_facts(
+    parsed: ParsedProject, files: list[str], file_imports: list[FileImport], found: Analysis | None = None
+) -> ProjectFacts:
+    """All parsed facts of the project, with which functions the map reaches and how their calls were linked."""
+    found = found or analyse(parsed)
+    return ProjectFacts(
+        project=parsed.name,
+        files=sorted(files),
+        modules=parsed.modules,
+        classes=parsed.classes,
+        functions=parsed.functions,
+        external_calls=parsed.external_calls,
+        edges=found.edges,
+        roots=[Root(function=f.id, reasons=found.roots[f.id]) for f in parsed.functions if f.id in found.roots],
+        reachable=[f.id for f in parsed.functions if f.id in found.keep],
+        file_imports=sorted(file_imports, key=lambda i: (i.file, i.line, i.target, i.text)),
+        no_entry_points=found.no_entry_points,
         warnings=parsed.warnings,
     )
 

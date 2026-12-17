@@ -6,10 +6,11 @@ import tokenize
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from pipelens.importer.facts import FunctionFact
+from pipelens.importer.facts import FileImport, FunctionFact
 from pipelens.importer.languages.base import BaseAdapter, Manifests, ParsedProject
 from pipelens.importer.languages.python import entry
 from pipelens.importer.languages.python.detect import TABLE
+from pipelens.importer.languages.python.imports import python_file_imports
 from pipelens.importer.languages.python.parse import parse_python_file, read_scripts
 
 if TYPE_CHECKING:
@@ -38,6 +39,9 @@ class PythonAdapter(BaseAdapter):
 
     def is_public(self, function: FunctionFact) -> bool:
         return entry.is_public(function)
+
+    def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
+        return python_file_imports(project, [f for f in project.files if is_python(f)])
 
     def read_text(self, path: Path) -> str:
         """Numbered the same way `ast` numbers lines; respects a '# coding:' line."""

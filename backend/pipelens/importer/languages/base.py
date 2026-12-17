@@ -34,6 +34,8 @@ What to set and implement (the rest is shared and needs no change):
 `entry_points(manifests, out, index)`  {function id: [reasons]} for this language's
                        functions only. `index.resolve(dotted, via)` and
                        `index.resolve_site(site)` find function ids.
+`file_imports(project, manifests, out)`  Optional: `FileImport(file, target, line)` for each project
+                       file this language's files import. Default: none known.
 `is_public(function)`  For the "no entry points" fallback: may an outside caller use it?
 `llm_http`             The adapter's `CallTable` of LLM and HTTP client patterns;
                        `match_dotted(llm_http, dotted)` matches a resolved callee name.
@@ -58,7 +60,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from pipelens.importer.facts import CallKind, CallSite, ClassFact, ExternalCall, FunctionFact, ImportNote, ModuleFact
+from pipelens.importer.facts import (
+    CallKind,
+    CallSite,
+    ClassFact,
+    ExternalCall,
+    FileImport,
+    FunctionFact,
+    ImportNote,
+    ModuleFact,
+)
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
@@ -167,6 +178,8 @@ class LanguageAdapter(Protocol):
 
     def is_public(self, function: FunctionFact) -> bool: ...
 
+    def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]: ...
+
     def read_text(self, path: Path) -> str: ...
 
 
@@ -203,6 +216,10 @@ class BaseAdapter:
 
     def is_public(self, function: FunctionFact) -> bool:
         return function.kind != "module"
+
+    def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
+        """Which project file each file imports, with the line. Default: none known."""
+        return []
 
     def read_text(self, path: Path) -> str:
         return path.read_text(encoding="utf-8", errors="replace")

@@ -141,3 +141,36 @@ class FactGraph(BaseModel):
     def to_json(self) -> str:
         """Same input, same bytes: lists keep source order and dicts are sorted when built."""
         return self.model_dump_json(indent=2) + "\n"
+
+
+class FileImport(BaseModel):
+    """`file` imports the project file `target`, written on `line` of `file`."""
+
+    file: str
+    target: str
+    line: int
+    text: str = Field(default="", description="The import as written, e.g. './bot.js'.")
+
+
+class ProjectFacts(BaseModel):
+    """Everything parsed in the whole project, not only what the map reaches.
+
+    `FactGraph` stays the pruned view the map is built from. Same input, same bytes: every list has a fixed order
+    (source order, files sorted) and nothing here holds a time or an absolute path.
+    """
+
+    project: str
+    files: list[str] = Field(description="Every source file that was parsed, sorted.")
+    modules: list[ModuleFact]
+    classes: list[ClassFact]
+    functions: list[FunctionFact] = Field(description="Every function with all its call sites, also the ones that were not traced.")
+    external_calls: list[ExternalCall]
+    edges: list[CallEdge] = Field(description="Every call edge, also from functions the map does not reach.")
+    roots: list[Root]
+    reachable: list[str] = Field(description="Ids of the functions on the map, in source order.")
+    file_imports: list[FileImport]
+    no_entry_points: bool = False
+    warnings: list[ImportNote] = Field(default_factory=list)
+
+    def to_json(self) -> str:
+        return self.model_dump_json(indent=2) + "\n"

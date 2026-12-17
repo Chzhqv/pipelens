@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from pipelens.flow.schema import Flow
-from pipelens.importer.facts import FactGraph
+from pipelens.importer.facts import FactGraph, ProjectFacts
 
 ImportStatus = Literal["pending", "parsing", "naming", "done", "failed"]
 
@@ -51,6 +51,13 @@ class ImportRepo:
     def __init__(self, db_path: Path):
         self.db_path = db_path
         self._run(SCHEMA)
+        self._add_missing_columns()
+
+    def _add_missing_columns(self) -> None:
+        """Databases from before the whole-project facts lack their column; it stays empty for those imports."""
+        columns = {row["name"] for row in self._run("PRAGMA table_info(imports)")}
+        if "project_facts" not in columns:
+            self._run("ALTER TABLE imports ADD COLUMN project_facts TEXT")
 
     def create(self, record: ImportRecord) -> None:
         self._run(
@@ -68,15 +75,23 @@ class ImportRepo:
     def set_status(self, import_id: str, status: ImportStatus) -> None:
         self._run("UPDATE imports SET status = ? WHERE id = ?", status, import_id)
 
-    def finish(self, import_id: str, flow: Flow, graph: FactGraph, warnings: list[str]) -> None:
-        """Store the result. The facts are kept for 'Make runnable'."""
+    def finish(
+        self,
+        import_id: str,
+        flow: Flow,
+        graph: FactGraph,
+        warnings: list[str],
+        project_facts: ProjectFacts | None = None,
+    ) -> None:
+        """Store the result. The facts are kept for 'Make runnable'; the whole-project facts for the architecture."""
         self._run(
-            "UPDATE imports SET status = 'done', flow = ?, facts = ?, warnings = ?, no_entry_points = ?"
-            " WHERE id = ?",
+            "UPDATE imports SET status = 'done', flow = ?, facts = ?, warnings = ?, no_entry_points = ?,"
+            " project_facts = ? WHERE id = ?",
             flow.model_dump_json(),
             graph.model_dump_json(),
             json.dumps(warnings),
             int(graph.no_entry_points),
+            project_facts.model_dump_json() if project_facts is not None else None,
             import_id,
         )
 
@@ -104,6 +119,13 @@ class ImportRepo:
         if not rows or rows[0]["facts"] is None:
             return None
         return FactGraph.model_validate_json(rows[0]["facts"])
+
+    def get_project_facts(self, import_id: str) -> ProjectFacts | None:
+        """The facts of the whole project, or None for an import made before they were stored."""
+        rows = self._run("SELECT project_facts FROM imports WHERE id = ?", import_id)
+        if not rows or rows[0]["project_facts"] is None:
+            return None
+        return ProjectFacts.model_validate_json(rows[0]["project_facts"])
 
     def _run(self, sql: str, *values: object) -> list[sqlite3.Row]:
         """One statement on its own short-lived connection (safe across threads)."""

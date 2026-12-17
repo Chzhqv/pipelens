@@ -11,10 +11,11 @@ from pathlib import Path
 from pipelens.flow.schema import Flow
 from pipelens.flow.validate import validate_flow
 from pipelens.importer import languages
-from pipelens.importer.facts import FactGraph, ImportNote
+from pipelens.importer.facts import FactGraph, FileImport, ImportNote, ProjectFacts
 from pipelens.importer.fetch import FetchedProject, fetch_project, write_project_file
-from pipelens.importer.graph import build_fact_graph
+from pipelens.importer.graph import analyse, build_fact_graph, build_project_facts
 from pipelens.importer.name import LlmComplete, name_steps
+from pipelens.importer.languages.base import ParsedProject
 from pipelens.importer.parse import parse_project
 from pipelens.importer.to_flow import to_flow
 
@@ -35,6 +36,7 @@ class ImportResult:
     graph: FactGraph
     flow: Flow
     warnings: list[ImportNote]
+    project_facts: ProjectFacts | None = None
 
 
 def new_import_id() -> str:
@@ -49,9 +51,33 @@ def collect_facts(
     after_fetch: Callable[[FetchedProject], None] = lambda project: None,
 ) -> tuple[FetchedProject, FactGraph]:
     """Steps 1-6: fetch the project and parse it into a FactGraph. Runs no project code."""
+    project, graph, _ = collect_all(source, imports_dir, import_id, include_tests, after_fetch)
+    return project, graph
+
+
+def collect_all(
+    source: str,
+    imports_dir: Path,
+    import_id: str,
+    include_tests: bool = False,
+    after_fetch: Callable[[FetchedProject], None] = lambda project: None,
+) -> tuple[FetchedProject, FactGraph, ProjectFacts]:
+    """Like `collect_facts`, and also the facts of the whole project (not only what the map reaches)."""
     project = fetch_project(source, imports_dir, import_id, include_tests)
     after_fetch(project)
-    return project, build_fact_graph(parse_project(project))
+    parsed = parse_project(project)
+    found = analyse(parsed)
+    facts = build_project_facts(parsed, project.files, _file_imports(project, parsed), found)
+    return project, build_fact_graph(parsed), facts
+
+
+def _file_imports(project: FetchedProject, parsed: ParsedProject) -> list[FileImport]:
+    """What each language adapter knows about which project file imports which."""
+    found: list[FileImport] = []
+    for adapter in languages.adapters():
+        if adapter.name in parsed.manifests:
+            found += adapter.file_imports(project, parsed.manifests[adapter.name], parsed)
+    return found
 
 
 async def import_project(
@@ -76,8 +102,8 @@ async def import_project(
 
     on_status("parsing")
     # Cloning and parsing block, so they run in a thread to keep the server responsive.
-    project, graph = await asyncio.to_thread(
-        collect_facts, source, imports_dir, import_id, include_tests, save_location
+    project, graph, facts = await asyncio.to_thread(
+        collect_all, source, imports_dir, import_id, include_tests, save_location
     )
     on_status("naming")
     source_root = project.root if include_snippets else None
@@ -91,4 +117,4 @@ async def import_project(
         count, word = len(project.files), _files_word(project.files)
         message = f"Nothing to show: no functions or API calls were found in {count} {word} file(s)."
         warnings.append(ImportNote(code="empty", message=message))
-    return ImportResult(graph=graph, flow=flow, warnings=warnings)
+    return ImportResult(graph=graph, flow=flow, warnings=warnings, project_facts=facts)

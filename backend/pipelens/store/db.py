@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at  REAL NOT NULL,
     finished_at REAL
 );
+CREATE TABLE IF NOT EXISTS architecture_edits (
+    project     TEXT PRIMARY KEY,   -- the project's source, normalised (see architecture/edits.py)
+    edits       TEXT NOT NULL,
+    updated_at  REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS run_events (
     run_id      TEXT NOT NULL,
     seq         INTEGER NOT NULL,
@@ -111,6 +116,26 @@ class Store:
         with self._db() as db:
             cursor = db.execute("DELETE FROM flows WHERE id = ?", (flow_id,))
         return cursor.rowcount == 1
+
+    # ----------------------------------------------------------------- architecture edits
+
+    def get_architecture_edits(self, project: str) -> list[dict[str, Any]]:
+        """The stored edits of a project, in the order they are applied (empty if there are none)."""
+        with self._db() as db:
+            row = db.execute("SELECT edits FROM architecture_edits WHERE project = ?", (project,)).fetchone()
+        return json.loads(row["edits"]) if row else []
+
+    def set_architecture_edits(self, project: str, edits: list[dict[str, Any]]) -> None:
+        """Replace the edits of a project. An empty list removes them."""
+        with self._db() as db:
+            if not edits:
+                db.execute("DELETE FROM architecture_edits WHERE project = ?", (project,))
+                return
+            db.execute(
+                "INSERT INTO architecture_edits (project, edits, updated_at) VALUES (?, ?, ?)"
+                " ON CONFLICT(project) DO UPDATE SET edits = excluded.edits, updated_at = excluded.updated_at",
+                (project, json.dumps(edits), time.time()),
+            )
 
     # ----------------------------------------------------------------- runs
 
