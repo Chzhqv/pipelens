@@ -205,9 +205,15 @@
   width: var(--beside);
   max-width: none;
 }
+/* Narrow: the code stands below the drawing, in 48% of the height. Only what runs now, and never higher than that. */
 @container (max-width: 759px) {
   .is-beside .window.is-chain {
     width: calc(100cqw - 48px);
+    max-height: calc(48cqh - 16px);
+    overflow-y: auto;
+  }
+  .is-beside .window-frame.is-old {
+    display: none;
   }
 }
 

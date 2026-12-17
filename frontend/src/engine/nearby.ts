@@ -20,6 +20,7 @@ export class Nearby {
     this.data = data
     this.open = new Float32Array(data.balls.length)
     this.shells = new Shells(data.groups.map((group) => ({ ...group, tint: data.balls[group.ball].tint })), uniforms, 7)
+    this.shells.mesh.visible = false
   }
 
   update(view: SceneView, seen: (ball: number) => number) {
@@ -31,6 +32,8 @@ export class Nearby {
       changed ||= Math.abs(open - this.open[ball]) > 0.004
       this.open[ball] = open
     })
-    if (changed) this.data.groups.forEach((group, i) => this.shells.set(i, this.open[group.ball] * STRENGTH, 0))
+    if (!changed) return
+    this.data.groups.forEach((group, i) => this.shells.set(i, this.open[group.ball] * STRENGTH, 0))
+    this.shells.mesh.visible = this.open.some((open) => open > 0) // mostly no ball is open: then nothing is drawn
   }
 }

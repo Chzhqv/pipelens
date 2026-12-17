@@ -128,6 +128,13 @@ describe('importing', () => {
     expect(seen).toEqual(['naming', 'naming'])
     expect(store().doc.id).toBe(before)
   })
+
+  it('opens nothing when it is cancelled while the map is laid out', async () => {
+    const abort = new AbortController()
+    const before = store().doc.id
+    await runImport({ path: '/p', include_snippets: false }, { onStatus: () => abort.abort(), signal: abort.signal, pollMs: 1 })
+    expect(store().doc.id).toBe(before)
+  })
 })
 
 describe('a map', () => {

@@ -37,6 +37,8 @@ const ANGLES = 24
 /** How far from the spot, in half sizes of it: partly over its rim, beside it, and farther out. */
 const REACH = [0.8, 1.08, 1.5, 2.1, 3]
 const PASSES = 3
+/** What each pixel over another window or a button costs. Far more than any other reason. */
+const OVERLAP = 60
 /** More than this share of a ball under a window is too much. */
 const HIDES = 0.25
 const STACK_GAP = 14
@@ -75,17 +77,16 @@ export function placeWindows(wanted: Wanted[], room: Room): Place[] {
   const inner = room.boxes.map((box) => ({ rect: core(box.spot), weight: box.weight }))
   const options = wanted.map((one) => placesFor(one, room))
   const chosen: Array<Rect | null> = wanted.map(() => null)
-  const blocked = (rect: Rect, self: number) => {
+  const overTaken = (rect: Rect) => room.taken.reduce((area, other) => area + shared(rect, other, GAP), 0)
+  const overWindows = (rect: Rect, self: number) => {
     let area = 0
-    for (const other of room.taken) area += shared(rect, other, GAP)
-    chosen.forEach((other, i) => {
-      if (other && i !== self) area += shared(rect, other, GAP)
-    })
+    for (let i = 0; i < chosen.length; i++) if (i !== self && chosen[i]) area += shared(rect, chosen[i]!, GAP)
     return area
   }
-  const cost = (rect: Rect, self: number) => {
+  /** What a place costs wherever the other windows are: worked out once, the passes only add the windows. */
+  const ownCost = (rect: Rect, self: number) => {
     const { spot, was } = wanted[self]
-    let sum = blocked(rect, self) * 60
+    let sum = overTaken(rect) * OVERLAP
     for (const { rect: box, weight } of inner) sum += shared(rect, box) * weight
     const [dx, dy] = [rect.x + rect.width / 2 - spot.x, rect.y + rect.height / 2 - spot.y]
     const length = Math.max(1, Math.hypot(dx, dy))
@@ -97,19 +98,21 @@ export function placeWindows(wanted: Wanted[], room: Room): Place[] {
     if (was) sum += Math.min(9000, Math.hypot(rect.x - spot.x - was.x, rect.y - spot.y - was.y) * 45)
     return sum
   }
+  const own = options.map((places, i) => places.map((rect) => ownCost(rect, i)))
   for (let pass = 0; pass < PASSES; pass++) {
     wanted.forEach((_, i) => {
       let best = Infinity
-      for (const rect of options[i]) {
-        const sum = cost(rect, i)
-        if (sum >= best) continue
+      options[i].forEach((rect, o) => {
+        if (own[i][o] >= best) return
+        const sum = own[i][o] + overWindows(rect, i) * OVERLAP
+        if (sum >= best) return
         best = sum
         chosen[i] = rect
-      }
+      })
     })
   }
   const hides = (rect: Rect) => inner.some(({ rect: box, weight }) => weight === 1 && shared(rect, box) > box.width * box.height * HIDES)
-  return chosen.map((rect, i) => ({ x: rect!.x, y: rect!.y, crowded: blocked(rect!, i) > 0, hides: hides(rect!) }))
+  return chosen.map((rect, i) => ({ x: rect!.x, y: rect!.y, crowded: overTaken(rect!) + overWindows(rect!, i) > 0, hides: hides(rect!) }))
 }
 
 /** In a place of their own: one below the other, in the order of the calls. */

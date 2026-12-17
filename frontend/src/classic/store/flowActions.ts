@@ -32,8 +32,10 @@ export async function laidOut(flow: Flow): Promise<Flow> {
 }
 
 /** Show a flow the server already has, and remember it for the next page load. */
-export async function openLoadedFlow(flow: Flow): Promise<void> {
-  useFlowStore.getState().load(await laidOut(flow), true)
+export async function openLoadedFlow(flow: Flow, signal?: AbortSignal): Promise<void> {
+  const ready = await laidOut(flow)
+  if (signal?.aborted) return
+  useFlowStore.getState().load(ready, true)
   localStorage.setItem(LAST_FLOW_KEY, flow.id)
 }
 

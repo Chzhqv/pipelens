@@ -25,6 +25,11 @@ export interface Pane {
 
 export const keyOf = (pane: Pane) => pane.element.dataset.window!
 
+/** In a narrow stage a window may be higher than its place, and scrolls: a line then ends at its edge. */
+function inWindow(element: HTMLElement, y: number): number {
+  return element.scrollHeight > element.clientHeight ? Math.max(4, Math.min(element.clientHeight - 4, y - element.scrollTop)) : y
+}
+
 /** A call that is scrolled out of sight stays at the edge of its piece of code. */
 function bottomOf(end: HTMLElement): number {
   const bottom = end.offsetTop + end.offsetHeight
@@ -40,8 +45,9 @@ export function readPanes(layer: HTMLElement, known: Pane[]): Pane[] {
     const old = before.get(dataset.window!)
     const ends = new Map<string, { x: number; y: number }>()
     for (const end of element.querySelectorAll<HTMLElement>('[data-call], [data-frame]')) {
-      if (end.dataset.call) ends.set(`call ${end.dataset.call}`, { x: end.offsetLeft, y: bottomOf(end) })
-      else ends.set(`frame ${end.dataset.frame}`, { x: end.offsetLeft, y: end.offsetTop + end.offsetHeight / 2 })
+      if (end.checkVisibility?.() === false) continue // an older call that is not shown: no line leads from it
+      if (end.dataset.call) ends.set(`call ${end.dataset.call}`, { x: end.offsetLeft, y: inWindow(element, bottomOf(end)) })
+      else ends.set(`frame ${end.dataset.frame}`, { x: end.offsetLeft, y: inWindow(element, end.offsetTop + end.offsetHeight / 2) })
     }
     return {
       element, ends, box: Number(dataset.box), node: Number(dataset.node ?? -1), rank: Number(dataset.rank), docked: dataset.docked !== undefined,

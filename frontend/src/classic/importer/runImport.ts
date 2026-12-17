@@ -41,5 +41,5 @@ export async function runImport(request: ImportRequest, options: ImportOptions):
   if (!view) return
   if (view.status === 'failed' || !view.flow) throw new Error(view.error ?? 'The import failed.')
   useImportStore.getState().remember(view)
-  await openLoadedFlow(view.flow)
+  await openLoadedFlow(view.flow, options.signal)
 }

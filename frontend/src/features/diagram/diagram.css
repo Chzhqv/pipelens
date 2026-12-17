@@ -15,6 +15,9 @@
     right: 0;
     bottom: 48%;
   }
+  .has-beside .diagram-where > span:first-child {
+    display: none; /* the hint would lie over the boxes */
+  }
 }
 .diagram,
 .diagram-field,

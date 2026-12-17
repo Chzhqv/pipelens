@@ -77,7 +77,7 @@ function FrameCode({ graph, at, frame, last, onRun, follow, changed }: { at: num
 
 export function ChainWindow({ graph, id, box, name, tint, frames, look, ...rest }: ChainProps) {
   return (
-    <div role="group" className="window is-chain" data-window={id} data-box={box} data-rank={frames.at(-1)!.at} data-node={frames.at(-1)!.frame.node} style={{ '--tint': tint } as CSSProperties} aria-label={`Code in ${name}`}>
+    <div role="group" className="window is-chain" data-window={id} onScroll={rest.changed} data-box={box} data-rank={frames.at(-1)!.at} data-node={frames.at(-1)!.frame.node} style={{ '--tint': tint } as CSSProperties} aria-label={`Code in ${name}`}>
       <header><i className="dot" /><span>{name}</span></header>
       {frames.map(({ at, frame }) => {
         const f = graph.functions[frame.node]
