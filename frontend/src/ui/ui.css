@@ -281,7 +281,11 @@
   text-align: center;
 }
 
-/* The way back to the first view, in the middle below the map or the diagram. */
+/* The way back to the first view, in the middle below the map or the diagram, over the lists of the boxes. */
+.stage-home,
+.stage-tools {
+  z-index: 1;
+}
 .stage-home {
   position: absolute;
   bottom: 12px;

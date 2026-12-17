@@ -78,6 +78,18 @@ it('shows a trace, says that it is not a real run, and goes step by step', async
   expect(screen.queryByRole('slider')).toBeNull()
 })
 
+it('traces one task of an entry point, and says which', async () => {
+  const task = { id: 't 1', label: 'post', function: id(0), line: 4, calls: [id(1)] }
+  const server = await open({
+    'GET /imports/imp_test/tour/starts': [{ function: id(0), node_id: '', label: 'p0_f0', reasons: ['main function'], tasks: [task] }],
+    'GET /imports/imp_test/tour': { import_id: 'imp_test', start: id(0), source: 'static', stops: [stop('enter', 0, 0), stop('enter', 1, 1)], cut: null, task: 'post' },
+  })
+  choose(/^post/)
+  await slider()
+  expect(screen.getByText('p0_f0 › post')).toBeVisible()
+  expect(server.asked('GET /imports/imp_test/tour').map((a) => a.query.get('task'))).toEqual(['t 1'])
+})
+
 it('shows a recording with its real times, and why it is shorter than the run', async () => {
   await open({ [`GET ${BASE}`]: [recording('a', { dropped: 7 })], [`GET ${BASE}/a`]: whole('a', EVENTS, { dropped: 7 }) })
   choose(/^python a.py/)

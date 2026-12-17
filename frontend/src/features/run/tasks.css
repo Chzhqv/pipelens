@@ -44,14 +44,14 @@
   background: rgb(255 255 255 / 0.07);
   color: var(--text);
 }
-/* The tasks of an entry point: below it, a little further in, one line each. */
+/* The tasks of an entry point: below it, a little further in, one line each. `li >` outweighs the rows of run.css. */
 .run-menu .task-group ul {
   max-height: none;
   margin: 0 0 6px 14px;
   border-left: 1px solid var(--line);
   overflow: visible;
 }
-.run-menu .task-group ul button {
+.run-menu .task-group ul li > button {
   display: flex;
   align-items: baseline;
   gap: 10px;

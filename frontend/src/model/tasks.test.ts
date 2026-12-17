@@ -26,6 +26,14 @@ it('lists each entry point with its tasks, the web routes, and functions that ch
   expect(groups[2].items[0]).toMatchObject({ start: id(7), task: null, name: 'GET /imports', detail: 'f7' })
 })
 
+it('offers the tasks of one choice once, below the entry point that leads through most of the code', () => {
+  const tasks = [task('post', 1, 4, 5)]
+  const twice = [start(5, { reasons: ['public function'], tasks }), start(0, { reasons: ['public function'], tasks })]
+  const groups = choicesOf(graph, twice, null)
+  expect(groups).toHaveLength(2)
+  expect(groups.map((g) => g.items.length)).toEqual([1, 0])
+})
+
 it('puts the chosen function first, also when an entry point offers the same tasks', () => {
   const groups = choicesOf(graph, starts, id(1))
   expect(groups[0]).toMatchObject({ name: 'f1', count: '7 tasks', whole: { detail: 'the chosen function' } })

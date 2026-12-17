@@ -33,9 +33,9 @@ export const titleOf = ({ name, task }: Choice, whole: string) => (task ? `${who
 export function choicesOf(graph: Graph, starts: TourStart[], chosen: string | null): ChoiceGroup[] {
   const nodeOf = (id: string) => graph.functionById.get(id) ?? -1
   const nameOf = (id: string) => graph.functions[nodeOf(id)]?.name
-  const groupOf = (start: TourStart, detail: string): ChoiceGroup => {
+  const groupOf = (start: TourStart, detail: string, tasks = start.tasks ?? []): ChoiceGroup => {
     const name = nameOf(start.function) ?? start.label
-    const items = (start.tasks ?? []).map((task): Choice => ({
+    const items = tasks.map((task): Choice => ({
       start: start.function, task, name: task.label, detail: task.calls.map(nameOf).filter(Boolean).join(', '),
     }))
     return { id: start.function, whole: { start: start.function, task: null, name, detail }, name, count: items.length > 0 ? plural(items.length, 'task') : '', items }
@@ -43,14 +43,19 @@ export function choicesOf(graph: Graph, starts: TourStart[], chosen: string | nu
   const mine = starts.find((s) => s.function === chosen)
   const others = starts.filter((s) => s !== mine)
   const routes = others.filter((s) => s.route)
+  // Several functions can lead to the same choice: its tasks stand below the first of them only.
+  const offered = new Set<string>()
+  const offer = (start: TourStart) => {
+    const tasks = (start.tasks ?? []).filter((task) => !offered.has(task.function))
+    for (const task of tasks) offered.add(task.function)
+    return tasks
+  }
   // Those that lead through most of the code first.
   const entries = others
     .filter((s) => !s.route && s.reasons.length > 0)
     .map((start) => ({ start, size: reach(graph, nodeOf(start.function)) }))
     .sort((a, b) => b.size - a.size)
-    .map(({ start, size }) => groupOf(start, `${plural(size, 'function')}, ${start.reasons[0]}`))
-  // What an entry point already offers is not offered again.
-  const offered = new Set(others.filter((s) => s.reasons.length > 0).flatMap((s) => s.tasks ?? []).map((task) => task.function))
+    .map(({ start, size }) => groupOf(start, `${plural(size, 'function')}, ${start.reasons[0]}`, offer(start)))
   const ways = others
     .filter((s) => s.reasons.length === 0 && (s.tasks?.length ?? 0) >= MANY_WAYS && !offered.has(s.function))
     .sort((a, b) => b.tasks!.length - a.tasks!.length)
