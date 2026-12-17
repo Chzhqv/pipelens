@@ -25,6 +25,10 @@
 .explorer-tree:focus-visible {
   outline: none;
 }
+.explorer-tree:focus-visible:not([aria-activedescendant]) {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
 .explorer-tree:focus-visible .is-cursor {
   box-shadow: 0 0 0 1.5px var(--select) inset;
 }
@@ -69,8 +73,7 @@
   transform: rotate(90deg);
 }
 .tree-name {
-  flex: none;
-  max-width: 100%;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
