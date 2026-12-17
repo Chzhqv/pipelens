@@ -8,6 +8,8 @@ Env vars (from the environment or the `.env` file at the repo root):
     PIPELENS_CLAUDE_BIN    the Claude Code program (default: `claude` on PATH)
     PIPELENS_NODE_BIN      the Node program recorded runs use for a command that starts with `node`
                            (default: `node` on PATH; needs 22.15 or newer)
+    PIPELENS_TYPE_CHECK    0 / off turns the TypeScript compiler off for imports (default: on; it needs Node 20+ and a
+                           one-time 'npm ci --ignore-scripts' in importer/languages/typescript/checker)
     PIPELENS_CARGO_BIN     the cargo program Rust recordings build with (default: `cargo` on PATH)
 """
 
@@ -44,6 +46,11 @@ def claude_bin() -> str:
 def node_bin() -> str | None:
     """The Node program for recorded runs, when set (a name on PATH or a path)."""
     return os.environ.get("PIPELENS_NODE_BIN", "").strip() or None
+
+
+def type_check_enabled() -> bool:
+    """Does an import ask the TypeScript compiler about calls? On unless PIPELENS_TYPE_CHECK is 0, off, false or no."""
+    return os.environ.get("PIPELENS_TYPE_CHECK", "").strip().lower() not in ("0", "off", "false", "no")
 
 
 def cargo_bin() -> str | None:

@@ -25,7 +25,7 @@ Confidence = Literal["exact", "likely", "unknown"]
 class ImportNote(BaseModel):
     """A problem that did not stop the import (e.g. one file has a syntax error)."""
 
-    code: Literal["syntax_error", "file_skipped", "naming", "empty"]
+    code: Literal["syntax_error", "file_skipped", "naming", "empty", "types"]
     message: str
     file: str | None = None
     line: int | None = None
@@ -45,7 +45,7 @@ class CallSite(BaseModel):
     targets: list[str] = Field(
         default_factory=list, description="Dotted names this call may point to. Empty if we cannot tell."
     )
-    via: Literal["name", "self", "typed", "dynamic", "unresolved"] = Field(
+    via: Literal["name", "self", "typed", "dynamic", "checked", "unresolved"] = Field(
         default="name",
         description="How the target was worked out: a plain name or import, self.method, "
         "a variable whose class we saw, or a getattr() guess. 'unresolved': parsing cannot "

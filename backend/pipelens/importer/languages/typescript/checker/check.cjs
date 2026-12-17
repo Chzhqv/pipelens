@@ -72,9 +72,10 @@ function main(req) {
   const analysis = new Analysis(program, checker, root, allowed, !!req.explain);
   const calls = [];
   const stats = { files: allowed.size, calls_seen: 0, calls_answered: 0 };
+  const analyze = req.analyze ? new Set(req.analyze) : null; // answer only for these files (all are in the program)
   const deadline = req.deadline_ms ? started + req.deadline_ms : Infinity;
   for (const sf of program.getSourceFiles()) {
-    if (!allowed.has(sf.fileName) || sf.isDeclarationFile) continue;
+    if (!allowed.has(sf.fileName) || sf.isDeclarationFile || (analyze && !analyze.has(allowed.get(sf.fileName)))) continue;
     if (Date.now() > deadline) { stats.partial = "time"; break; }
     analysis.scan(sf, calls, stats);
   }

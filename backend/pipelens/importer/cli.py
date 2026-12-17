@@ -4,6 +4,7 @@
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --flow [--no-llm] [--snippets]
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --architecture
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --stats
+    (add --no-types to leave out the TypeScript compiler's answers)
 
 Prints JSON on stdout and warnings on stderr. Git URLs are cloned into the
 data dir (see PIPELENS_DATA_DIR in config.py). `--flow` also writes the import's
@@ -18,7 +19,7 @@ import json
 import sys
 
 from pipelens.architecture.build import build_architecture, coverage
-from pipelens.config import Settings
+from pipelens.config import Settings, type_check_enabled
 from pipelens.importer.facts import ImportNote, ProjectFacts
 from pipelens.importer.fetch import FetchError
 from pipelens.importer.name import ModelUnavailable
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-llm", action="store_true", help="--flow: do not call a model")
     parser.add_argument("--snippets", action="store_true", help="--flow: send code snippets to the model")
     parser.add_argument("--include-tests", action="store_true", help="also read tests/ folders")
+    parser.add_argument("--no-types", action="store_true", help="do not ask the TypeScript compiler about calls (the checker)")
     args = parser.parse_args(argv)
 
     try:
@@ -49,6 +51,11 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _types(args: argparse.Namespace) -> bool:
+    """The checker is on unless --no-types is given or PIPELENS_TYPE_CHECK turns it off."""
+    return not args.no_types and type_check_enabled()
+
+
 def _output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
     if args.flow:
         return _flow_output(args)
@@ -58,7 +65,9 @@ def _output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
 
 
 def _architecture_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
-    _, _, facts = collect_all(args.source, Settings().imports_dir, new_import_id(), args.include_tests)
+    _, _, facts = collect_all(
+        args.source, Settings().imports_dir, new_import_id(), args.include_tests, types=_types(args)
+    )
     if args.architecture:
         return build_architecture(facts).to_json(), facts.warnings
     return json.dumps(project_stats(facts), indent=2) + "\n", facts.warnings
@@ -78,7 +87,9 @@ def project_stats(facts: ProjectFacts) -> dict[str, int]:
 
 
 def _facts_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
-    _, graph = collect_facts(args.source, Settings().imports_dir, new_import_id(), args.include_tests)
+    _, graph = collect_facts(
+        args.source, Settings().imports_dir, new_import_id(), args.include_tests, types=_types(args)
+    )
     return graph.to_json(), graph.warnings
 
 
@@ -90,6 +101,7 @@ def _flow_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
             new_import_id(),
             include_snippets=args.snippets,
             include_tests=args.include_tests,
+            types=_types(args),
             llm=_no_llm if args.no_llm else None,
         )
     )

@@ -27,8 +27,11 @@ from pipelens.importer.languages.python.parse import (  # noqa: F401  (old impor
 )
 
 
-def parse_project(project: FetchedProject) -> ParsedProject:
-    """Parse all files. A file that cannot be parsed becomes a warning."""
+def parse_project(project: FetchedProject, types: bool = False) -> ParsedProject:
+    """Parse all files. A file that cannot be parsed becomes a warning.
+
+    With `types`, each language's real type tool (if it has one) then refines the call sites; this runs after the ids
+    are unique, so a target is told from a twin by its line. It only runs for languages the project has files in."""
     parsed = ParsedProject(name=project.name, warnings=list(project.warnings))
     by_adapter = {adapter.name: adapter for adapter in languages.adapters()}
     for file in project.files:
@@ -39,6 +42,9 @@ def parse_project(project: FetchedProject) -> ParsedProject:
     for name, manifests in list(parsed.manifests.items()):
         by_adapter[name].link(project, manifests, parsed)
     _make_ids_unique(parsed)
+    if types:
+        for name, manifests in list(parsed.manifests.items()):
+            parsed.warnings.extend(by_adapter[name].check_types(project, manifests, parsed))
     return parsed
 
 

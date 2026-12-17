@@ -180,6 +180,8 @@ class LanguageAdapter(Protocol):
 
     def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]: ...
 
+    def check_types(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[ImportNote]: ...
+
     def read_text(self, path: Path) -> str: ...
 
 
@@ -219,6 +221,13 @@ class BaseAdapter:
 
     def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
         """Which project file each file imports, with the line. Default: none known."""
+        return []
+
+    def check_types(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[ImportNote]:
+        """Ask a real type tool about the calls and apply its answers to `out`. Default: no such tool.
+
+        Runs after linking and unique ids, only when the import asks for it. A failure is a warning in the
+        returned list, never an exception."""
         return []
 
     def read_text(self, path: Path) -> str:

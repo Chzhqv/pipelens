@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
-from pipelens.config import Settings
+from pipelens.config import Settings, type_check_enabled
 from pipelens.flow.schema import Flow, StepNode
 from pipelens.importer.facts import FactGraph
 from pipelens.importer.fetch import FetchError, check_folder, is_git_url
@@ -163,6 +163,7 @@ async def run_import_job(
             record.id,
             include_snippets=record.include_snippets,
             python_path=record.python_path,
+            types=type_check_enabled(),
             llm=llm,
             on_status=lambda status: repo.set_status(record.id, status),
         )
