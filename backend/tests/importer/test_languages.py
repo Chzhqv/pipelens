@@ -302,7 +302,7 @@ def _check_checker_runner_starts_only_the_fixed_script(path: Path) -> None:
         if isinstance(node, ast.Name) and node.id == "subprocess"
     }
     assert users == {"node_version", "_execute", "_kill"}
-    assert "shell" not in ast.unparse(tree).replace("shell=", "SHELL=").replace("without a shell", "")  # never shell=
+    assert _shell_problems(tree) == []
     version_runs = [n for n in ast.walk(functions["node_version"]) if isinstance(n, ast.Call) and ast.unparse(n.func) == "subprocess.run"]
     assert len(version_runs) == 1 and ast.unparse(version_runs[0].args[0]) == "[program, '--version']"
     execute = ast.unparse(functions["_execute"])
@@ -313,6 +313,19 @@ def _check_checker_runner_starts_only_the_fixed_script(path: Path) -> None:
     calls = [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "_execute"]
     assert len(calls) == 1 and calls[0].startswith("_execute(command,")
     assert "command = node_command(program, version, root, memory_mb)" in ast.unparse(functions["run_checker"])
+
+
+def _shell_problems(tree: ast.AST) -> list[str]:
+    """Calls that pass shell=... to anything, or spread **kwargs into a subprocess call."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        in_subprocess = ast.unparse(node.func).startswith("subprocess.")
+        for keyword in node.keywords:
+            if keyword.arg == "shell" or (keyword.arg is None and in_subprocess):
+                found.append(f"line {node.lineno}: {ast.unparse(node.func)} with {keyword.arg or '**kwargs'}")
+    return found
 
 
 def _check_fetch_uses_subprocess_only_for_git_clone(path: Path) -> None:
@@ -329,6 +342,12 @@ def _check_fetch_uses_subprocess_only_for_git_clone(path: Path) -> None:
     runs = [n for n in ast.walk(functions["clone_repo"]) if isinstance(n, ast.Call) and ast.unparse(n.func) == "subprocess.run"]
     assert len(runs) == 1
     assert 'command = ["git", "clone"' in clone.replace("'", '"')
+
+
+def test_the_shell_rule_finds_shell_true_and_spread_keywords():
+    bad = ast.parse("import subprocess\nsubprocess.run(['a'], shell=True)\nsubprocess.Popen(['a'], **opts)\nos.system2('x', shell=False)\n")
+    assert len(_shell_problems(bad)) == 3
+    assert _shell_problems(ast.parse("subprocess.run(['a'], cwd='.')\nf(**opts)\n")) == []
 
 
 def test_the_rule_finds_what_it_forbids(tmp_path):
