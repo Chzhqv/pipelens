@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pipelens.flow.schema import SCHEMA_VERSION, Flow
 from pipelens.flow.validate import FlowError
+from pipelens.architecture.models import Architecture
 from pipelens.importer.tour import Tour, TourStart
 from pipelens.recording.format import MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording
 from pipelens.runner.events import RunEventMessage
@@ -54,7 +55,13 @@ def build_schemas() -> dict[str, str]:
     recording["$id"] = "https://pipelens.local/schema/recording.json"
     recording["title"] = "Recording"
 
+    architecture = Architecture.model_json_schema()
+    architecture["$defs"] = dict(sorted(architecture.get("$defs", {}).items()))
+    architecture["$id"] = "https://pipelens.local/schema/architecture.json"
+    architecture["title"] = "Architecture"
+
     return {
+        "architecture.schema.json": _dump(architecture),
         "flow.schema.json": _dump(flow),
         "run-events.schema.json": _dump(events),
         "flow-error.schema.json": _dump(errors),

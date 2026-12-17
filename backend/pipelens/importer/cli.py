@@ -2,6 +2,8 @@
 
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --facts
     .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --flow [--no-llm] [--snippets]
+    .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --architecture
+    .venv/bin/python -m pipelens.importer.cli <folder-or-git-url> --stats
 
 Prints JSON on stdout and warnings on stderr. Git URLs are cloned into the
 data dir (see PIPELENS_DATA_DIR in config.py). `--flow` also writes the import's
@@ -12,13 +14,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 
+from pipelens.architecture.build import build_architecture, coverage
 from pipelens.config import Settings
-from pipelens.importer.facts import ImportNote
+from pipelens.importer.facts import ImportNote, ProjectFacts
 from pipelens.importer.fetch import FetchError
 from pipelens.importer.name import ModelUnavailable
-from pipelens.importer.pipeline import collect_facts, import_project, new_import_id
+from pipelens.importer.pipeline import collect_all, collect_facts, import_project, new_import_id
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,13 +31,15 @@ def main(argv: list[str] | None = None) -> int:
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--facts", action="store_true", help="print the FactGraph JSON (default)")
     output.add_argument("--flow", action="store_true", help="print the map flow JSON")
+    output.add_argument("--architecture", action="store_true", help="print the architecture (parts and links) JSON")
+    output.add_argument("--stats", action="store_true", help="print how many functions and calls were parsed, mapped, linked")
     parser.add_argument("--no-llm", action="store_true", help="--flow: do not call a model")
     parser.add_argument("--snippets", action="store_true", help="--flow: send code snippets to the model")
     parser.add_argument("--include-tests", action="store_true", help="also read tests/ folders")
     args = parser.parse_args(argv)
 
     try:
-        text, warnings = _flow_output(args) if args.flow else _facts_output(args)
+        text, warnings = _output(args)
     except FetchError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -41,6 +47,34 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: {warning}", file=sys.stderr)
     print(text, end="")
     return 0
+
+
+def _output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
+    if args.flow:
+        return _flow_output(args)
+    if args.architecture or args.stats:
+        return _architecture_output(args)
+    return _facts_output(args)
+
+
+def _architecture_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:
+    _, _, facts = collect_all(args.source, Settings().imports_dir, new_import_id(), args.include_tests)
+    if args.architecture:
+        return build_architecture(facts).to_json(), facts.warnings
+    return json.dumps(project_stats(facts), indent=2) + "\n", facts.warnings
+
+
+def project_stats(facts: ProjectFacts) -> dict[str, int]:
+    """The numbers of `--stats`: functions parsed and on the map, and what became of every call site."""
+    covered = coverage(facts)
+    return {
+        "functions_parsed": covered.functions,
+        "functions_on_map": covered.functions_on_map,
+        "calls": covered.calls,
+        "calls_linked": covered.calls_linked,
+        "calls_outside": covered.calls_outside,
+        "calls_untraced": covered.calls_untraced,
+    }
 
 
 def _facts_output(args: argparse.Namespace) -> tuple[str, list[ImportNote]]:

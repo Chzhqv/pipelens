@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from pipelens import __version__
+from pipelens.api.architecture import router as architecture_router
 from pipelens.api.collections import router as collections_router
 from pipelens.api.examples import router as examples_router
 from pipelens.api.flows import router as flows_router
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ws_router, prefix="/api")
     app.include_router(collections_router, prefix="/api")
     app.include_router(imports_router, prefix="/api")
+    app.include_router(architecture_router, prefix="/api")
     app.include_router(recordings_router, prefix="/api")
     app.include_router(examples_router, prefix="/api")
     return app
