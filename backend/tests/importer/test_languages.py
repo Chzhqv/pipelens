@@ -284,8 +284,35 @@ def test_importer_package_starts_no_process_except_git_clone():
             assert problems == [p for p in problems if "imports subprocess" in p], problems
             assert len(problems) == 1, problems
             _check_fetch_uses_subprocess_only_for_git_clone(path)
+        elif path == IMPORTER / "languages" / "typescript" / "checker" / "runner.py":
+            # the second exception: starts the TypeScript checker (Node), which reads only the listed files
+            assert len(problems) == 1 and "imports subprocess" in problems[0], problems
+            _check_checker_runner_starts_only_the_fixed_script(path)
         else:
             assert problems == [], problems
+
+
+def _check_checker_runner_starts_only_the_fixed_script(path: Path) -> None:
+    tree = ast.parse(path.read_text())
+    functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    users = {
+        name
+        for name, function in functions.items()
+        for node in ast.walk(function)
+        if isinstance(node, ast.Name) and node.id == "subprocess"
+    }
+    assert users == {"node_version", "_execute", "_kill"}
+    assert "shell" not in ast.unparse(tree).replace("shell=", "SHELL=").replace("without a shell", "")  # never shell=
+    version_runs = [n for n in ast.walk(functions["node_version"]) if isinstance(n, ast.Call) and ast.unparse(n.func) == "subprocess.run"]
+    assert len(version_runs) == 1 and ast.unparse(version_runs[0].args[0]) == "[program, '--version']"
+    execute = ast.unparse(functions["_execute"])
+    assert "cwd=CHECKER_DIR" in execute and "subprocess.Popen(command," in execute
+    # the command comes only from node_command, whose last item is the fixed script of our package
+    assert ast.unparse(functions["node_command"].body[-1]) == "return [*command, str(SCRIPT)]"
+    assert any(ast.unparse(n) == "SCRIPT = CHECKER_DIR / 'check.cjs'" for n in tree.body)
+    calls = [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "_execute"]
+    assert len(calls) == 1 and calls[0].startswith("_execute(command,")
+    assert "command = node_command(program, version, root, memory_mb)" in ast.unparse(functions["run_checker"])
 
 
 def _check_fetch_uses_subprocess_only_for_git_clone(path: Path) -> None:

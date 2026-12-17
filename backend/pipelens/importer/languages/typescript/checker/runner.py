@@ -49,6 +49,8 @@ class CheckedCall:
     caller: str  # qualname of the function around it, "<module>" at the top level
     certain: bool
     targets: list[CheckerTarget]
+    outside: bool = False  # declared only in TypeScript's own lib files (Map.get, push): not a project function
+    why: str = ""  # only with the measuring option: why there is no project target
 
 
 @dataclass
@@ -171,6 +173,7 @@ def parse_answer(out: bytes) -> CheckerResult:
             CheckedCall(
                 file=c["file"], line=c["line"], col=c["col"], kind=c["kind"], text=c["text"], caller=c["caller"],
                 certain=c["certain"], targets=[CheckerTarget(t["file"], t["qualname"], t["line"]) for t in c["targets"]],
+                outside=c.get("outside", False), why=c.get("why", ""),
             )
             for c in data["calls"]
         ]

@@ -24,21 +24,6 @@ function readRequest() {
   return JSON.parse(fs.readFileSync(0, "utf8"));
 }
 
-function selftest(req) {
-  // Only for the tests: tries what the checker must never do, and says what happened.
-  const out = {};
-  const attempt = (name, fn) => {
-    try { out[name] = { ok: true, value: fn() }; } catch (error) { out[name] = { ok: false, code: error.code || String(error.message).slice(0, 80) }; }
-  };
-  if (req.selftest === "spin") { for (;;) { /* never ends */ } }
-  if (req.selftest === "alloc") { const hold = []; for (;;) hold.push(new Array(1e6).fill(hold.length)); }
-  attempt("spawn", () => String(require("child_process").execSync("echo spawned")));
-  attempt("write", () => fs.writeFileSync(req.path, "x"));
-  attempt("read_outside", () => fs.readFileSync(req.path, "utf8").length);
-  out.env = Object.keys(process.env).sort();
-  return out;
-}
-
 function main(req) {
   const root = path.resolve(req.root);
   const allowed = new Map(); // absolute path -> relative path
@@ -84,7 +69,7 @@ function main(req) {
   const rootNames = [...allowed.keys()];
   const program = ts.createProgram({ rootNames, options, host });
   const checker = program.getTypeChecker();
-  const analysis = new Analysis(program, checker, root, allowed);
+  const analysis = new Analysis(program, checker, root, allowed, !!req.explain);
   const calls = [];
   const stats = { files: allowed.size, calls_seen: 0, calls_answered: 0 };
   const deadline = req.deadline_ms ? started + req.deadline_ms : Infinity;
@@ -131,8 +116,8 @@ const FN_KINDS = new Set([
 const isFnValue = (n) => n && (n.kind === ts.SyntaxKind.ArrowFunction || n.kind === ts.SyntaxKind.FunctionExpression);
 
 class Analysis {
-  constructor(program, checker, root, allowed) {
-    Object.assign(this, { program, checker, root, allowed });
+  constructor(program, checker, root, allowed, explain) {
+    Object.assign(this, { program, checker, root, allowed, explain });
     this.classes = null;
     this.ancestorCache = new Map();
   }
@@ -241,9 +226,19 @@ class Analysis {
         if (key !== null && owner) for (const t of this.implementations(owner, key)) { add(t); fan = true; }
       }
     };
-    for (const decl of this.unalias(symbol).declarations || []) visit(decl, 0);
+    const decls = this.unalias(symbol).declarations || [];
+    for (const decl of decls) visit(decl, 0);
     const targets = [...found.values()].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.qualname < b.qualname ? -1 : 1));
-    return { targets, certain: targets.length === 1 && !fan };
+    const outside = !targets.length && decls.length > 0 && decls.every((d) => this.program.isSourceFileDefaultLibrary(d.getSourceFile()));
+    const why = targets.length || outside ? null : this.whyNot(symbol, decls);
+    return { targets, certain: targets.length === 1 && !fan, outside, why };
+  }
+
+  /** Only for the measuring option: why a call has no project target. */
+  whyNot(symbol, decls) {
+    if (!decls.length) return "no-declaration";
+    if (decls.some((d) => FN_KINDS.has(d.kind) || (ts.isVariableDeclaration(d) && isFnValue(d.initializer)))) return "closure";
+    return "other:" + ts.SyntaxKind[decls[0].kind];
   }
 
   unalias(symbol) {
@@ -296,12 +291,15 @@ class Analysis {
   scan(sf, calls, stats) {
     const text = (node) => node.getText(sf).replace(/\s+/g, " ");
     const emit = (node, kind, label, result) => {
-      if (!result.targets.length) return;
+      if (!result.targets.length && !result.outside && !(this.explain && result.why)) return;
       const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-      calls.push({
+      const answer = {
         file: this.allowed.get(sf.fileName), line: pos.line + 1, col: pos.character + 1, kind, text: label,
         caller: this.callerOf(node), certain: result.certain, targets: result.targets,
-      });
+      };
+      if (result.outside) answer.outside = true; // declared only in TypeScript's own lib files
+      if (this.explain && result.why) answer.why = result.why;
+      calls.push(answer);
     };
     const visit = (node) => {
       if (ts.isCallExpression(node)) {
@@ -311,6 +309,7 @@ class Analysis {
         else if (callee.kind !== ts.SyntaxKind.ImportKeyword) {
           const symbol = this.calleeSymbol(callee);
           if (symbol) emit(node, "call", text(callee), this.fromSymbol(symbol));
+          else if (this.explain) emit(node, "call", text(callee), { targets: [], certain: false, why: this.whyNoSymbol(callee) });
         }
         this.handed(node.arguments, emit);
       } else if (ts.isNewExpression(node)) {
@@ -327,6 +326,11 @@ class Analysis {
       ts.forEachChild(node, visit);
     };
     visit(sf);
+  }
+
+  whyNoSymbol(callee) {
+    const type = this.checker.getTypeAtLocation(callee);
+    return type.flags & ts.TypeFlags.Any ? "any" : "no-symbol";
   }
 
   isCallee(node) {
@@ -356,6 +360,8 @@ class Analysis {
     const decl = signature && signature.declaration;
     const t = decl && ts.isConstructorDeclaration(decl) ? this.target(decl) : null;
     if (t) emit(node, kind, label, { targets: [t], certain: true });
+    else if (decl && this.program.isSourceFileDefaultLibrary(decl.getSourceFile())) emit(node, kind, label, { targets: [], certain: false, outside: true });
+    else if (this.explain) emit(node, kind, label, { targets: [], certain: false, why: decl ? "other:" + ts.SyntaxKind[decl.kind] : "any" });
   }
 
   /** A function given as a value, f(handler): only when it is exactly one project function. */
@@ -372,8 +378,7 @@ class Analysis {
 
 try {
   const req = readRequest();
-  const testing = process.env.PIPELENS_CHECKER_SELFTEST === "1"; // only the tests may ask for a self-test
-  const result = req.selftest && testing ? selftest(req) : main(req);
+  const result = main(req);
   process.stdout.write(JSON.stringify(result));
 } catch (error) {
   process.stderr.write(String(error && error.stack ? error.stack : error).slice(0, 2000));

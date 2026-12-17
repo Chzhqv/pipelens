@@ -94,7 +94,7 @@ def test_function_passed_as_value_only_when_certain(tmp_path):
         "const notProject = [1].map(Math.abs);\n"                  # 4
     )})
     assert found(result, 3, "h", "value") == (["h"], True)
-    assert all(c.line != 4 for c in result.calls)
+    assert all(not c.targets for c in result.calls if c.line == 4)  # only built-ins there
     assert all(c.text != "f" for c in result.calls)  # a parameter is not a project function
 
 
@@ -195,55 +195,72 @@ def test_nothing_is_written(tmp_path):
     assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
 
 
-def selftest(tmp_path, what, **kwargs):
+PROBE = Path(__file__).with_name("ts_checker_probe.cjs")
+
+
+def use_probe(monkeypatch):
+    """Make the runner start the test probe instead of check.cjs, with the same flags and environment."""
+    real = getattr(runner.node_command, "real", runner.node_command)
+
+    def command(program, version, root, memory_mb):
+        *head, _script = real(program, version, root, memory_mb)
+        flags = [f"--allow-fs-read={PROBE.parent}"] if runner.permission_flag(version) else []
+        return [*head, *flags, str(PROBE)]
+
+    command.real = real  # type: ignore[attr-defined]
+    monkeypatch.setattr(runner, "node_command", command)
+
+
+def probe(tmp_path, monkeypatch, what, **kwargs):
+    """Run the probe as the checker is run. Returns (its answer, exit code)."""
+    use_probe(monkeypatch)
     root = tmp_path / "proj"
     root.mkdir(exist_ok=True)
     command = runner.node_command(runner.find_node(), runner.node_version(runner.find_node()), root, 512)
-    out, err, code = runner._execute(
-        command, {"root": str(root), "selftest": what, **kwargs}, 30, {"PIPELENS_CHECKER_SELFTEST": "1"}
-    )
+    out, _err, code = runner._execute(command, {"root": str(root), "probe": what, **kwargs}, 30)
     return json.loads(out), code
 
 
-def test_node_itself_refuses_a_process_a_write_and_a_read_outside(tmp_path):
+def test_node_itself_refuses_a_process_a_write_and_a_read_outside(tmp_path, monkeypatch):
     version = runner.node_version(runner.find_node())
     if runner.permission_flag(version) is None:
         pytest.skip("this Node has no permission flags")
     secret = tmp_path / "outside.txt"
     secret.write_text("secret")
-    answer, code = selftest(tmp_path, "probe", path=str(secret))
+    answer, code = probe(tmp_path, monkeypatch, "try", path=str(secret))
     assert code == 0
     assert not answer["spawn"]["ok"] and not answer["read_outside"]["ok"]
-    assert not (tmp_path / "proj" / "x").exists()
     target = tmp_path / "proj" / "written.txt"
-    answer, _ = selftest(tmp_path, "probe", path=str(target))
+    answer, _ = probe(tmp_path, monkeypatch, "try", path=str(target))
     assert not answer["write"]["ok"] and not target.exists()
 
 
 def test_the_environment_is_small(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "not-a-key")
     monkeypatch.setenv("NODE_OPTIONS", "--no-warnings")
-    answer, _ = selftest(tmp_path, "probe", path=str(tmp_path / "none"))
-    assert answer["env"] == ["LANG", "PATH", "PIPELENS_CHECKER_SELFTEST"]
+    answer, _ = probe(tmp_path, monkeypatch, "try", path=str(tmp_path / "none"))
+    assert answer["env"] == ["LANG", "PATH"]
 
 
-def test_the_selftest_is_closed_unless_a_test_opens_it(tmp_path):
-    root = write_project(tmp_path / "proj", {"a.ts": "export function f() {}\nf();\n"})
-    result = run_checker(root, ["a.ts"], request_extra={"selftest": "probe", "path": "x"})
-    assert [c.text for c in result.calls] == ["f"]  # the request was an ordinary one
+def test_the_shipped_script_holds_no_process_write_or_test_code():
+    text = runner.SCRIPT.read_text()
+    for word in ("child_process", "writeFileSync", "spawn", "exec(", "selftest", "process.env"):
+        assert word not in text, word
 
 
-def test_a_time_limit_stops_the_checker(tmp_path):
+def test_a_time_limit_stops_the_checker(tmp_path, monkeypatch):
+    use_probe(monkeypatch)
     root = tmp_path / "proj"
     root.mkdir()
-    result = run_checker(root, [], timeout_s=1, request_extra={"selftest": "spin"}, extra_env={"PIPELENS_CHECKER_SELFTEST": "1"})
+    result = run_checker(root, [], timeout_s=1, request_extra={"probe": "spin"})
     assert result.calls == [] and "took longer than 1 seconds" in (result.warning or "")
 
 
-def test_a_memory_limit_stops_the_checker(tmp_path):
+def test_a_memory_limit_stops_the_checker(tmp_path, monkeypatch):
+    use_probe(monkeypatch)
     root = tmp_path / "proj"
     root.mkdir()
-    result = run_checker(root, [], memory_mb=48, request_extra={"selftest": "alloc"}, extra_env={"PIPELENS_CHECKER_SELFTEST": "1"})
+    result = run_checker(root, [], memory_mb=48, request_extra={"probe": "alloc"})
     assert result.calls == [] and "out of memory" in (result.warning or "")
 
 
@@ -347,3 +364,44 @@ def test_a_target_the_parser_did_not_find_is_dropped(tmp_path):
     applied = apply_answers(parsed, run_checker(project.root, ["a.ts"]))
     assert applied.set_targets == 0 and applied.dropped_targets == 1
     assert all(s.targets == [] for s in sites_of(parsed, "run"))
+
+
+def test_a_builtin_is_known_to_be_outside_the_project(tmp_path):
+    project, parsed = parsed_project(tmp_path, {"a.ts": (
+        "export function run(items: string[], m: Map<string, number>) {\n"
+        "  items.push('x'); m.get('k'); new Map(); other();\n"
+        "}\nfunction other() {}\n"
+    )})
+    result = run_checker(project.root, ["a.ts"])
+    assert sorted((c.text, c.outside) for c in result.calls if c.outside) == [("items.push", True), ("m.get", True), ("new Map", True)]
+    before = {s.text: s.via for s in sites_of(parsed, "run")}
+    applied = apply_answers(parsed, result)
+    after = {s.text: (s.via, s.targets) for s in sites_of(parsed, "run")}
+    assert after["items.push"] == ("name", []) and after["other"][1] == ["ts:a.ts:other"]
+    assert applied.outside == sum(1 for text in ("items.push", "m.get", "new Map") if before.get(text) == "unresolved")
+
+
+def test_two_definitions_with_one_name_are_told_apart_by_line_or_dropped(tmp_path):
+    project, parsed = parsed_project(tmp_path, {"a.ts": (
+        "export function run(x: number) {\n  return helper(x);\n}\n"
+        "function helper(x: number) { return x; }\n"
+    )})
+    twin = next(f for f in parsed.functions if f.qualname == "helper").model_copy(update={"id": "fn:ts:a.ts:helper~2", "line": 99})
+    parsed.functions.append(twin)
+    result = run_checker(project.root, ["a.ts"])
+    apply_answers(parsed, result)
+    assert sites_of(parsed, "run")[0].targets == ["ts:a.ts:helper"]  # the compiler's line (4) picks the first one
+    for f in parsed.functions:
+        if f.qualname == "helper":
+            f.line = 50  # neither is at the compiler's line now
+    (site,) = sites_of(parsed, "run")
+    site.targets, site.via = [], "unresolved"
+    apply_answers(parsed, result)
+    assert site.targets == [] and site.via == "unresolved"
+
+
+def test_a_site_the_parser_already_resolved_the_same_way_is_untouched(tmp_path):
+    project, parsed = parsed_project(tmp_path, {"a.ts": "function f() {}\nexport function run() { f(); }\n"})
+    before = [(s.targets, s.via) for s in sites_of(parsed, "run")]
+    applied = apply_answers(parsed, run_checker(project.root, ["a.ts"]))
+    assert [(s.targets, s.via) for s in sites_of(parsed, "run")] == before and applied.unchanged == 1
