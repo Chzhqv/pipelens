@@ -1,7 +1,9 @@
 "use strict";
 // Asks the TypeScript compiler which project function each call means.
 //
-// Request (JSON on stdin):  { root, files: [rel...], tsconfig?: rel, configs?: [rel...], deadline_ms?: n }
+// Request (JSON on stdin):  { root, files: [rel...], configs?: [rel...], deadline_ms?: n,
+//                             groups?: [{ tsconfig: rel|null, analyze: [rel...]|null }] }  (or one group: tsconfig?, analyze?)
+// Groups with the same compiler options share one program; a file is read and parsed once for all of them.
 // Answer (JSON on stdout):  { calls: [...], stats: {...}, notes: [...] }
 //
 // Safe by construction: the compiler host can read only the listed project files, the listed
@@ -16,7 +18,7 @@ const MAX_FILE_BYTES = 2000000;
 const KEPT_OPTIONS = [
   "baseUrl", "paths", "jsx", "target", "lib", "experimentalDecorators", "emitDecoratorMetadata",
   "useDefineForClassFields", "strict", "strictNullChecks", "noImplicitAny", "esModuleInterop",
-  "allowSyntheticDefaultImports", "allowImportingTsExtensions", "verbatimModuleSyntax", "rootDirs",
+  "allowSyntheticDefaultImports", "allowImportingTsExtensions", "verbatimModuleSyntax", "rootDirs", "pathsBasePath",
 ];
 const started = Date.now();
 
@@ -40,16 +42,49 @@ function main(req) {
     for (let dir = path.dirname(abs); dir.length >= root.length; dir = path.dirname(dir)) dirs.add(dir);
   }
   const configs = new Set((req.configs || []).map((rel) => path.resolve(root, rel)).filter((p) => p.startsWith(root + path.sep)));
+  const host = makeHost(root, allowed, dirs);
+
+  const programs = programsOf(req, root, configs, notes, allowed.size);
+  const deadline = req.deadline_ms ? started + req.deadline_ms : Infinity;
+  const calls = [];
+  const stats = { files: allowed.size, calls_seen: 0, calls_answered: 0, programs: 0, files_total: 0, files_done: 0 };
+  for (const entry of programs) stats.files_total += entry.analyze ? entry.analyze.size : allowed.size;
+  for (const entry of programs) {
+    if (stats.programs > 0 && Date.now() > deadline) break; // out of time: the files of the later programs are not answered
+    stats.programs += 1;
+    scanProgram(entry, root, allowed, host, calls, stats, deadline, !!req.explain);
+    if (stats.partial) break;
+  }
+  calls.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.col - b.col || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+  stats.calls_answered = calls.length;
+  stats.sources_parsed = host.sourceCount();
+  stats.seconds = (Date.now() - started) / 1000;
+  stats.max_rss_kb = process.resourceUsage().maxRSS;
+  stats.typescript = ts.version;
+  return { calls, stats, notes: [...new Set(notes)].sort() };
+}
+
+/** The compiler host: reads only listed files and TypeScript's lib files; a file is read and parsed once for all programs. */
+function makeHost(root, allowed, dirs) {
   const libDir = path.dirname(ts.getDefaultLibFilePath({}));
   const isLib = (p) => path.dirname(p) === libDir && /^lib\..*\.d\.ts$/.test(path.basename(p));
-  const read = (p, set) => {
-    if (!(set.has(p) || isLib(p))) return undefined;
-    try { return fs.readFileSync(p, "utf8"); } catch { return undefined; }
+  const texts = new Map();
+  const sources = new Map();
+  const read = (p) => {
+    if (!(allowed.has(p) || isLib(p))) return undefined;
+    if (!texts.has(p)) {
+      try { texts.set(p, fs.readFileSync(p, "utf8")); } catch { texts.set(p, undefined); }
+    }
+    return texts.get(p);
   };
-  const host = {
+  return {
     getSourceFile(name, languageVersion) {
-      const text = read(name, allowed);
-      return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
+      const key = name + "|" + languageVersion; // what changes how a file is parsed
+      if (!sources.has(key)) {
+        const text = read(name);
+        sources.set(key, text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true));
+      }
+      return sources.get(key);
     },
     getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
     getDefaultLibLocation: () => libDir,
@@ -60,37 +95,54 @@ function main(req) {
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => "\n",
     fileExists: (p) => allowed.has(p) || (isLib(p) && fs.existsSync(p)),
-    readFile: (p) => read(p, allowed),
+    readFile: read,
     directoryExists: (p) => dirs.has(p) || p === libDir,
     realpath: (p) => p,
+    sourceCount: () => sources.size,
   };
-
-  const options = compilerOptions(req, root, configs, notes);
-  const rootNames = [...allowed.keys()];
-  const program = ts.createProgram({ rootNames, options, host });
-  const checker = program.getTypeChecker();
-  const analysis = new Analysis(program, checker, root, allowed, !!req.explain);
-  const calls = [];
-  const stats = { files: allowed.size, calls_seen: 0, calls_answered: 0 };
-  const analyze = req.analyze ? new Set(req.analyze) : null; // answer only for these files (all are in the program)
-  const deadline = req.deadline_ms ? started + req.deadline_ms : Infinity;
-  for (const sf of program.getSourceFiles()) {
-    if (!allowed.has(sf.fileName) || sf.isDeclarationFile || (analyze && !analyze.has(allowed.get(sf.fileName)))) continue;
-    if (Date.now() > deadline) { stats.partial = "time"; break; }
-    analysis.scan(sf, calls, stats);
-  }
-  calls.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.col - b.col || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
-  stats.calls_answered = calls.length;
-  stats.seconds = (Date.now() - started) / 1000;
-  stats.max_rss_kb = process.resourceUsage().maxRSS;
-  stats.typescript = ts.version;
-  return { calls, stats, notes: [...new Set(notes)].sort() };
 }
 
-function compilerOptions(req, root, configs, notes) {
+/** The groups of the request (tsconfig and the files it owns), merged where the compiler options are the same. */
+function programsOf(req, root, configs, notes, total) {
+  const groups = req.groups || [{ tsconfig: req.tsconfig || null, analyze: req.analyze || null }];
+  const byKey = new Map();
+  for (const group of groups) {
+    const options = compilerOptions(group.tsconfig, root, configs, notes);
+    const key = optionsKey(options);
+    if (!byKey.has(key)) byKey.set(key, { key, options, analyze: new Set(), all: false });
+    const entry = byKey.get(key);
+    if (group.analyze) for (const file of group.analyze) entry.analyze.add(file);
+    else entry.all = true;
+  }
+  const programs = [...byKey.values()].map((e) => ({ ...e, analyze: e.all ? null : e.analyze }));
+  const size = (e) => (e.analyze ? e.analyze.size : total);
+  // the biggest first, then by key: the order never depends on timing
+  return programs.sort((a, b) => size(b) - size(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/** The options as one string, with paths and baseUrl absolute, so equal options give equal strings. */
+function optionsKey(options) {
+  const sorted = {};
+  for (const name of Object.keys(options).sort()) sorted[name] = options[name];
+  return JSON.stringify(sorted);
+}
+
+function scanProgram(entry, root, allowed, host, calls, stats, deadline, explain) {
+  const program = ts.createProgram({ rootNames: [...allowed.keys()], options: entry.options, host });
+  const analysis = new Analysis(program, program.getTypeChecker(), root, allowed, explain);
+  for (const sf of program.getSourceFiles()) {
+    const rel = allowed.get(sf.fileName);
+    if (rel === undefined || sf.isDeclarationFile || (entry.analyze && !entry.analyze.has(rel))) continue;
+    analysis.scan(sf, calls, stats);
+    stats.files_done += 1;
+    if (Date.now() > deadline) { stats.partial = "time"; return; } // the files finished so far are kept
+  }
+}
+
+function compilerOptions(tsconfig, root, configs, notes) {
   const kept = {};
-  if (req.tsconfig) {
-    const configPath = path.resolve(root, req.tsconfig);
+  if (tsconfig) {
+    const configPath = path.resolve(root, tsconfig);
     const readConfig = (p) => (configs.has(p) ? fs.readFileSync(p, "utf8") : undefined);
     const text = readConfig(configPath);
     if (text === undefined) notes.push("tsconfig not readable");
@@ -103,6 +155,7 @@ function compilerOptions(req, root, configs, notes) {
       if (content.errors.some((e) => e.code !== 18003)) notes.push("tsconfig partly read: " + content.errors.filter((e) => e.code !== 18003).map((e) => ts.flattenDiagnosticMessageText(e.messageText, " ")).join("; ").slice(0, 200));
     }
   }
+  if (!kept.paths) delete kept.pathsBasePath; // where paths are counted from matters only when there are paths
   return {
     ...kept, noEmit: true, allowJs: true, checkJs: false, skipLibCheck: true, types: [], noResolve: false,
     module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, resolveJsonModule: false,

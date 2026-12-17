@@ -3,8 +3,9 @@
 Runs after parsing, linking and unique ids, on the same `ParsedProject` (so a target is picked by its function id
 and line, and the positions the parser noted are still there). Every file is in the compiler's program; the
 options come from the nearest tsconfig of each file as the importer finds it, so a repo with several (a root one
-and one in `app/`) gets one run per tsconfig, each answering for the files that tsconfig owns. Any failure is
-one warning and the import goes on with what the parser knows.
+and one in `app/`) is one Node process with a group per tsconfig, each answering for the files that tsconfig owns;
+groups whose compiler options are the same share one program. Any failure is one warning and the import goes on
+with what the parser knows.
 """
 
 from __future__ import annotations
@@ -41,17 +42,10 @@ def _groups(manifests: TsManifests) -> dict[str | None, list[str]]:
 
 def check_types(project: FetchedProject, manifests: TsManifests, out: ParsedProject) -> list[ImportNote]:
     """Add the compiler's answers to `out`. Returns at most one warning."""
-    files = sorted(manifests.files)
-    configs = _config_files(manifests)
-    warnings: list[str] = []
-    for tsconfig, owned in sorted(_groups(manifests).items(), key=lambda item: item[0] or ""):
-        result = runner.run_checker(
-            project.root, files, tsconfig=tsconfig, configs=configs, timeout_s=runner.DEFAULT_TIMEOUT_S,
-            request_extra={"analyze": owned},
-        )
-        apply_answers(out, result)
-        if result.warning and result.warning not in warnings:
-            warnings.append(result.warning)
-        if result.warning and not result.calls:
-            break  # no Node, not installed, a crash or a time-out: the next run would say the same
-    return [ImportNote(code="types", message=" ".join(warnings))] if warnings else []
+    groups = sorted(_groups(manifests).items(), key=lambda item: item[0] or "")
+    result = runner.run_checker(
+        project.root, sorted(manifests.files), groups=groups, configs=_config_files(manifests),
+        timeout_s=runner.DEFAULT_TIMEOUT_S,
+    )
+    apply_answers(out, result)
+    return [ImportNote(code="types", message=result.warning)] if result.warning else []

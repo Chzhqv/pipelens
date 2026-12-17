@@ -132,13 +132,17 @@ def run_checker(
     files: list[str],
     *,
     tsconfig: str | None = None,
+    groups: list[tuple[str | None, list[str] | None]] | None = None,
     configs: list[str] | None = None,
     timeout_s: float = DEFAULT_TIMEOUT_S,
     memory_mb: int = DEFAULT_MEMORY_MB,
     request_extra: dict[str, object] | None = None,
     extra_env: dict[str, str] | None = None,
 ) -> CheckerResult:
-    """Ask the compiler about every call in `files` (paths relative to `root`, as the parser knows them)."""
+    """Ask the compiler about every call in `files` (paths relative to `root`, as the parser knows them).
+
+    `groups`: (tsconfig, the files it owns) pairs, all answered by one Node process; groups with the same compiler
+    options share one program. `timeout_s` is for the whole run."""
     program = find_node()
     if program is None:
         return CheckerResult(warning="The TypeScript checker was skipped: Node was not found.")
@@ -149,7 +153,8 @@ def run_checker(
         return CheckerResult(warning=f"The TypeScript checker was skipped: it is not installed ({INSTALL_HINT}).")
     root = root.resolve()
     request = {
-        "root": str(root), "files": sorted(files), "tsconfig": tsconfig, "configs": sorted(configs or []),
+        "root": str(root), "files": sorted(files), "configs": sorted(configs or []),
+        "groups": [{"tsconfig": name, "analyze": owned} for name, owned in groups or [(tsconfig, None)]],
         "deadline_ms": int(timeout_s * 800), **(request_extra or {}),
     }
     command = node_command(program, version, root, memory_mb)
@@ -181,5 +186,6 @@ def parse_answer(out: bytes) -> CheckerResult:
     except (ValueError, KeyError, TypeError):
         return CheckerResult(warning="The TypeScript checker was skipped: its answer could not be read.")
     if result.stats.get("partial"):
-        result.warning = "The TypeScript checker ran out of time and answered for part of the files."
+        done, total = result.stats.get("files_done"), result.stats.get("files_total")
+        result.warning = f"The TypeScript checker ran out of time: it answered for {done} of {total} files."
     return result

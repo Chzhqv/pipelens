@@ -429,3 +429,61 @@ def test_a_site_the_parser_already_resolved_the_same_way_is_untouched(tmp_path):
     before = [(s.targets, s.via) for s in sites_of(parsed, "run")]
     applied = apply_answers(parsed, run_checker(project.root, ["a.ts"]))
     assert [(s.targets, s.via) for s in sites_of(parsed, "run")] == before and applied.unchanged == 1
+
+
+# ---- one process, programs shared by groups with the same options
+
+def monorepo(tmp_path, paths_for=None):
+    files = {}
+    for name in ("a", "b", "c"):
+        files[f"{name}/tsconfig.json"] = json.dumps({"compilerOptions": {"strict": True, **(paths_for or {}).get(name, {})}})
+        files[f"{name}/src/lib.ts"] = f"export function {name}Go() {{}}\nexport function {name}Run() {{ {name}Go(); }}\n"
+    return write_project(tmp_path / "proj", files)
+
+
+def owned(root):
+    names = ["a", "b", "c"]
+    groups = [(f"{n}/tsconfig.json", [f"{n}/src/lib.ts"]) for n in names]
+    return sorted(f"{n}/src/lib.ts" for n in names), groups, [f"{n}/tsconfig.json" for n in names]
+
+
+def test_groups_with_the_same_options_share_one_program(tmp_path):
+    root = monorepo(tmp_path)
+    files, groups, configs = owned(root)
+    result = run_checker(root, files, groups=groups, configs=configs)
+    assert result.stats["programs"] == 1 and result.warning is None
+    assert sorted(c.text for c in result.calls) == ["aGo", "bGo", "cGo"]
+    assert result.stats["files_done"] == result.stats["files_total"] == 3
+
+
+def test_groups_with_different_paths_get_their_own_program_and_both_resolve(tmp_path):
+    root = monorepo(tmp_path, {"b": {"baseUrl": ".", "paths": {"@b/*": ["src/*"]}}, "c": {"baseUrl": ".", "paths": {"@c/*": ["src/*"]}}})
+    files, groups, configs = owned(root)
+    result = run_checker(root, files, groups=groups, configs=configs)
+    assert result.stats["programs"] == 3
+    assert sorted(c.text for c in result.calls) == ["aGo", "bGo", "cGo"]
+    assert result.stats["sources_parsed"] < 3 * (3 + 100)  # a file is parsed once for all programs, not once per program
+
+
+def test_a_short_limit_keeps_the_finished_files_and_says_how_many(tmp_path):
+    root = monorepo(tmp_path, {"b": {"baseUrl": ".", "paths": {"@b/*": ["src/*"]}}})
+    files, groups, configs = owned(root)
+    result = run_checker(root, files, groups=groups, configs=configs, request_extra={"deadline_ms": 1})
+    assert result.stats["partial"] == "time"
+    done, total = result.stats["files_done"], result.stats["files_total"]
+    assert (done, total) == (1, 3) and len(result.calls) == 1
+    assert result.warning == "The TypeScript checker ran out of time: it answered for 1 of 3 files."
+
+
+def test_the_biggest_group_goes_first_whatever_the_order_asked(tmp_path):
+    files = {"big/tsconfig.json": json.dumps({"compilerOptions": {"strict": True}}), "small/tsconfig.json": "{}"}
+    for i in range(3):
+        files[f"big/src/f{i}.ts"] = f"export function g{i}() {{}}\nexport function r{i}() {{ g{i}(); }}\n"
+    files["small/src/s.ts"] = "export function sg() {}\nexport function sr() { sg(); }\n"
+    root = write_project(tmp_path / "proj", files)
+    big = sorted(f"big/src/f{i}.ts" for i in range(3))
+    for order in ([("small/tsconfig.json", ["small/src/s.ts"]), ("big/tsconfig.json", big)],
+                  [("big/tsconfig.json", big), ("small/tsconfig.json", ["small/src/s.ts"])]):
+        result = run_checker(root, [*big, "small/src/s.ts"], groups=order, configs=["big/tsconfig.json", "small/tsconfig.json"],
+                             request_extra={"deadline_ms": 1})
+        assert {c.file for c in result.calls} == {"big/src/f0.ts"}  # the same file first both times
