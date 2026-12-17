@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from pipelens.flow.schema import SCHEMA_VERSION, Flow
 from pipelens.flow.validate import FlowError
+from pipelens.architecture.graph import ProjectGraph
 from pipelens.architecture.models import Architecture
 from pipelens.importer.tour import Tour, TourStart
 from pipelens.recording.format import MissedCall, Overlay, RecordedEvent, RecordedStop, RecordedTour, Recording
@@ -22,7 +24,22 @@ SCHEMA_DIR = REPO_ROOT / "schema"
 
 
 def _dump(schema: dict) -> str:
-    return json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(_plain_tuples(schema), indent=2, ensure_ascii=False) + "\n"
+
+
+def _plain_tuples(node: Any) -> Any:
+    """Tuples as draft-07 "items: [...]": json-schema-to-typescript does not read "prefixItems".
+
+    Only in the files. The models keep "prefixItems", because OpenAPI does not allow a list in "items".
+    """
+    if isinstance(node, list):
+        return [_plain_tuples(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    plain = {key: _plain_tuples(value) for key, value in node.items() if key != "prefixItems"}
+    if "prefixItems" in node:
+        plain = {"items": _plain_tuples(node["prefixItems"]), **plain}
+    return plain
 
 
 def build_schemas() -> dict[str, str]:
@@ -60,8 +77,14 @@ def build_schemas() -> dict[str, str]:
     architecture["$id"] = "https://pipelens.local/schema/architecture.json"
     architecture["title"] = "Architecture"
 
+    graph = ProjectGraph.model_json_schema()
+    graph["$defs"] = dict(sorted(graph["$defs"].items()))
+    graph["$id"] = "https://pipelens.local/schema/project-graph.json"
+    graph["title"] = "ProjectGraph"
+
     return {
         "architecture.schema.json": _dump(architecture),
+        "project-graph.schema.json": _dump(graph),
         "flow.schema.json": _dump(flow),
         "run-events.schema.json": _dump(events),
         "flow-error.schema.json": _dump(errors),

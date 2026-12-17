@@ -19,6 +19,7 @@ const files = [
   // Recording is the root; RecordedTour, RecordedStop, Overlay and MissedCall ride along in $defs.
   ["recording.schema.json", "Recording", { unreachableDefinitions: true }],
   ["architecture.schema.json", "Architecture"],
+  ["project-graph.schema.json", "ProjectGraph"],
 ];
 
 export async function generate() {
