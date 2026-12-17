@@ -1,0 +1,50 @@
+/** The application: home, or one open project. Keeps the address bar and the open project in step. */
+import { useEffect } from 'react'
+import { useRun } from '../model/run'
+import { useWorkspace } from '../model/workspace'
+import { findTarget, nameTarget, readRoute, writeRoute } from './route'
+import { Workspace } from './Workspace'
+import '../ui/tokens.css'
+import '../ui/ui.css'
+import './app.css'
+
+function useAddress() {
+  useEffect(() => {
+    let wanted = ''
+    const follow = () => {
+      const route = readRoute(location.hash)
+      const { importId, graph, open, close, show, look } = useWorkspace.getState()
+      show(route.view)
+      if (!route.importId) return importId && close()
+      if (route.importId !== importId) {
+        wanted = route.at
+        useRun.getState().reset()
+        void open(route.importId)
+      } else if (graph) look(findTarget(graph, route.at))
+    }
+    follow()
+    window.addEventListener('hashchange', follow)
+    const unsubscribe = useWorkspace.subscribe((now, before) => {
+      if (now.graph && now.graph !== before.graph) {
+        void useRun.getState().loadLists()
+        if (wanted) now.look(findTarget(now.graph, wanted))
+        wanted = ''
+        return
+      }
+      if (!now.graph || (now.target === before.target && now.view === before.view)) return
+      const hash = writeRoute({ importId: now.importId, view: now.view, at: nameTarget(now.graph, now.target) })
+      // Another view is a new page for the back button; another function is not.
+      if (hash !== location.hash) history[now.view === before.view ? 'replaceState' : 'pushState'](null, '', hash)
+    })
+    return () => {
+      window.removeEventListener('hashchange', follow)
+      unsubscribe()
+    }
+  }, [])
+}
+
+export default function App() {
+  useAddress()
+  const importId = useWorkspace((s) => s.importId)
+  return <div className="pl app">{importId ? <Workspace /> : null}</div>
+}

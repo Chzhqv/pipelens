@@ -1,0 +1,93 @@
+.explorer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.explorer-filter {
+  position: relative;
+  padding: 0 8px 8px;
+  color: var(--text-3);
+}
+.explorer-filter .icon {
+  position: absolute;
+  top: 8px;
+  left: 17px;
+}
+.explorer-filter .field {
+  padding-left: 29px;
+}
+.explorer-tree {
+  flex: 1;
+  min-height: 0;
+}
+.explorer-tree:focus-visible {
+  outline: none;
+}
+.explorer-tree:focus-visible .is-cursor {
+  box-shadow: 0 0 0 1.5px var(--select) inset;
+}
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px;
+  padding-right: 8px;
+  border-radius: var(--radius-s);
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.tree-row:hover {
+  background: rgb(255 255 255 / 0.035);
+  color: var(--text);
+}
+.tree-row.is-chosen {
+  background: rgb(255 255 255 / 0.085);
+  color: var(--text);
+}
+.tree-row.is-function .tree-name {
+  font: 12px var(--mono);
+}
+.tree-row.is-part .tree-name {
+  color: var(--text);
+  font-weight: 500;
+}
+.tree-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 100%;
+  color: var(--text-3);
+}
+.tree-arrow .icon {
+  transition: transform var(--quick);
+}
+.tree-arrow.is-open .icon {
+  transform: rotate(90deg);
+}
+.tree-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.explorer-none {
+  position: absolute;
+  top: 52px;
+  padding: 0 16px;
+  color: var(--text-3);
+}

@@ -1,0 +1,119 @@
+.map,
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.map-canvas {
+  cursor: grab;
+}
+.map-canvas:active {
+  cursor: grabbing;
+}
+.map-canvas:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius-l);
+}
+.map-canvas canvas {
+  display: block;
+  touch-action: none;
+  animation: map-in 700ms var(--ease);
+}
+@keyframes map-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-canvas canvas {
+    animation: none;
+  }
+}
+
+.map-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--stage), 0 0 8px var(--stage), 0 1px 2px var(--stage);
+  will-change: transform;
+}
+.map-label-part {
+  color: var(--text);
+  font: 500 13px / 17px var(--sans);
+  text-align: center;
+  transition: opacity var(--calm);
+}
+.map-label-part small {
+  display: block;
+  color: var(--text-3);
+  font: 400 11px / 14px var(--sans);
+}
+.map-label-part.is-quiet {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.map-label-part.is-back {
+  opacity: 0.42;
+}
+.map-label-part.is-back small {
+  display: none;
+}
+.map-label-name {
+  color: var(--text-2);
+  font: 11.5px / 15px var(--mono);
+}
+.map-label-name.is-selected {
+  color: var(--select);
+  font-size: 13px;
+}
+
+.map-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.map-card {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  display: grid;
+  gap: 1px;
+  max-width: 60%;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: rgb(23 24 26 / 0.92);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text-3);
+  font-size: var(--size-s);
+  pointer-events: none;
+}
+.map-card strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 500;
+}
+.map-card strong.is-code {
+  font: 12px / 18px var(--mono);
+}
+.map-wait,
+.map-none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--text-3);
+}

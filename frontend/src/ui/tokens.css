@@ -1,0 +1,95 @@
+/* The look of pipelens in one place. Components use these names, never a colour of their own. */
+
+@font-face {
+  font-family: 'Plex Sans';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plex Sans';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plex Sans';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+.pl {
+  color-scheme: dark;
+
+  /* Surfaces, from the farthest to the nearest. Neutral with a drop of warmth. */
+  --ground: #0e0f10;
+  --stage: #121314;
+  --surface: #17181a;
+  --raised: #1e2022;
+  --hover: #232628;
+  --pressed: #2a2d30;
+  --line: rgb(255 255 255 / 0.065);
+  --line-strong: rgb(255 255 255 / 0.13);
+
+  --text: #e7e6e3;
+  --text-2: #b0afab;
+  --text-3: #8d8c88;
+
+  /* Colour means something: gold is a live signal, red is an error. Nothing else may use them. */
+  --signal: #f3c77b;
+  --signal-soft: rgb(243 199 123 / 0.14);
+  --danger: #e5867a;
+  --danger-soft: rgb(229 134 122 / 0.13);
+  --select: #f2f1ee;
+
+  /* Code */
+  --code-word: #b9a7d6;
+  --code-text: #a8c3a0;
+  --code-number: #d3b48c;
+  --code-note: #807f7b;
+  --code-name: #a9bfdb;
+
+  --sans: 'Plex Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --size-s: 12px;
+  --size-m: 13px;
+  --size-l: 15px;
+  --size-xl: 22px;
+
+  --radius-s: 5px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --row: 26px;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 40px rgb(0 0 0 / 0.5);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --quick: 130ms;
+  --calm: 240ms;
+
+  font: 400 var(--size-m) / 1.45 var(--sans);
+  color: var(--text);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl {
+    --quick: 0ms;
+    --calm: 0ms;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .pl {
+    --line: rgb(255 255 255 / 0.2);
+    --line-strong: rgb(255 255 255 / 0.4);
+    --text-2: #d0cfcc;
+    --text-3: #b8b7b3;
+  }
+}

@@ -1,0 +1,99 @@
+/** Names over the map. They are HTML, so they stay sharp; only those that fit are shown, the important ones first. */
+import { type Camera, Vector3 } from 'three'
+import type { SceneData, SceneFocus } from './types'
+
+interface Label {
+  element: HTMLElement
+  at: Vector3
+  /** Pixels the label sits above its point, from the point's size in space. */
+  lift: number
+  priority: number
+  width: number
+  height: number
+  node: number
+}
+
+interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+const overlaps = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+export class Labels {
+  private readonly layer: HTMLElement
+  private readonly data: SceneData
+  private balls: Label[] = []
+  private names: Label[] = []
+  private readonly point = new Vector3()
+
+  constructor(container: HTMLElement, data: SceneData) {
+    this.data = data
+    this.layer = document.createElement('div')
+    this.layer.className = 'map-labels'
+    this.layer.setAttribute('aria-hidden', 'true') // the explorer and the inspector say the same, in order
+    container.append(this.layer)
+    this.balls = data.balls.map((ball) => {
+      const element = this.make(`map-label map-label-part${ball.quiet ? ' is-quiet' : ''}`, ball.label, ball.detail)
+      element.style.setProperty('--tint', `rgb(${ball.tint.map((c) => Math.round(c * 255)).join(' ')})`)
+      return this.measure({ element, at: new Vector3(ball.x, ball.y + ball.radius, ball.z), lift: 0, priority: (ball.quiet ? 0 : 1000) + ball.radius, width: 0, height: 0, node: -1 })
+    })
+  }
+
+  private make(className: string, text: string, detail?: string): HTMLElement {
+    const element = document.createElement('div')
+    element.className = className
+    const name = document.createElement('span')
+    name.textContent = text
+    element.append(name)
+    if (detail) {
+      const small = document.createElement('small')
+      small.textContent = detail
+      element.append(small)
+    }
+    this.layer.append(element)
+    return element
+  }
+
+  private measure(label: Label): Label {
+    label.width = label.element.offsetWidth
+    label.height = label.element.offsetHeight
+    return label
+  }
+
+  /** Which functions are named. The balls' labels step back when one of them is looked at. */
+  focus(focus: SceneFocus) {
+    for (const label of this.names) label.element.remove()
+    this.names = focus.named.map((node, rank) => {
+      const strong = node === focus.selected
+      const element = this.make(`map-label map-label-name${strong ? ' is-selected' : ''}`, this.data.nameOf(node))
+      const at = new Vector3().fromArray(this.data.nodes, node * 3)
+      return this.measure({ element, at, lift: this.data.sizes[node], priority: strong ? 5000 : 900 - rank, width: 0, height: 0, node })
+    })
+    this.balls.forEach((label, i) => label.element.classList.toggle('is-back', focus.named.length > 0 && i !== focus.ball))
+  }
+
+  place(camera: Camera, width: number, height: number, scale: number) {
+    const taken: Box[] = []
+    const all = [...this.names, ...this.balls].sort((a, b) => b.priority - a.priority)
+    for (const label of all) {
+      this.point.copy(label.at).applyMatrix4(camera.matrixWorldInverse)
+      const depth = -this.point.z
+      this.point.applyMatrix4(camera.projectionMatrix)
+      const x = (this.point.x * 0.5 + 0.5) * width
+      const y = (0.5 - this.point.y * 0.5) * height - (label.lift * scale) / Math.max(depth, 1) - 7
+      const box = { left: x - label.width / 2 - 3, right: x + label.width / 2 + 3, top: y - label.height, bottom: y }
+      const shown = depth > 1 && box.right > 0 && box.left < width && box.bottom > 0 && box.top < height && !taken.some((other) => overlaps(box, other))
+      label.element.style.visibility = shown ? 'visible' : 'hidden'
+      if (!shown) continue
+      taken.push(box)
+      label.element.style.transform = `translate(${Math.round(x - label.width / 2)}px, ${Math.round(y - label.height)}px)`
+    }
+  }
+
+  dispose() {
+    this.layer.remove()
+  }
+}
