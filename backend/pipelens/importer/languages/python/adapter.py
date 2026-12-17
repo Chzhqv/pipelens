@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tokenize
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,12 +13,18 @@ from pipelens.importer.languages.python import entry
 from pipelens.importer.languages.python.detect import TABLE
 from pipelens.importer.languages.python.imports import python_file_imports
 from pipelens.importer.languages.python.parse import parse_python_file, read_scripts
+from pipelens.importer.languages.python.roots import ImportRoots
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
     from pipelens.importer.graph import FunctionIndex
 
 EXTENSIONS = frozenset({".py"})
+
+
+@dataclass
+class PythonManifests(Manifests):
+    roots: ImportRoots = field(kw_only=True)  # where the project's files import from
 
 
 class PythonAdapter(BaseAdapter):
@@ -29,10 +36,11 @@ class PythonAdapter(BaseAdapter):
     llm_http = TABLE
 
     def read_manifests(self, project: FetchedProject) -> Manifests:
-        return Manifests(scripts=read_scripts(project))
+        files = [f for f in project.files if is_python(f)]
+        return PythonManifests(scripts=read_scripts(project), roots=ImportRoots(project, files))
 
-    def parse_file(self, project: FetchedProject, manifests: Manifests, file: str, out: ParsedProject) -> None:
-        parse_python_file(project, file, out)
+    def parse_file(self, project: FetchedProject, manifests: PythonManifests, file: str, out: ParsedProject) -> None:
+        parse_python_file(project, manifests.roots, file, out)
 
     def entry_points(self, manifests: Manifests, out: ParsedProject, index: FunctionIndex) -> dict[str, list[str]]:
         return entry.find_entry_points(manifests, out, index, is_python)
@@ -40,8 +48,8 @@ class PythonAdapter(BaseAdapter):
     def is_public(self, function: FunctionFact) -> bool:
         return entry.is_public(function)
 
-    def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
-        return python_file_imports(project, [f for f in project.files if is_python(f)])
+    def file_imports(self, project: FetchedProject, manifests: PythonManifests, out: ParsedProject) -> list[FileImport]:
+        return python_file_imports(project, manifests.roots, [f for f in project.files if is_python(f)])
 
     def read_text(self, path: Path) -> str:
         """Numbered the same way `ast` numbers lines; respects a '# coding:' line."""

@@ -22,27 +22,21 @@ from typing import TYPE_CHECKING
 from pipelens.importer.facts import CallSite, ClassFact, ExternalCall, FunctionFact, ImportNote, ModuleFact
 from pipelens.importer.languages.base import ParsedProject
 from pipelens.importer.languages.python.detect import literal_kwargs, match_call
+from pipelens.importer.languages.python.roots import ImportRoots, module_name
 
 if TYPE_CHECKING:
     from pipelens.importer.fetch import FetchedProject
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 MAX_TEXT_CHARS = 120
+NO_LINK = "?"  # put before an imported name that only looks like a project module, so it never gets an arrow
 
 
-def parse_python_file(project: FetchedProject, file: str, out: ParsedProject) -> None:
+def parse_python_file(project: FetchedProject, roots: ImportRoots, file: str, out: ParsedProject) -> None:
     """Add the facts of one Python file to `out`. A file that cannot be parsed becomes a warning."""
     tree = _parse_file(project, file, out.warnings)
     if tree is not None:
-        _ModuleParser(out, tree, file, module_name(project.module_path(file))).run()
-
-
-def module_name(path: str) -> str:
-    """'pkg/mod.py' -> 'pkg.mod'; 'pkg/__init__.py' -> 'pkg'."""
-    parts = path.removesuffix(".py").split("/")
-    if len(parts) > 1 and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts)
+        _ModuleParser(out, tree, file, module_name(project.module_path(file)), roots).run()
 
 
 def read_scripts(project: FetchedProject) -> dict[str, str]:
@@ -194,11 +188,13 @@ class _Scope:
 class _ModuleParser:
     """Collects the facts of one module into `parsed`."""
 
-    def __init__(self, parsed: ParsedProject, tree: ast.Module, file: str, module: str):
+    def __init__(self, parsed: ParsedProject, tree: ast.Module, file: str, module: str, roots: ImportRoots):
         self.parsed = parsed
         self.tree = tree
         self.file = file
         self.module = module
+        self.roots = roots
+        self.relative: set[str] = set()  # aliases of relative imports: their names are fact names already
         self.is_package = file.endswith("__init__.py")
         self.aliases = self._collect_imports()
         self.top_names = {d.name for d in iter_definitions(tree.body)}
@@ -240,7 +236,10 @@ class _ModuleParser:
                 for item in node.names:
                     if item.name != "*":
                         target = f"{base}.{item.name}" if base else item.name
-                        aliases.setdefault(item.asname or item.name, target)
+                        alias = item.asname or item.name
+                        if node.level and alias not in aliases:
+                            self.relative.add(alias)
+                        aliases.setdefault(alias, target)
         return aliases
 
     def _import_base(self, node: ast.ImportFrom) -> str:
@@ -375,10 +374,12 @@ class _ModuleParser:
 
     def _match(self, call: ast.Call, scope: _Scope):
         dotted, _ = self._resolve(call.func, scope)
-        return match_call(dotted) if dotted else None
+        return match_call(dotted.removeprefix(NO_LINK)) if dotted else None
 
     def _call_site(self, call: ast.Call, scope: _Scope) -> CallSite:
         dotted, via = self._resolve(call.func, scope)
+        if dotted and dotted.startswith(NO_LINK):
+            dotted, via = None, "name"
         return CallSite(text=_unparse(call.func), line=call.lineno, via=via, targets=[dotted] if dotted else [])
 
     def _dispatch_site(self, call: ast.Call, scope: _Scope, own_name: str, target: ast.expr) -> CallSite:
@@ -424,10 +425,19 @@ class _ModuleParser:
         """Replace the first part by what it was imported as, or mark it as ours."""
         head, rest = parts[0], parts[1:]
         if head in self.aliases:
-            return ".".join([self.aliases[head], *rest])
+            return self._imported(head, ".".join([self.aliases[head], *rest]))
         if head in self.top_names:
             return ".".join([self.module, head, *rest])
         return None
+
+    def _imported(self, alias: str, dotted: str) -> str:
+        """The name in fact ids of something imported; a package from outside the project keeps its own name."""
+        if alias in self.relative:
+            return dotted
+        found = self.roots.qualify(dotted, self.file)
+        if found is None and self.roots.is_project_name(dotted):
+            return NO_LINK + dotted
+        return found or dotted
 
     def _qualify_expr(self, node: ast.expr) -> str | None:
         base, attrs = split_callee(node)
