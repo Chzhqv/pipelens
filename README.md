@@ -72,7 +72,15 @@ What is different with Claude Code:
 The variable is called `OPENROUTER_API_KEY`. A bare `claude-...` model name is sent as its
 `openrouter/anthropic/...` name.
 
-> **TODO: where to put the key is not decided yet.** This section will say where it lives.
+Put the key in a file called `.env` at the repository root, next to this README:
+
+```sh
+PIPELENS_LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-key-here
+```
+
+Git ignores `.env`. Run `chmod 600 .env` so only your user can read it. If `OPENROUTER_API_KEY` is
+also set in the environment, that value is used instead of the one in the file.
 
 Never commit the key or paste it into a flow. Restart the backend after you change it.
 
