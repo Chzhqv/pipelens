@@ -167,7 +167,7 @@ async def run_import_job(
             on_status=lambda status: repo.set_status(record.id, status),
         )
         store.create_flow(result.flow.model_dump(mode="json"))  # before "done", so it can be opened at once
-        repo.finish(record.id, result.flow, result.graph, [str(w) for w in result.warnings])
+        repo.finish(record.id, result.flow, result.graph, [str(w) for w in result.warnings], result.project_facts)
     except FetchError as exc:
         repo.fail(record.id, str(exc))
     except Exception as exc:

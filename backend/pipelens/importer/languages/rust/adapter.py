@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pipelens.importer.facts import FunctionFact
+from pipelens.importer.facts import FileImport, FunctionFact
 from pipelens.importer.languages.base import BaseAdapter, Manifests, ParsedProject
 from pipelens.importer.languages.rust.detect import TABLE
+from pipelens.importer.languages.rust.imports import rust_file_imports
 from pipelens.importer.languages.rust.link import link_rust
 from pipelens.importer.languages.rust.manifests import RustManifests, read_cargo
 from pipelens.importer.languages.rust.parse import TAG, parse_rust_file
@@ -52,6 +53,10 @@ class RustAdapter(BaseAdapter):
         assert isinstance(manifests, RustManifests)
         known = {f.id for f in out.functions}
         return {fn_id: list(reasons) for fn_id, reasons in manifests.roots.items() if fn_id in known}
+
+    def file_imports(self, project: FetchedProject, manifests: Manifests, out: ParsedProject) -> list[FileImport]:
+        assert isinstance(manifests, RustManifests)
+        return rust_file_imports(project, manifests, sorted(manifests.files))
 
     def is_public(self, function: FunctionFact) -> bool:
         """`pub` (not `pub(crate)` or `pub(super)`); the parser keeps the visibility with the attributes."""

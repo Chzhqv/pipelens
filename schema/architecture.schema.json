@@ -1,0 +1,597 @@
+{
+  "$defs": {
+    "Coverage": {
+      "description": "How much of the project the parts and links cover.\n\nThe three call counts add up to `calls`. `calls_outside`: parsing named the callee as a package, a global or a\nlocal helper, so no arrow is right. `calls_untraced`: parsing cannot tell what is called (also a dotted name that\nis no project function: today's data does not always tell a package from a method it missed).",
+      "properties": {
+        "functions": {
+          "title": "Functions",
+          "type": "integer"
+        },
+        "functions_on_map": {
+          "title": "Functions On Map",
+          "type": "integer"
+        },
+        "files": {
+          "title": "Files",
+          "type": "integer"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "calls_linked": {
+          "title": "Calls Linked",
+          "type": "integer"
+        },
+        "calls_outside": {
+          "title": "Calls Outside",
+          "type": "integer"
+        },
+        "calls_untraced": {
+          "title": "Calls Untraced",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "functions",
+        "functions_on_map",
+        "files",
+        "calls",
+        "calls_linked",
+        "calls_outside",
+        "calls_untraced"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "Evidence": {
+      "description": "One place in the code a person can open to see why two parts are linked.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "call",
+            "import"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "caller": {
+          "description": "A call: the id of the calling function. An import: the importing file.",
+          "title": "Caller",
+          "type": "string"
+        },
+        "callee": {
+          "description": "A call: the id of the function called. An import: the imported file.",
+          "title": "Callee",
+          "type": "string"
+        },
+        "file": {
+          "description": "The file the call or import is written in.",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "integer"
+        },
+        "text": {
+          "description": "The call or import as written.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "caller",
+        "callee",
+        "file",
+        "line",
+        "text"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "External": {
+      "properties": {
+        "library": {
+          "title": "Library",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "llm_call",
+            "http_call"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "parts": {
+          "description": "Keys of the parts that make these calls.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "library",
+        "kind",
+        "count",
+        "parts"
+      ],
+      "title": "External",
+      "type": "object"
+    },
+    "HideEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "hide",
+          "title": "Op",
+          "type": "string"
+        },
+        "part": {
+          "maxLength": 300,
+          "title": "Part",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "part"
+      ],
+      "title": "HideEdit",
+      "type": "object"
+    },
+    "Link": {
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "imports": {
+          "title": "Imports",
+          "type": "integer"
+        },
+        "confidence": {
+          "description": "The weakest confidence among the calls; imports are exact.",
+          "enum": [
+            "exact",
+            "likely",
+            "unknown"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "origin": {
+          "default": "parsed",
+          "enum": [
+            "parsed",
+            "ai"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Up to 5 pieces: calls first, at most 3, then imports.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "calls",
+        "imports",
+        "confidence",
+        "evidence"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "MergeEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "merge",
+          "title": "Op",
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 2,
+          "title": "Parts",
+          "type": "array"
+        },
+        "into": {
+          "maxLength": 300,
+          "title": "Into",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "parts",
+        "into"
+      ],
+      "title": "MergeEdit",
+      "type": "object"
+    },
+    "MoveEdit": {
+      "additionalProperties": false,
+      "description": "Move a file, or every file under a folder, into an existing part (`to`) or a new part of the person's (`to_new`).",
+      "properties": {
+        "op": {
+          "const": "move",
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To"
+        },
+        "to_new": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To New"
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ],
+      "title": "MoveEdit",
+      "type": "object"
+    },
+    "Part": {
+      "properties": {
+        "key": {
+          "description": "Stable name of the part, made from a folder: 'dir:src/board', 'tests', 'human:core'.",
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "code",
+            "tests",
+            "tooling"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "folder",
+            "ai",
+            "human"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/PartCounts"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "summary",
+        "kind",
+        "origin",
+        "files",
+        "counts"
+      ],
+      "title": "Part",
+      "type": "object"
+    },
+    "PartCounts": {
+      "properties": {
+        "files": {
+          "title": "Files",
+          "type": "integer"
+        },
+        "functions": {
+          "title": "Functions",
+          "type": "integer"
+        },
+        "classes": {
+          "title": "Classes",
+          "type": "integer"
+        },
+        "on_map": {
+          "description": "Functions of this part that the map (the flow) shows.",
+          "title": "On Map",
+          "type": "integer"
+        },
+        "external_calls": {
+          "description": "LLM and HTTP calls written in this part.",
+          "title": "External Calls",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "functions",
+        "classes",
+        "on_map",
+        "external_calls"
+      ],
+      "title": "PartCounts",
+      "type": "object"
+    },
+    "PartRef": {
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name"
+      ],
+      "title": "PartRef",
+      "type": "object"
+    },
+    "RenameEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "rename",
+          "title": "Op",
+          "type": "string"
+        },
+        "part": {
+          "maxLength": 300,
+          "title": "Part",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "part",
+        "name"
+      ],
+      "title": "RenameEdit",
+      "type": "object"
+    },
+    "SummaryEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "summary",
+          "title": "Op",
+          "type": "string"
+        },
+        "part": {
+          "maxLength": 300,
+          "title": "Part",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "part",
+        "summary"
+      ],
+      "title": "SummaryEdit",
+      "type": "object"
+    },
+    "UnmatchedEdit": {
+      "properties": {
+        "index": {
+          "description": "Position in the list of edits, from 0.",
+          "title": "Index",
+          "type": "integer"
+        },
+        "edit": {
+          "discriminator": {
+            "mapping": {
+              "hide": "#/$defs/HideEdit",
+              "merge": "#/$defs/MergeEdit",
+              "move": "#/$defs/MoveEdit",
+              "rename": "#/$defs/RenameEdit",
+              "summary": "#/$defs/SummaryEdit"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RenameEdit"
+            },
+            {
+              "$ref": "#/$defs/SummaryEdit"
+            },
+            {
+              "$ref": "#/$defs/MoveEdit"
+            },
+            {
+              "$ref": "#/$defs/MergeEdit"
+            },
+            {
+              "$ref": "#/$defs/HideEdit"
+            }
+          ],
+          "title": "Edit"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "edit",
+        "reason"
+      ],
+      "title": "UnmatchedEdit",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "parts": {
+      "items": {
+        "$ref": "#/$defs/Part"
+      },
+      "title": "Parts",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/Link"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "externals": {
+      "items": {
+        "$ref": "#/$defs/External"
+      },
+      "title": "Externals",
+      "type": "array"
+    },
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
+    "hidden_parts": {
+      "description": "Parts the person hid; they and their links are left out above.",
+      "items": {
+        "$ref": "#/$defs/PartRef"
+      },
+      "title": "Hidden Parts",
+      "type": "array"
+    },
+    "edits": {
+      "description": "The stored edits, in the order they are applied.",
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "hide": "#/$defs/HideEdit",
+            "merge": "#/$defs/MergeEdit",
+            "move": "#/$defs/MoveEdit",
+            "rename": "#/$defs/RenameEdit",
+            "summary": "#/$defs/SummaryEdit"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/RenameEdit"
+          },
+          {
+            "$ref": "#/$defs/SummaryEdit"
+          },
+          {
+            "$ref": "#/$defs/MoveEdit"
+          },
+          {
+            "$ref": "#/$defs/MergeEdit"
+          },
+          {
+            "$ref": "#/$defs/HideEdit"
+          }
+        ]
+      },
+      "title": "Edits",
+      "type": "array"
+    },
+    "edits_unmatched": {
+      "description": "Edits that matched nothing in this import; kept, not applied.",
+      "items": {
+        "$ref": "#/$defs/UnmatchedEdit"
+      },
+      "title": "Edits Unmatched",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project",
+    "parts",
+    "links",
+    "externals",
+    "coverage",
+    "hidden_parts",
+    "edits",
+    "edits_unmatched"
+  ],
+  "title": "Architecture",
+  "type": "object",
+  "$id": "https://pipelens.local/schema/architecture.json"
+}
