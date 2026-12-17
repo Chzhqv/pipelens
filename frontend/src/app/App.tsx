@@ -12,31 +12,36 @@ import './app.css'
 
 function useAddress() {
   useEffect(() => {
-    let wanted = ''
+    let following = false
+    const write = (how: 'pushState' | 'replaceState') => {
+      const { importId, graph, view, target } = useWorkspace.getState()
+      const hash = graph ? writeRoute({ importId, view, at: nameTarget(graph, target) }) : location.hash
+      if (hash !== location.hash) history[how](null, '', hash)
+    }
     const follow = () => {
       const route = readRoute(location.hash)
       const { importId, graph, open, close, show, look } = useWorkspace.getState()
+      following = true // the address leads: writing it now would put a new page over the one gone back to
       show(route.view)
-      if (!route.importId) return importId && close()
       if (route.importId !== importId) {
-        wanted = route.at
         useRun.getState().reset()
-        void open(route.importId)
+        if (route.importId) void open(route.importId)
+        else close()
       } else if (graph) look(findTarget(graph, route.at))
+      following = false
     }
     follow()
     window.addEventListener('hashchange', follow)
     const unsubscribe = useWorkspace.subscribe((now, before) => {
-      if (now.graph && now.graph !== before.graph) {
+      if (!now.graph) return
+      if (now.graph !== before.graph) {
         void useRun.getState().loadLists()
-        if (wanted) now.look(findTarget(now.graph, wanted))
-        wanted = ''
-        return
+        if (!before.graph) now.look(findTarget(now.graph, readRoute(location.hash).at)) // just opened
+        write('replaceState')
+      } else if (!following && (now.target !== before.target || now.view !== before.view)) {
+        // Another view is a new page for the back button; another function is not.
+        write(now.view === before.view ? 'replaceState' : 'pushState')
       }
-      if (!now.graph || (now.target === before.target && now.view === before.view)) return
-      const hash = writeRoute({ importId: now.importId, view: now.view, at: nameTarget(now.graph, now.target) })
-      // Another view is a new page for the back button; another function is not.
-      if (hash !== location.hash) history[now.view === before.view ? 'replaceState' : 'pushState'](null, '', hash)
     })
     return () => {
       window.removeEventListener('hashchange', follow)
@@ -48,5 +53,9 @@ function useAddress() {
 export default function App() {
   useAddress()
   const importId = useWorkspace((s) => s.importId)
+  const project = useWorkspace((s) => s.graph?.project)
+  useEffect(() => {
+    document.title = project ? `${project} · pipelens` : 'pipelens'
+  }, [project])
   return <div className="pl app">{importId ? <Workspace /> : <Home />}</div>
 }
