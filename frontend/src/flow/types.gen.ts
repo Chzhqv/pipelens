@@ -1129,3 +1129,32 @@ export interface GraphExternal {
   api: string;
   line: number;
 }
+
+/**
+ * One import in the list of projects.
+ */
+export interface ImportListItem {
+  id: string;
+  /**
+   * The last part of the folder or the repository's name.
+   */
+  name: string;
+  source: string;
+  status: "pending" | "parsing" | "naming" | "done" | "failed";
+  created_at: string | null;
+  error: string | null;
+  /**
+   * False for an import without whole-project facts: `/graph` answers 409.
+   */
+  has_graph: boolean;
+  /**
+   * 0 when not known.
+   */
+  functions: number;
+  /**
+   * 0 when not known.
+   */
+  files: number;
+  languages: string[];
+  recordings: number;
+}
