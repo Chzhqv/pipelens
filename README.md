@@ -32,7 +32,11 @@ From the repository root:
 python3 -m venv .venv
 .venv/bin/pip install -e "backend[dev]"
 cd frontend && npm install && cd ..
+(cd backend/pipelens/importer/languages/typescript/checker && npm ci --ignore-scripts)
 ```
+
+The last line installs the TypeScript compiler, which the importer asks what each TypeScript and
+JavaScript call means. Without it imports still work, but the map misses more arrows and a warning says so.
 
 ## The LLM provider
 
@@ -338,7 +342,15 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   .venv/bin/python -m pipelens.importer.cli samples/support_bot --facts          # what parsing found
   .venv/bin/python -m pipelens.importer.cli samples/support_bot --flow           # the map
   .venv/bin/python -m pipelens.importer.cli samples/support_bot --flow --no-llm  # without a model
+  .venv/bin/python -m pipelens.importer.cli samples/support_bot --architecture   # parts of the project and their links
+  .venv/bin/python -m pipelens.importer.cli samples/support_bot --stats          # how many calls were followed
   ```
+
+  `--no-types` leaves out the TypeScript compiler; `PIPELENS_TYPE_CHECK=0` does so for the server too.
+- Every import also groups the whole project into parts, by folder. The page does not show them yet:
+  `GET /api/imports/{id}/architecture` gives them, and `PUT` or `DELETE
+  /api/imports/{id}/architecture/edits` changes them (rename, describe, move, merge, hide). Your changes are kept
+  when you import the project again. Imports made before 17 December 2026 have no parts: import them again.
 
 ## Safety
 
@@ -372,14 +384,20 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   `node_modules`, `build`, `dist`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `coverage`, `.turbo`),
   `.d.ts` files, minified files (`*.min.js`, very long lines) and files marked as generated. Each
   skipped file is listed under the banner's warnings. Symlinks are not followed.
+- In a local folder it also leaves out what the project's own `.gitignore` files ignore, and one
+  warning says what that was. A committed file that a rule matches is left out too.
 - It starts from entry points (a `main()`, `if __name__ == "__main__"`, project scripts, web
   routes, command line commands) and shows what they reach. If there is none, it shows every
   public function.
 - In TypeScript and JavaScript the entry points are files that `package.json` runs (`bin`, `main`,
-  scripts such as `tsx src/cli.ts`; built `dist/` paths are mapped back through `tsconfig.json`),
+  scripts such as `tsx src/cli.ts`; built `dist/` paths are mapped back through any `tsconfig*.json`),
   Express, Fastify and Hono routes, NestJS controllers, Next.js route handlers, `pages/api` and
   `'use server'` functions. Imports are followed inside the project only: relative paths, tsconfig
-  `paths`/`baseUrl`, `require`, re-exports and workspace packages. Nothing is installed or run.
+  `paths`/`baseUrl`, `require`, `import()`, re-exports and workspace packages. Nothing of the project is
+  installed or run.
+- A Python package may sit in a sub-folder (`backend/pkg`, `src/pkg`). A name that fits two places gets
+  no arrow, and neither does a function imported through another module (`from pkg import f` when
+  `pkg/__init__.py` itself imports `f`).
 - It recognises calls to openai, anthropic, litellm, LangChain chat models, requests and httpx
   (Python), and openai, `@anthropic-ai/sdk`, the AI SDK (`generateText`, `streamText`, ...),
   LangChain.js chat models, `fetch` and axios (TypeScript/JavaScript). A `fetch`, axios or
@@ -397,7 +415,10 @@ code is not part of it (the node's Notes say so), so the answer does not use the
   code around them: in a function, that function; at the top of a file, the file's top-level code.
 - React components and hooks are not entry points, so `fetch` calls made in the browser show only
   when server code reaches them. Next.js route handlers, `pages/api` and server actions are.
-- A value made in one file and used in another loses its type: a client exported from a helper file
+- With the TypeScript compiler (see [Setup](#setup)), a method call is followed when the value's class, or an
+  interface that a class implements, is written in the project, also across files. Still not followed: a function
+  that arrives in an object of callbacks, an interface implemented by a plain object, and values of type `any`.
+- Without the compiler, a value made in one file and used in another loses its type: a client exported from a helper file
   (`export const client = twilio(...)`), a lookup in a list of handlers (`handlers.find(...)`) or a
   method on a parameter (`res.json`, `stream.write`) is counted as a call it could not trace.
   `new Foo().send()` is followed only to a method that `Foo` itself defines.
@@ -458,6 +479,7 @@ Commit the generated files with your change. Tests on both sides fail if one is 
 | `backend/pipelens/flow/` | the flow format and its checks |
 | `backend/pipelens/runner/` | runs a flow, one executor per node type |
 | `backend/pipelens/importer/` | turns Python, TypeScript, JavaScript and Rust code into a map (`languages/` has one adapter per language) |
+| `backend/pipelens/architecture/` | groups a project into parts and keeps your changes to them |
 | `backend/pipelens/store/` | SQLite |
 | `frontend/src/` | the React app |
 | `samples/` | example flows and projects |
