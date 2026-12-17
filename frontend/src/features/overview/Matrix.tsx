@@ -26,11 +26,12 @@ export function Matrix({ graph }: { graph: Graph }) {
                 const count = calls[a][b]
                 if (a === b) return <td key={b} className="is-self" />
                 if (!count) return <td key={b} />
-                const strength = 0.07 + 0.5 * Math.sqrt(count / most)
+                const strength = 0.07 + 0.43 * Math.sqrt(count / most)
+                const name = `${graph.parts[a].name} calls ${graph.parts[b].name}: ${plural(count, 'call')}${column < row ? ', against the usual direction' : ''}`
                 return (
                   <td key={b} className={column < row ? 'is-back' : undefined}>
                     <button type="button" style={{ backgroundColor: `rgb(150 178 214 / ${strength.toFixed(2)})` }} onClick={() => look({ kind: 'link', index: linkOf(a, b) })}
-                      title={`${graph.parts[a].name} calls ${graph.parts[b].name}: ${plural(count, 'call')}${column < row ? ', against the usual direction' : ''}`}>{count}</button>
+                      title={name} aria-label={name}>{count}</button>
                   </td>
                 )
               })}
