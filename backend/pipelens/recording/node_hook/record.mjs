@@ -55,23 +55,35 @@ function install() {
 
   let buffer = [];
   let lastFlush = performance.now();
+  // The timer below cannot run while the program computes, so a call before a long computation would stay
+  // unseen until its end. So write at once while that is cheap: writing may use 1 % of the time, and at
+  // most 2 ms of it are saved up for a burst. Beyond that, events wait for a full buffer or 0.1 s.
+  const WRITE_SHARE = 0.01;
+  const MAX_CREDIT_MS = 2;
+  let credit = MAX_CREDIT_MS;
+  let lastWrite = lastFlush;
   const state = { count: 0, depthDrop: 0, limitDrop: 0, nextId: 1, dead: false };
   const idBase = threadId * 100_000_000; // call ids stay unique across worker threads of one process
 
   function flush() {
     if (!buffer.length) return;
+    const started = performance.now();
     const text = buffer.join("");
     buffer = [];
-    lastFlush = performance.now();
     try {
       writeSync(out, text);
     } catch {
       state.dead = true;
     }
+    lastFlush = performance.now();
+    credit -= lastFlush - started;
   }
   function write(obj) {
     buffer.push(JSON.stringify(obj) + "\n");
-    if (buffer.length >= 200 || performance.now() - lastFlush > 100) flush();
+    const now = performance.now();
+    credit = Math.min(MAX_CREDIT_MS, credit + (now - lastWrite) * WRITE_SHARE);
+    lastWrite = now;
+    if (credit > 0 || buffer.length >= 200 || now - lastFlush > 100) flush();
   }
   function summary() {
     if (state.depthDrop || state.limitDrop) write({ dd: state.depthDrop, ld: state.limitDrop });
